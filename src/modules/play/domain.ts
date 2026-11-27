@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { baseInput } from "../analysis/domain";
 import { botIdSchema } from "./seating";
+import { stackBbSchema } from "./stack-profile";
+import type { TrainingDepth } from "./stack-profile";
 import {
   comboSchema,
   strategyActionSchema,
@@ -61,6 +63,7 @@ export const gameSchemas = {
       positionMode: z.enum(["rotate", "fixed", "random"]).default("rotate"),
       fixedPosition: z.number().int().min(0).max(5).default(0),
       botId: botIdSchema.default("baseline-heuristic/1"),
+      stackBb: stackBbSchema.default(100),
     })
     .strict(),
   game_next: write.extend(identity).strict(),
@@ -113,7 +116,7 @@ export const gameTools: Record<GameTool, string> = {
   game_get: "读取整手练习的当前安全视角及合法行动",
   game_transition_query:
     "按固定手牌版本分页读取规则产生的公共动作帧，不返回隐藏私牌",
-  game_create: "创建从翻前开始的100BB整手练习",
+  game_create: "创建从翻前开始的整手练习；HU支持100/50/30/20BB，六人桌100BB",
   game_next: "完成后开始下一手，保留上一手及全部原始决策",
   game_act: "按当前手牌版本提交合法行动并推进对手行动",
   game_mark: "在Hero行动前节点标记疑问",
@@ -154,6 +157,7 @@ export type RuleView = {
   events: (GameAction & { street: number })[];
 };
 export type HandView = Omit<RuleView, "holes" | "shown"> & {
+  stackBb?: TrainingDepth;
   session?: SeatContext;
   botDecisions?: BotDecisionRecord[];
   transition?: Transition;
@@ -220,6 +224,7 @@ export type RuleTrace = {
   nextOffset: number | null;
 };
 export type HandSummary = {
+  stackBb?: TrainingDepth;
   position?: string;
   sessionId?: string;
   botId?: string;

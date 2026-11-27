@@ -3,7 +3,7 @@
   "components": {
     "bot": {
       "repository": "https://github.com/tyRant-yun/riverline-bot",
-      "commit": "e918f9af3ffc23c3d72e112d078297e202eec13d",
+      "commit": "9cb792c5b61933142821540e8caa03329fe23a90",
       "ownership": "canonical-source-with-pinned-product-snapshot",
       "files": [
         {
@@ -19,13 +19,13 @@
         {
           "sourcePath": "adapters/riverline/worker.py",
           "productPath": "engines/bot/worker.py",
-          "sha256": "37db59a2c62ae038b5b78179285a3c8f3ee1764986f4480a18af5dc39a9f1cbe"
+          "sha256": "a242d4b960609ff68ef49ed7a9220f9d332cef571d7962c25d424ab688163661"
         }
       ]
     },
     "solver": {
       "repository": "https://github.com/tyRant-yun/riverline-solver",
-      "commit": "1e7a439233483c03adbfdbcc2dc49081e7b68ad3",
+      "commit": "d165b3c4d28e1bcea8882ec43198a254eb652253",
       "ownership": "canonical-source-with-pinned-product-snapshot",
       "files": [
         {
@@ -306,7 +306,7 @@
         {
           "sourcePath": "scripts/solver-flop-capacity.ps1",
           "productPath": "scripts/solver-flop-capacity.ps1",
-          "sha256": "67dd92a8ab06ddb25a849798f5f4f0004f725cbcff6c9e259faec192ba3cfc4c"
+          "sha256": "94e223332a73c5fd55392c16dcac469a03d69ac530511048432edb8e55e8484a"
         },
         {
           "sourcePath": "scripts/solver-m1-capacity.mjs",

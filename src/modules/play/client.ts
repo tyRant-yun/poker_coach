@@ -28,10 +28,15 @@ export async function gameCall<T>(
   if (
     !reply.ok &&
     reply.code === "REVISION_CONFLICT" &&
-    tool.startsWith("game_review_") &&
+    (tool.startsWith("game_review_") ||
+      reply.message === "工作区已更新，请刷新后重试") &&
     attempt < 3
-  )
+  ) {
+    // A rejected workspace revision has not committed this command. Refresh
+    // only that envelope; handRevision and all user inputs stay unchanged.
+    await new Promise((resolve) => setTimeout(resolve, 20 * 2 ** attempt));
     return gameCall(tool, input, attempt + 1);
+  }
   if (!reply.ok) throw Error(reply.message);
   return reply.data as T;
 }

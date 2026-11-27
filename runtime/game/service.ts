@@ -25,9 +25,15 @@ import type {
   Transition,
 } from "../../src/modules/play/domain.ts";
 import { Rules } from "./rules.ts";
+import {
+  stackBbSchema,
+  startingChips,
+} from "../../src/modules/play/stack-profile.ts";
+import type { TrainingDepth } from "../../src/modules/play/stack-profile.ts";
 import type { ReviewInput } from "../../src/modules/play/review.ts";
 
 type Hand = {
+  stackBb?: TrainingDepth;
   seating?: Seating;
   botDecisions?: BotDecisionRecord[];
   transition?: Transition;
@@ -183,6 +189,7 @@ export class GameService {
       payoffs: reorder(state.payoffs),
       events: state.events.map((e) => ({ ...e, actor: physical(e.actor) })),
       id: hand.id,
+      stackBb: hand.stackBb ?? 100,
       revision: hand.revision,
       number: hand.number,
       hero: physical(hand.hero),
@@ -212,6 +219,7 @@ export class GameService {
       players: hand.players,
       deck: hand.deck,
       actions,
+      stacks: Array(hand.players).fill(startingChips(hand.stackBb)),
     });
   }
   private async bots(hand: Hand) {
@@ -228,7 +236,7 @@ export class GameService {
         physical = hand.seating?.ruleToPhysical[actor] ?? actor;
       const botId = hand.seating?.botId ?? "baseline-heuristic/1";
       const reply = await this.providers.decide(botId, {
-        contract: "riverline-bot/1",
+        contract: "riverline-bot/2",
         requestId: randomUUID(),
         handId: hand.id,
         sessionId: hand.seating?.sessionId ?? hand.id,
@@ -242,6 +250,7 @@ export class GameService {
         ownCards: s.holes[actor],
         board: s.board,
         stacks: view.stacks,
+        startingStacks: Array(hand.players).fill(startingChips(hand.stackBb)),
         bets: view.bets,
         active: view.active,
         pot: s.pot,
@@ -282,6 +291,7 @@ export class GameService {
       hero: hand.seating?.heroSeat ?? hand.hero,
       players: hand.players,
       complete: hand.state.complete,
+      stackBb: hand.stackBb ?? 100,
       decisions: hand.actions.filter((a) => a.actor === hand.hero).length,
       marked: hand.marks.length,
       net: hand.state.complete ? hand.state.payoffs[hand.hero] : null,
@@ -357,6 +367,7 @@ export class GameService {
       const arg = input as z.infer<typeof gameSchemas.game_act> & {
         decision?: number;
         players?: 2 | 6;
+        stackBb?: TrainingDepth;
         studyId?: string;
         caseId?: string;
         note?: string;
@@ -419,11 +430,13 @@ export class GameService {
           .map((h) => this.summary(h));
       } else if (name === "game_create" || name === "game_next") {
         let players = arg.players ?? 6;
+        let stackBb = arg.stackBb ?? 100;
         let previousLayout: Seating | undefined;
         if (name === "game_next") {
           const previous = this.get(arg.handId);
           demand(previous.state.complete, "请先完成当前这手牌");
           players = previous.players;
+          stackBb = previous.stackBb ?? 100;
           const latest = this.db
             .prepare("SELECT id FROM hands ORDER BY number DESC LIMIT 1")
             .get() as { id: string };
@@ -454,6 +467,7 @@ export class GameService {
           },
           previousLayout,
         );
+        demand(players === 2 || stackBb === 100, "六人桌当前只支持100BB");
         demand(
           players === 2 || seating.botId === "baseline-heuristic/1",
           "HU候选只支持原生单挑桌",
@@ -464,6 +478,7 @@ export class GameService {
         );
         await this.providers.warm(seating.botId);
         const hand: Hand = {
+          stackBb,
           seating,
           botDecisions: [],
           id: randomUUID(),
@@ -502,6 +517,7 @@ export class GameService {
         );
         const replayed = await this.rules.replay({
           players: hand.players,
+          stacks: Array(hand.players).fill(startingChips(hand.stackBb)),
           deck: hand.deck,
           actions: hand.actions.slice(0, t!.toAction),
           trace: {
@@ -757,6 +773,7 @@ export class GameService {
                         number: z.number().int().positive(),
                         revision: z.number().int().nonnegative(),
                         players: z.union([z.literal(2), z.literal(6)]),
+                        stackBb: stackBbSchema.optional(),
                         hero: z.number().int().min(0).max(5),
                         deck: z.array(card).length(52),
                         actions: z.array(action).max(300),
@@ -813,6 +830,10 @@ export class GameService {
           demand(!numbers.has(value.number), "备份含重复手牌序号");
           numbers.add(value.number);
           const hand = value as Hand;
+          demand(
+            hand.players === 2 || (hand.stackBb ?? 100) === 100,
+            "六人桌备份深度不支持",
+          );
           if (hand.seating)
             validateSeating(hand.seating, hand.players, hand.hero);
           if (hand.botDecisions)
@@ -987,7 +1008,8 @@ export class GameService {
         ok: false,
         code: error instanceof GameFault ? error.code : "VALIDATION_ERROR",
         message: error instanceof Error ? error.message : "无法完成操作",
-        retryable: false,
+        retryable:
+          error instanceof GameFault && error.code === "REVISION_CONFLICT",
       };
     }
   }

@@ -14,13 +14,13 @@ flowchart LR
 
 产品拥有手牌事实、座位/金额映射、规则提交、工作区、作业发布、保存恢复和答案暴露。Bot只返回行动提议；Solver只处理给定规格的计算/查询。UI和MCP调用同一业务命令。
 
-| 项目/目录 | 权威职责 |
-| --- | --- |
-| 产品 `src/modules/play`、`runtime/game` | 练习/复盘、规则适配、Bot监督、原决定前缀和自动报告 |
+| 项目/目录                                       | 权威职责                                            |
+| ----------------------------------------------- | --------------------------------------------------- |
+| 产品 `src/modules/play`、`runtime/game`         | 练习/复盘、规则适配、Bot监督、原决定前缀和自动报告  |
 | 产品 `src/modules/analysis`、`runtime/analysis` | 研究UI、规格/质量/作业/制品发布、来源与范围业务管理 |
-| 产品 `runtime/engines` | 进程监管、身份/哈希验证与有界读取适配 |
-| Bot `submission/hu_bot`、`adapters/riverline` | 独立策略核心及产品/平台边界 |
-| Solver `engines/postflop`、引擎schema与基准 | 引擎薄适配、原生协议/计算/查询和独立数值门 |
+| 产品 `runtime/engines`                          | 进程监管、身份/哈希验证与有界读取适配               |
+| Bot `submission/hu_bot`、`adapters/riverline`   | 独立策略核心及产品/平台边界                         |
+| Solver `engines/postflop`、引擎schema与基准     | 引擎薄适配、原生协议/计算/查询和独立数值门          |
 
 ## 固定组件快照
 
@@ -29,6 +29,8 @@ flowchart LR
 业务服务没有拆成多个网络服务，也没有搬入第二套规则/数据库权威。`business.schema.json`属于产品；引擎输入/worker/节点schema属于Solver，详见[合同入口](../contracts/solver/README.md)。
 
 ## 必须保持的语义
+
+取消操作绑定不可变 job ID：允许不晚于当前工作区的版本，避免后台进度更新使传输中的取消请求反复冲突。未来版本、其他写操作的精确 revision、工作区/权限和请求幂等校验仍保留；终态取消返回 `TOO_LATE`，不改写结果。
 
 - Bot只接收自己私牌与当时公开前缀；未来公牌、其他玩家底牌和隐藏诊断不得进入决策。
 - 金额使用声明单位的整数，区分raise-to总额、本次增投与沉没成本；HU BTN/SB与六人背景桌型不混用。

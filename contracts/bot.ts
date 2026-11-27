@@ -3,7 +3,7 @@ const card = z.string().regex(/^[2-9TJQKA][cdhs]$/);
 const chips = z.number().int().nonnegative().max(1000000);
 export const botRequestSchema = z
   .object({
-    contract: z.literal("riverline-bot/1"),
+    contract: z.enum(["riverline-bot/1", "riverline-bot/2"]),
     requestId: z.string().uuid(),
     handId: z.string().uuid(),
     sessionId: z.string().uuid(),
@@ -17,6 +17,7 @@ export const botRequestSchema = z
     ownCards: z.array(card).length(2),
     board: z.array(card).max(5),
     stacks: z.array(chips).min(2).max(6),
+    startingStacks: z.array(chips.positive()).min(2).max(6).optional(),
     bets: z.array(chips).min(2).max(6),
     active: z.array(z.boolean()).min(2).max(6),
     pot: chips,
@@ -53,6 +54,22 @@ export const botRequestSchema = z
   })
   .strict()
   .superRefine((v, ctx) => {
+    if (
+      v.contract === "riverline-bot/1"
+        ? v.startingStacks !== undefined
+        : !v.startingStacks || v.startingStacks.length !== v.originPlayers
+    )
+      ctx.addIssue({
+        code: "custom",
+        message: "Bot v2需要真实起始筹码，v1保持原合同",
+      });
+    if (
+      v.contract === "riverline-bot/2" &&
+      v.startingStacks &&
+      v.startingStacks.reduce((sum, value) => sum + value, 0) !==
+        v.stacks.reduce((sum, value) => sum + value, 0) + v.pot
+    )
+      ctx.addIssue({ code: "custom", message: "起始筹码与公开账本不一致" });
     if (
       [v.stacks.length, v.bets.length, v.active.length].some(
         (n) => n !== v.originPlayers,

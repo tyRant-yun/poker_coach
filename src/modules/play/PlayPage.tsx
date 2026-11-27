@@ -13,6 +13,8 @@ import type {
 import s from "./Play.module.css";
 import { usePlayback } from "./presentation";
 import { AutoReviewPanel } from "./AutoReviewPanel";
+import { trainingDepths } from "./stack-profile";
+import type { TrainingDepth } from "./stack-profile";
 
 const amount = (n: number) => `${(n / 100).toFixed(n % 100 ? 2 : 0)} bb`;
 const actionName = (kind: string) =>
@@ -25,11 +27,13 @@ export function PlayPage() {
   const [hands, setHands] = useState<HandSummary[]>([]),
     [showCompletedTable, setShowCompletedTable] = useState(false),
     [reviewLoading, setReviewLoading] = useState(false),
+    [loading, setLoading] = useState(true),
     [hand, setHand] = useState<HandView>(),
     [snapshot, setSnapshot] = useState<HandView>(),
     [decision, setDecision] = useState<number>(),
     [raise, setRaise] = useState(""),
     [players, setPlayers] = useState<2 | 6>(6),
+    [stackBb, setStackBb] = useState<TrainingDepth>(100),
     [positionMode, setPositionMode] = useState<"rotate" | "fixed" | "random">(
       "rotate",
     ),
@@ -95,6 +99,7 @@ export function PlayPage() {
     ++selectionTicket.current;
     let alive = true;
     setReviewLoading(reviewMode);
+    setLoading(true);
     setSnapshot(undefined);
     setDecision(undefined);
     setHand((current) => (current?.id === selected ? current : undefined));
@@ -109,6 +114,7 @@ export function PlayPage() {
           if (alive) {
             setHand(h);
             setPlayers(h.players);
+            setStackBb(h.stackBb ?? 100);
             setPositionMode(h.session?.mode ?? "rotate");
             setFixedPosition(h.session?.fixedPosition ?? 0);
             setBotId(h.session?.botId ?? "baseline-heuristic/1");
@@ -139,7 +145,10 @@ export function PlayPage() {
         if (alive) setError(String(e.message));
       })
       .finally(() => {
-        if (alive) setReviewLoading(false);
+        if (alive) {
+          setReviewLoading(false);
+          setLoading(false);
+        }
       });
     return () => {
       alive = false;
@@ -171,6 +180,7 @@ export function PlayPage() {
     const next =
       hand?.complete &&
       players === hand.players &&
+      stackBb === (hand.stackBb ?? 100) &&
       (!hand.session ||
         (positionMode === hand.session.mode &&
           fixedPosition === hand.session.fixedPosition &&
@@ -179,7 +189,7 @@ export function PlayPage() {
       next ? "game_next" : "game_create",
       next
         ? { handId: hand.id }
-        : { players, positionMode, fixedPosition, botId },
+        : { players, stackBb, positionMode, fixedPosition, botId },
     );
     setSnapshot(undefined);
     setDecision(undefined);
@@ -274,24 +284,52 @@ export function PlayPage() {
                   aria-label="桌型"
                   value={players}
                   disabled={
-                    busy || playback.playing || (!!hand && !hand.complete)
+                    loading ||
+                    busy ||
+                    playback.playing ||
+                    (!!hand && !hand.complete)
                   }
                   onChange={(e) => {
                     setPlayers(Number(e.target.value) as 2 | 6);
                     setFixedPosition(0);
-                    if (e.target.value === "6")
+                    if (e.target.value === "6") {
                       setBotId("baseline-heuristic/1");
+                      setStackBb(100);
+                    }
                   }}
                 >
                   <option value={6}>6 人桌</option>
                   <option value={2}>单挑</option>
                 </select>
               </label>
+              <label>
+                起始筹码
+                <select
+                  aria-label="起始筹码"
+                  value={stackBb}
+                  disabled={
+                    loading ||
+                    players !== 2 ||
+                    busy ||
+                    playback.playing ||
+                    (!!hand && !hand.complete)
+                  }
+                  onChange={(e) =>
+                    setStackBb(Number(e.target.value) as TrainingDepth)
+                  }
+                >
+                  {trainingDepths.map((depth) => (
+                    <option key={depth} value={depth}>
+                      {depth} BB
+                    </option>
+                  ))}
+                </select>
+              </label>
               {!hand && (
                 <button
                   className={s.primary}
                   onClick={() => void run(create)}
-                  disabled={busy}
+                  disabled={loading || busy}
                 >
                   开始练习
                 </button>
@@ -342,7 +380,12 @@ export function PlayPage() {
           >
             <summary>位置与对手</summary>
             <fieldset
-              disabled={busy || playback.playing || (!!hand && !hand.complete)}
+              disabled={
+                loading ||
+                busy ||
+                playback.playing ||
+                (!!hand && !hand.complete)
+              }
             >
               <label>
                 位置安排
@@ -460,7 +503,9 @@ export function PlayPage() {
         <div className={s.empty}>
           {reviewMode
             ? "完成第一手后，在这里回看你的决定。"
-            : "每手 100 bb · 无抽水"}
+            : loading
+              ? "正在读取手牌…"
+              : `每手 ${stackBb} bb · 无抽水`}
         </div>
       )}
       {view && (
@@ -500,7 +545,7 @@ export function PlayPage() {
                 </button>
                 <button
                   className={s.primary}
-                  disabled={busy}
+                  disabled={loading || busy}
                   onClick={() => void run(create)}
                 >
                   下一手
@@ -778,7 +823,7 @@ export function PlayPage() {
                       </button>
                       <button
                         className={s.primary}
-                        disabled={playback.playing || busy}
+                        disabled={loading || playback.playing || busy}
                         onClick={() => void run(create)}
                       >
                         下一手

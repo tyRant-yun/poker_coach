@@ -1,5 +1,12 @@
 import { z } from "zod";
 import type { ReviewInput, ReviewNode } from "./review";
+import {
+  compatibleOpponentMass,
+  derivePreflopRanges,
+  pathKey,
+} from "./preflop-ranges.ts";
+
+export { derivePreflopRanges, pathKey } from "./preflop-ranges.ts";
 
 const card = "[2-9TJQKA][cdhs]";
 export const comboSchema = z.string().regex(new RegExp(`^(?:${card}){2}$`));
@@ -37,7 +44,7 @@ const nodeSchema = z
   .strict();
 export const strategyPackSchema = z
   .object({
-    schema: z.literal("riverline-strategy/1"),
+    schema: z.enum(["riverline-strategy/1", "riverline-strategy/2"]),
     id: z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/),
     version: z.string().min(1).max(100),
     name: z.string().min(1).max(160),
@@ -56,7 +63,12 @@ export const strategyPackSchema = z
     rules: z
       .object({
         players: z.literal(2),
-        stackCentibb: z.literal(10000),
+        stackCentibb: z.union([
+          z.literal(10000),
+          z.literal(5000),
+          z.literal(3000),
+          z.literal(2000),
+        ]),
         smallBlind: z.literal(50),
         bigBlind: z.literal(100),
         ante: z.literal(0),
@@ -74,7 +86,18 @@ export const strategyPackSchema = z
     rootRanges: z.tuple([weights, weights]), // BB, BTN/SB; joint mass conditioned on card compatibility.
     nodes: z.array(nodeSchema).min(1).max(500),
   })
-  .strict();
+  .strict()
+  .superRefine((pack, context) => {
+    if (
+      pack.schema === "riverline-strategy/1" &&
+      pack.rules.stackCentibb !== 10000
+    )
+      context.addIssue({
+        code: "custom",
+        path: ["rules", "stackCentibb"],
+        message: "v1策略包保持100BB原义",
+      });
+  });
 export type StrategyPack = z.infer<typeof strategyPackSchema>;
 export type StrategySummary = {
   hash: string;
@@ -92,9 +115,6 @@ export function canonicalCombo(combo: string) {
   if (cards[0] === cards[1]) throw Error("重复私牌");
   return cards.sort().join("");
 }
-export const pathKey = (path: z.infer<typeof strategyActionSchema>[]) =>
-  JSON.stringify(path.map((a) => [a.position, a.kind, a.amount ?? null]));
-
 export function validateStrategyPack(raw: unknown): StrategyPack {
   const pack = strategyPackSchema.parse(raw);
   const normalize = <T>(rows: Record<string, T>) => {
@@ -114,6 +134,12 @@ export function validateStrategyPack(raw: unknown): StrategyPack {
     if (!Object.values(r).some((w) => w > 0)) throw Error("根范围为空");
   const seen = new Set<string>();
   for (const node of pack.nodes) {
+    if (
+      [...node.path, ...node.actions].some(
+        (a) => a.amount !== undefined && a.amount > pack.rules.stackCentibb,
+      )
+    )
+      throw Error("raise-to金额超过策略包起始筹码");
     const key = pathKey(node.path);
     if (seen.has(key)) throw Error("重复节点路径");
     seen.add(key);
@@ -153,53 +179,6 @@ export function publicPath(input: ReviewInput) {
     }));
 }
 
-/** Exact under this factorized HU reference; compatibility is applied jointly, not by independent normalization. */
-export function derivePreflopRanges(
-  pack: StrategyPack,
-  path: z.infer<typeof strategyActionSchema>[],
-  board: string[] = [],
-) {
-  const ranges = structuredClone(pack.rootRanges);
-  for (let i = 0; i < path.length; i++) {
-    const node = pack.nodes.find(
-      (n) => pathKey(n.path) === pathKey(path.slice(0, i)),
-    );
-    if (!node || node.actor !== path[i].position)
-      throw Error("公开历史缺少策略节点");
-    const action = node.actions.findIndex(
-      (a) => pathKey([a]) === pathKey([path[i]]),
-    );
-    if (action < 0) throw Error("树外行动，未做尺寸近似");
-    const player = node.actor === "BB" ? 0 : 1;
-    for (const [c, w] of Object.entries(ranges[player])) {
-      if (w <= 0) continue;
-      const row = node.rows[c];
-      if (!row) throw Error("范围内组合缺少频率，不能默认为零");
-      ranges[player][c] = w * row.frequencies[action];
-    }
-  }
-  for (const r of ranges)
-    for (const c of Object.keys(r))
-      if (board.includes(c.slice(0, 2)) || board.includes(c.slice(2))) r[c] = 0;
-  let jointMass = 0;
-  for (const [a, wa] of Object.entries(ranges[0]))
-    if (wa > 0)
-      for (const [b, wb] of Object.entries(ranges[1]))
-        if (
-          wb > 0 &&
-          ![b.slice(0, 2), b.slice(2)].some(
-            (c) => a.slice(0, 2) === c || a.slice(2) === c,
-          )
-        )
-          jointMass += wa * wb;
-  if (!jointMass) throw Error("参考路径联合到达概率为零");
-  return {
-    ranges,
-    jointMass,
-    model: "compatible-HU-product-conditioned-on-public-path" as const,
-  };
-}
-
 export function evaluatePreflop(
   pack: StrategyPack,
   hash: string,
@@ -209,7 +188,9 @@ export function evaluatePreflop(
   if (
     s.players !== 2 ||
     s.street !== 0 ||
-    input.root.stacks.some((v, i) => v + input.root.bets[i] !== 10000)
+    input.root.stacks.some(
+      (v, i) => v + input.root.bets[i] !== pack.rules.stackCentibb,
+    )
   )
     return;
   const path = publicPath(input);
@@ -218,8 +199,13 @@ export function evaluatePreflop(
   if (!node || node.actor !== position) return;
   const lineage = derivePreflopRanges(pack, path);
   const combo = canonicalCombo(s.heroCards.join(""));
-  if (!(lineage.ranges[position === "BB" ? 0 : 1][combo] > 0))
+  const player = position === "BB" ? 0 : 1;
+  if (!(lineage.ranges[player][combo] > 0))
     throw Error("Hero组合不在参考路径支持集");
+  if (
+    !(compatibleOpponentMass(combo, lineage.ranges[player === 0 ? 1 : 0]) > 0)
+  )
+    throw Error("Hero组合没有兼容的对手组合，参考路径对该手牌不可达");
   const row = node.rows[combo];
   if (!row) throw Error("原组合无参考数据");
   const chosen = {

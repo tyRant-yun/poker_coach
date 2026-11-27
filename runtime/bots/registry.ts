@@ -104,7 +104,7 @@ export class HuWorker {
           const r = JSON.parse(line);
           if (r.ready === true) {
             if (
-              r.contract !== "riverline-bot/1" ||
+              !["riverline-bot/1", "riverline-bot/2"].includes(r.contract) ||
               r.source !== "hu-v2.2.2-experimental"
             )
               throw Error("Bot预热合同或来源不符");

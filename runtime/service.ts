@@ -751,7 +751,7 @@ export class AnalysisService {
                 ? "REVISION_CONFLICT"
                 : "VALIDATION_ERROR",
             message,
-            retryable: false,
+            retryable: message.includes("REVISION_CONFLICT"),
           };
         }
       }

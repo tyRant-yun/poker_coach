@@ -59,8 +59,18 @@ test(
     const call = async <T>(
       name: string,
       input: Record<string, unknown> = {},
+      attempt = 0,
     ): Promise<T> => {
       const r = await raw(name, input);
+      if (
+        !r.ok &&
+        r.code === "REVISION_CONFLICT" &&
+        r.retryable &&
+        attempt < 3
+      ) {
+        await wait(20 * 2 ** attempt);
+        return call<T>(name, input, attempt + 1);
+      }
       assert.equal(r.ok, true, JSON.stringify(r));
       return (r as { data: T }).data;
     };

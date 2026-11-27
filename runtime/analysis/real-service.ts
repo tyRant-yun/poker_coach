@@ -11,6 +11,10 @@ import { turnSelection, projectTurnPage } from "./turn-query.ts";
 import { parseSolverInput, caseTreeHash } from "./model.ts";
 import type { SolverInput } from "./model.ts";
 import {
+  assessSolverRangeCapacity,
+  solverPositiveComboLimits,
+} from "./solver-capacity.ts";
+import {
   turnInputSchema,
   flopInputSchema,
 } from "../../contracts/solver/turn.ts";
@@ -165,10 +169,10 @@ export class RealAnalysisService {
       limits: {
         computeSlots: 1,
         queued: 4,
-        positiveCombosPerPlayer: 200,
-        turnPositiveCombosPerPlayer: 128,
-        flopPositiveCombosPerPlayer: 16,
-        legacyTurnPositiveCombosPerPlayer: 16,
+        positiveCombosPerPlayer: solverPositiveComboLimits.river,
+        turnPositiveCombosPerPlayer: solverPositiveComboLimits.turn,
+        flopPositiveCombosPerPlayer: solverPositiveComboLimits.flop,
+        legacyTurnPositiveCombosPerPlayer: solverPositiveComboLimits.legacyTurn,
         explicitTreeLines: 32,
         treeLineDepth: 12,
         queryPathDepth: 16,
@@ -232,21 +236,15 @@ export class RealAnalysisService {
         code: "ENGINE_UNAVAILABLE",
         reason: "请先运行 npm run solver:build",
       };
-    if (
-      input.ranges.some(
-        (r) =>
-          Object.values(r).filter((w) => w > 0).length >
-          (input.schemaVersion === 3 || input.schemaVersion === 5
-            ? 16
-            : input.schemaVersion === 4
-              ? 128
-              : 200),
-      )
-    )
+    const capacity = assessSolverRangeCapacity(
+      input.schemaVersion,
+      input.ranges,
+    );
+    if (!capacity.supported)
       return {
         supported: false,
         code: "UNSUPPORTED_INPUT",
-        reason: `当前模型上限为每方 ${input.schemaVersion === 3 || input.schemaVersion === 5 ? 16 : input.schemaVersion === 4 ? 128 : 200} 个正权重组合；未删减输入`,
+        reason: `当前模型上限为每方 ${capacity.limit} 个正权重组合；未删减输入`,
       };
     const path = join(
       this.store.directory,
@@ -472,7 +470,13 @@ export class RealAnalysisService {
           return receipt.reply;
         }
         demand(
-          input.expectedRevision === this.store.state.revision,
+          // Cancellation targets an immutable job ID, not an editable workspace
+          // snapshot. Progress may advance the revision while the request travels
+          // through MCP/HTTP; it must not prevent cancellation of that same job.
+          // Future revisions and every other write retain optimistic concurrency.
+          name === "real_analysis_cancel"
+            ? input.expectedRevision! <= this.store.state.revision
+            : input.expectedRevision === this.store.state.revision,
           "REVISION_CONFLICT",
           "工作区已变化，请保留输入并读取新版本",
         );
