@@ -125,15 +125,17 @@ export function startRuntime(
       return;
     }
     try {
+      const strategyImport = req.url === "/api/analysis/strategy-import";
+      const maxBodyBytes = strategyImport ? 8 * 1024 * 1024 : 1024 * 1024;
       const chunks: Buffer[] = [];
       let length = 0;
       for await (const chunk of req) {
         length += chunk.length;
-        if (length > 1048576) {
+        if (length > maxBodyBytes) {
           respond(413, {
             ok: false,
             code: "RESOURCE_LIMIT",
-            message: "请求超过1MiB，请使用分块导入",
+            message: strategyImport ? "策略包请求超过8MiB" : "请求超过1MiB",
           });
           return;
         }
@@ -144,6 +146,14 @@ export function startRuntime(
         input?: unknown;
         uri?: string;
       };
+      if (strategyImport && body.tool !== "game_strategy_import") {
+        respond(400, {
+          ok: false,
+          code: "VALIDATION_ERROR",
+          message: "此入口只接受策略包导入",
+        });
+        return;
+      }
       if (req.url === "/api/analysis/resources") {
         respond(200, { resources: service.resources() });
         return;

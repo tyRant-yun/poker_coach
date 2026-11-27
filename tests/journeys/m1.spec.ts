@@ -24,7 +24,8 @@ async function call(
   if (
     !r.ok &&
     r.code === "REVISION_CONFLICT" &&
-    r.message === "工作区已更新，请刷新后重试" &&
+    (r.message === "工作区已更新，请刷新后重试" ||
+      (tool.startsWith("real_") && r.retryable)) &&
     attempt < 3
   ) {
     await new Promise((resolve) => setTimeout(resolve, 20 * 2 ** attempt));

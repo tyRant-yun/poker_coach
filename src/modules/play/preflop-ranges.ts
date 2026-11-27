@@ -7,7 +7,12 @@ export const pathKey = (path: StrategyPath) =>
   JSON.stringify(path.map((a) => [a.position, a.kind, a.amount ?? null]));
 
 export class PreflopRangeError extends Error {
-  readonly code: "off-tree" | "missing-row" | "zero-reach" | "invalid-board";
+  readonly code:
+    | "off-tree"
+    | "missing-row"
+    | "zero-reach"
+    | "invalid-board"
+    | "quality-insufficient";
 
   constructor(code: PreflopRangeError["code"], message: string) {
     super(message);
@@ -54,6 +59,11 @@ export function derivePreflopRanges(
     );
     if (!node || node.actor !== path[i].position)
       throw new PreflopRangeError("off-tree", "公开历史缺少策略节点");
+    if (node.validation && node.validation.status !== "qualified")
+      throw new PreflopRangeError(
+        "quality-insufficient",
+        "公开历史经过未达质量门的策略节点",
+      );
     const expected = pathKey([path[i]]);
     const action = node.actions.findIndex(
       (candidate) => pathKey([candidate]) === expected,

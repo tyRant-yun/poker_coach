@@ -37,14 +37,19 @@ export function StrategyLibrary() {
             setBusy(true);
             setMessage("");
             void (async () => {
-              if (file.size > 900000)
-                throw Error(
-                  "此入口限900KB；请使用包含完整所需路径的小策略包，不截断范围。",
-                );
-              await gameCall("game_strategy_import", {
-                pack: JSON.parse(await file.text()),
-              });
-              setMessage("已导入待核验候选，尚未作为评分依据。");
+              if (file.size > 7 * 1024 * 1024)
+                throw Error("策略包超过本地导入上限（7MiB）。");
+              const imported = await gameCall<StrategySummary>(
+                "game_strategy_import",
+                {
+                  pack: JSON.parse(await file.text()),
+                },
+              );
+              setMessage(
+                imported.status === "accepted"
+                  ? "此固定版本已核验接纳，导入保持原记录。"
+                  : "已导入待核验候选，尚未作为评分依据。",
+              );
               await load();
             })()
               .catch((err) => setMessage(err.message))

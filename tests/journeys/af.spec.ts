@@ -1,5 +1,6 @@
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { strategyFixture } from "../helpers/strategy-fixture";
 async function finish(request: APIRequestContext) {
   const invoke = async (tool: string, input = {}) => {
@@ -39,6 +40,113 @@ async function finish(request: APIRequestContext) {
 }
 test.beforeEach(async ({ request }) => finish(request));
 
+test("AF FJ04: actual full public Solver packs import and remain graded references on desktop/mobile", async ({
+  page,
+  request,
+}) => {
+  const directory = process.env.RIVERLINE_REFERENCE_DIRECTORY;
+  test.skip(
+    !directory,
+    "Set RIVERLINE_REFERENCE_DIRECTORY to verified local Solver packs",
+  );
+  test.setTimeout(60000);
+  const call = async (tool: string, input: Record<string, unknown> = {}) => {
+    const session = await (await request.get("/api/analysis/session")).json();
+    const reply = await (
+      await request.post("/api/analysis/call", {
+        headers: { "X-Riverline-Session": session.token },
+        data: {
+          tool,
+          input: {
+            workspaceId: session.workspaceId,
+            requestId: crypto.randomUUID(),
+            expectedRevision: session.revision,
+            ...input,
+          },
+        },
+      })
+    ).json();
+    expect(reply.ok, JSON.stringify(reply)).toBe(true);
+    return reply.data;
+  };
+  const hand = await call("game_create", {
+    players: 2,
+    positionMode: "fixed",
+    fixedPosition: 1,
+  });
+  await call("game_act", {
+    handId: hand.id,
+    handRevision: hand.revision,
+    kind: "fold",
+  });
+  for (const depth of [100, 50, 30, 20]) {
+    await page.setViewportSize({
+      width: depth >= 50 ? 1440 : 390,
+      height: 900,
+    });
+    await page.goto("/hands");
+    await page.getByText("翻前数据来源与导入", { exact: true }).click();
+    const importedResponse = page.waitForResponse(
+      (r) =>
+        r.url().endsWith("/api/analysis/strategy-import") &&
+        r.request().method() === "POST",
+    );
+    await page
+      .getByLabel("导入固定策略包（JSON）", { exact: true })
+      .setInputFiles(join(directory!, `hu-${depth}bb-final-2000.pack.json`));
+    const imported = await (await importedResponse).json();
+    expect(imported.ok).toBe(true);
+    await expect(
+      page
+        .getByRole("status")
+        .filter({ hasText: /已导入待核验候选|此固定版本已核验接纳/ }),
+    ).toBeVisible();
+    const item = page
+      .locator("section")
+      .filter({
+        has: page
+          .locator("strong")
+          .filter({ hasText: `HU ${depth}BB 无抽水 · Leafnet v4 模型初版` }),
+      })
+      .last();
+    await expect(item).toContainText("近似模型参考");
+    if (imported.data.status !== "accepted") {
+      await item
+        .getByLabel(`核验依据 HU ${depth}BB 无抽水 · Leafnet v4 模型初版`)
+        .fill(
+          "已核对固定源码、原件摘要、独立行动EV/阻断/权益抽检与质量门；限模型内已覆盖路径，非完整GTO。",
+        );
+      await item
+        .getByRole("button", { name: "按已完成核验接纳", exact: true })
+        .click();
+    }
+    await expect(item).toContainText("人工核验接纳");
+    await page.reload();
+    await page.getByText("翻前数据来源与导入", { exact: true }).click();
+    await expect(
+      page.getByText(
+        new RegExp(`HU ${depth}BB 无抽水 · Leafnet v4 模型初版.*人工核验接纳`),
+      ),
+    ).toBeVisible();
+    const repeatedResponse = page.waitForResponse(
+      (r) =>
+        r.url().endsWith("/api/analysis/strategy-import") &&
+        r.request().method() === "POST",
+    );
+    await page
+      .getByLabel("导入固定策略包（JSON）", { exact: true })
+      .setInputFiles(join(directory!, `hu-${depth}bb-final-2000.pack.json`));
+    const repeated = await (await repeatedResponse).json();
+    expect(repeated.data.hash).toBe(imported.data.hash);
+    expect(repeated.data.status).toBe("accepted");
+    await expect(
+      page
+        .getByRole("status")
+        .filter({ hasText: "此固定版本已核验接纳，导入保持原记录。" }),
+    ).toBeVisible();
+  }
+});
+
 test("AF FJ01: natural HU hand ends directly in charts, marked review is first, original decision survives research return", async ({
   page,
 }) => {
@@ -67,7 +175,10 @@ test("AF FJ01: natural HU hand ends directly in charts, marked review is first, 
         async () =>
           (await page
             .getByRole("button", { name: "复盘这手牌", exact: true })
-            .isVisible()) || (await action.isEnabled().catch(() => false)),
+            .isVisible()) ||
+          (await action.evaluateAll((buttons) =>
+            buttons.some((button) => !(button as HTMLButtonElement).disabled),
+          )),
       )
       .toBe(true);
     if (
@@ -102,13 +213,16 @@ test("AF FJ01: natural HU hand ends directly in charts, marked review is first, 
   expect((await panel.boundingBox())!.y).toBeLessThan(
     (await page.getByLabel("当前牌桌", { exact: true }).boundingBox())!.y,
   );
+  const originalAdvice = await panel.getByLabel("本决定建议").innerText();
   await page.getByRole("button", { name: "研究此决策", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "翻前决策研究", exact: true }),
   ).toBeVisible();
   await page.getByRole("link", { name: "返回原手牌", exact: true }).click();
   await expect(page).toHaveURL(/decision=\d+/);
-  await expect(panel.getByLabel("本决定建议")).toContainText("暂不评价");
+  await expect(panel.getByLabel("本决定建议")).toHaveText(originalAdvice, {
+    useInnerText: true,
+  });
   await page.setViewportSize({ width: 390, height: 844 });
   expect(
     await page.evaluate(

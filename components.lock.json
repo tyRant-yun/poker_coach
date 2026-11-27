@@ -25,7 +25,7 @@
     },
     "solver": {
       "repository": "https://github.com/tyRant-yun/riverline-solver",
-      "commit": "d165b3c4d28e1bcea8882ec43198a254eb652253",
+      "commit": "77e3ff512872e49d5d27d8cb93aab03b96df81e9",
       "ownership": "canonical-source-with-pinned-product-snapshot",
       "files": [
         {
@@ -327,6 +327,21 @@
           "sourcePath": "scripts/solver-turn-benchmark.mjs",
           "productPath": "scripts/solver-turn-benchmark.mjs",
           "sha256": "a41d26be52a9ba3ea40be3758e0c58761dd87157141a78f7c2be0ca8a12000bc"
+        },
+        {
+          "sourcePath": "benchmarks/solver/gtopen_export.rs",
+          "productPath": "benchmarks/solver/gtopen_export.rs",
+          "sha256": "0d23f7fc0df1b1af58f38cffc3579a4d3643315141fc12a45e7fe3bb0516c96d"
+        },
+        {
+          "sourcePath": "benchmarks/solver/gtopen_generate.py",
+          "productPath": "benchmarks/solver/gtopen_generate.py",
+          "sha256": "4e606e4c58eb78ee350e36fbf09654c30c2fbb6697a5848f191e7d778988a082"
+        },
+        {
+          "sourcePath": "benchmarks/solver/gtopen_equity_audit.py",
+          "productPath": "benchmarks/solver/gtopen_equity_audit.py",
+          "sha256": "686fb5312e03b07b42e19b17b46e45f65f692e27f3e936d92c6f6f2c0d52812c"
         }
       ]
     }

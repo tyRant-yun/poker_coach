@@ -67,6 +67,14 @@ export class StrategyService {
     }
     if (pack.source.kind === "synthetic-test")
       throw Error("合成测试包不得接纳为产品评价来源");
+    const model = pack.source.model;
+    if (
+      model &&
+      (model.bestResponseGapBb > model.targetGapBb ||
+        model.leafDriftPotFraction > model.maxLeafDriftPotFraction ||
+        model.zeroSumResidualBb > model.maxZeroSumResidualBb)
+    )
+      throw Error("模型求解未达到预先声明的收敛或叶子漂移质量门");
     if (evidence.trim().length < 20)
       throw Error("需要填写实际核验依据、范围及限制（至少20字符）");
     summary.status = "accepted";
@@ -84,6 +92,12 @@ export class StrategyService {
     const { pack, summary } = this.get(key);
     const node = pack.nodes.find((n) => pathKey(n.path) === pathKey(path));
     if (!node) return { summary, availability: "off-tree" };
+    if (node.validation && node.validation.status !== "qualified")
+      return {
+        summary,
+        availability: "quality-insufficient",
+        validation: node.validation,
+      };
     const row = node.rows[canonicalCombo(combo)];
     return {
       summary,

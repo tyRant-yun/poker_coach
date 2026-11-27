@@ -40,11 +40,28 @@ const nodeSchema = z
         .strict(),
     ),
     continuation: z.string().min(1).max(1000),
+    validation: z
+      .object({
+        status: z.enum([
+          "qualified",
+          "low-reach",
+          "not-converged",
+          "unavailable",
+        ]),
+        branchProbability: z.number().finite().min(0).max(1),
+        minHistoryFrequency: z.number().finite().min(0).max(1),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 export const strategyPackSchema = z
   .object({
-    schema: z.enum(["riverline-strategy/1", "riverline-strategy/2"]),
+    schema: z.enum([
+      "riverline-strategy/1",
+      "riverline-strategy/2",
+      "riverline-strategy/3",
+    ]),
     id: z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/),
     version: z.string().min(1).max(100),
     name: z.string().min(1).max(160),
@@ -58,6 +75,25 @@ export const strategyPackSchema = z
         quality: z.string().min(1).max(2000),
         credit: z.string().min(1).max(500),
         localUseBasis: z.string().min(1).max(2000),
+        model: z
+          .object({
+            kind: z.literal("approximate-leafnet-class-model"),
+            solverCommit: z.string().regex(/^[a-f0-9]{40}$/),
+            modelSha256: z.string().regex(/^[a-f0-9]{64}$/),
+            equitySha256: z.string().regex(/^[a-f0-9]{64}$/),
+            exporterSha256: z.string().regex(/^[a-f0-9]{64}$/),
+            realizationSha256: z.string().regex(/^[a-f0-9]{64}$/),
+            iterations: z.number().int().positive(),
+            bestResponseGapBb: z.number().finite().nonnegative(),
+            targetGapBb: z.number().finite().positive(),
+            leafDriftPotFraction: z.number().finite().nonnegative(),
+            maxLeafDriftPotFraction: z.number().finite().positive(),
+            leafTotalPin: z.literal("exact-dealt"),
+            zeroSumResidualBb: z.number().finite().nonnegative(),
+            maxZeroSumResidualBb: z.number().finite().positive(),
+          })
+          .strict()
+          .optional(),
       })
       .strict(),
     rules: z
@@ -88,6 +124,24 @@ export const strategyPackSchema = z
   })
   .strict()
   .superRefine((pack, context) => {
+    if (pack.schema === "riverline-strategy/3") {
+      if (!pack.source.model || pack.nodes.some((n) => !n.validation))
+        context.addIssue({
+          code: "custom",
+          message: "v3策略包必须记录模型和逐节点质量",
+        });
+      for (const node of pack.nodes) {
+        if (
+          node.validation?.status === "qualified" &&
+          (node.validation.branchProbability < 1e-4 ||
+            node.validation.minHistoryFrequency < 0.001)
+        )
+          context.addIssue({
+            code: "custom",
+            message: "罕见路径不能标为质量合格",
+          });
+      }
+    }
     if (
       pack.schema === "riverline-strategy/1" &&
       pack.rules.stackCentibb !== 10000
@@ -197,6 +251,10 @@ export function evaluatePreflop(
   const node = pack.nodes.find((n) => pathKey(n.path) === pathKey(path));
   const position = (s.session?.positions ?? ["BB", "BTN/SB"])[s.hero];
   if (!node || node.actor !== position) return;
+  if (node.validation && node.validation.status !== "qualified")
+    throw Error(
+      `参考节点质量不足：${node.validation.status}；不提供频率答案或EV损失`,
+    );
   const lineage = derivePreflopRanges(pack, path);
   const combo = canonicalCombo(s.heroCards.join(""));
   const player = position === "BB" ? 0 : 1;
@@ -234,7 +292,7 @@ export function evaluatePreflop(
   }));
   return {
     status: "completed",
-    quality: "source-declared",
+    quality: pack.source.model ? "bounded-model-reference" : "source-declared",
     actions,
     chosenIndex,
     gapBb: Math.max(
@@ -249,6 +307,6 @@ export function evaluatePreflop(
       missingActions: ["参考树之外的合法尺寸"],
       evidence: [hash, pack.source.originalSha256],
     },
-    reason: `使用已人工核验接纳的固定来源；质量依据：${pack.source.quality}。后续模型：${node.continuation}。仅为参考树内行动EV差。`,
+    reason: `${pack.source.model ? "近似翻后价值模型内参考，非完整扑克GTO。" : ""}使用已核验接纳的固定来源；质量依据：${pack.source.quality}。后续模型：${node.continuation}。仅为参考树内行动EV差。`,
   };
 }
