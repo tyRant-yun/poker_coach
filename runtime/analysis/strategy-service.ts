@@ -107,7 +107,32 @@ export class StrategyService {
       continuation: node.continuation,
     };
   }
-  evaluate(input: ReviewInput) {
+  reference(input: ReviewInput, frozen?: string | null) {
+    return this.referenceForDepth(input.snapshot, frozen);
+  }
+  referenceForDepth(
+    profile: { players: number; stackBb?: number },
+    frozen?: string | null,
+  ) {
+    if (profile.players !== 2 || frozen === null) return;
+    const candidates = frozen
+      ? [this.get(frozen)]
+      : this.list()
+          .filter((s) => s.status === "accepted")
+          .map((s) => this.get(s.hash));
+    return candidates.find(
+      ({ pack, summary }) =>
+        summary.status === "accepted" &&
+        pack.rules.stackCentibb === (profile.stackBb ?? 100) * 100,
+    );
+  }
+  evaluate(input: ReviewInput, frozen?: string | null) {
+    if (frozen !== undefined) {
+      const fixed = this.reference(input, frozen);
+      return fixed
+        ? evaluatePreflop(fixed.pack, fixed.summary.hash, input)
+        : undefined;
+    }
     for (const summary of this.list().filter((s) => s.status === "accepted")) {
       const result = evaluatePreflop(
         this.get(summary.hash).pack,

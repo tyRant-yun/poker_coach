@@ -201,3 +201,18 @@
     gap: 5px;
   }
 }
+
+.panel .versionControl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  margin-top: 12px;
+  margin-right: 0;
+  max-width: 100%;
+}
+.versionControl span {
+  white-space: nowrap;
+}
+.versionControl select {
+  min-width: 0;
+  width: 100%;
+}

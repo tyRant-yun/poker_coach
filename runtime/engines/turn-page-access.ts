@@ -12,11 +12,22 @@ import { fileURLToPath } from "node:url";
 import {
   turnPageSchema,
   turnPageQuerySchema,
+  wideFlopPageQuerySchema,
+  wideFlopPageSchema,
 } from "../../contracts/solver/turn.ts";
-import type { TurnPath, TurnPage } from "../../contracts/solver/turn.ts";
+import type {
+  TurnPath,
+  TurnPage,
+  WideFlopPage,
+} from "../../contracts/solver/turn.ts";
 import { hash } from "../store.ts";
 import type { TurnContext } from "./turn-access.ts";
 import { takeNativeQuerySlot } from "./query-budget.ts";
+
+export type PagedTurnContext = Omit<TurnContext, "bytes"> & {
+  bytes?: Buffer;
+  nativeFile?: string;
+};
 const binary = fileURLToPath(
   new URL(
     `../../engines/postflop/target/release/riverline-solver${process.platform === "win32" ? ".exe" : ""}`,
@@ -24,37 +35,47 @@ const binary = fileURLToPath(
   ),
 );
 export type PageSelection = { player: 0 | 1; indices: number[] };
-function stage(c: TurnContext, path: TurnPath, selection: PageSelection) {
+function stage(c: PagedTurnContext, path: TurnPath, selection: PageSelection) {
   if (
-    hash(c.bytes) !== c.nativeHash ||
-    c.counts.some((n) => n > (c.version === 5 ? 16 : 128))
+    (c.nativeFile
+      ? c.version !== 6
+      : !c.bytes || hash(c.bytes) !== c.nativeHash) ||
+    c.counts.some(
+      (n) => n > (c.version === 6 ? 1176 : c.version === 5 ? 16 : 128),
+    )
   )
     throw Error("ARTIFACT_INCOMPLETE: turn/4 identity/capacity differs");
-  const request = turnPageQuerySchema.parse({
+  const request = (
+    c.version === 6 ? wideFlopPageQuerySchema : turnPageQuerySchema
+  ).parse({
     schemaVersion: c.version ?? 4,
     nativeSha256: c.nativeHash,
     inputSha256: c.inputHash,
     path,
-    maxMemoryBytes: 268435456,
+    maxMemoryBytes: c.version === 6 ? 2147483648 : 268435456,
     ...selection,
   });
   const directory = mkdtempSync(join(tmpdir(), "riverline-turn-page-"));
-  const native = join(directory, "solution.bin"),
+  const native = c.nativeFile ?? join(directory, "solution.bin"),
     input = join(directory, "query.json"),
     output = join(directory, "page.json");
-  writeFileSync(native, c.bytes, { flag: "wx" });
+  // The native reader validates regular-file bounds, checksum and model memo
+  // on the same open descriptor. Do not copy a large immutable blob per page.
+  if (!c.nativeFile) writeFileSync(native, c.bytes!, { flag: "wx" });
   writeFileSync(input, JSON.stringify(request), { flag: "wx" });
   return { directory, native, input, output };
 }
 function validate(
-  c: TurnContext,
+  c: PagedTurnContext,
   path: TurnPath,
   s: PageSelection,
   output: string,
 ) {
   if (statSync(output).size > 131072)
     throw Error("ARTIFACT_INCOMPLETE: turn/4 page >128KiB");
-  const page = turnPageSchema.parse(JSON.parse(readFileSync(output, "utf8")));
+  const page = (c.version === 6 ? wideFlopPageSchema : turnPageSchema).parse(
+    JSON.parse(readFileSync(output, "utf8")),
+  );
   const n = page.node,
     a = n.actions.length,
     actor = n.player === s.player,
@@ -122,7 +143,7 @@ function validate(
     );
   return page;
 }
-export function verifyTurnPageRoot(c: TurnContext) {
+export function verifyTurnPageRoot(c: PagedTurnContext) {
   const s: PageSelection = {
       player: 0,
       indices: Array.from({ length: Math.min(100, c.counts[0]) }, (_, i) => i),
@@ -132,7 +153,12 @@ export function verifyTurnPageRoot(c: TurnContext) {
     const r = spawnSync(
       binary,
       ["query-turn-page", f.native, f.input, f.output],
-      { windowsHide: true, encoding: "utf8", timeout: 5000, maxBuffer: 65536 },
+      {
+        windowsHide: true,
+        encoding: "utf8",
+        timeout: c.version === 6 ? 60000 : 5000,
+        maxBuffer: 65536,
+      },
     );
     if (r.status !== 0)
       throw Error(`ARTIFACT_INCOMPLETE: ${r.stderr || r.error?.message}`);
@@ -142,7 +168,7 @@ export function verifyTurnPageRoot(c: TurnContext) {
   }
 }
 export class TurnPageCache {
-  private pages = new Map<string, TurnPage>();
+  private pages = new Map<string, TurnPage | WideFlopPage>();
   private pending = new Map<string, Promise<void>>();
   private key(
     c: Pick<TurnContext, "nativeHash" | "inputHash">,
@@ -158,7 +184,7 @@ export class TurnPageCache {
   ) {
     return this.pages.get(this.key(c, p, s));
   }
-  async prepare(c: TurnContext, p: TurnPath, s: PageSelection) {
+  async prepare(c: PagedTurnContext, p: TurnPath, s: PageSelection) {
     const key = this.key(c, p, s);
     if (this.pages.has(key)) {
       const page = this.pages.get(key)!;
@@ -176,7 +202,11 @@ export class TurnPageCache {
           execFile(
             binary,
             ["query-turn-page", f.native, f.input, f.output],
-            { windowsHide: true, timeout: 5000, maxBuffer: 65536 },
+            {
+              windowsHide: true,
+              timeout: c.version === 6 ? 60000 : 5000,
+              maxBuffer: 65536,
+            },
             (e, _o, err) =>
               e ? no(Error(`UNSUPPORTED_INPUT: ${err || e.message}`)) : yes(),
           ),

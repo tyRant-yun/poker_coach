@@ -6,6 +6,8 @@ import type { EvaluationCoverage } from "./feedback";
 export type RangeProfile = "tight" | "standard" | "wide";
 export type ReviewInput = {
   snapshot: HandView;
+  flopRoot?: HandView;
+  flopPrefix?: GameAction[];
   root: HandView;
   prefix: GameAction[];
   sequence: number;
@@ -14,6 +16,13 @@ export type ReviewInput = {
 export type ReviewNode = {
   coverage?: EvaluationCoverage;
   reference?: { id: string; hash: string; name: string };
+  rangeLineage?: {
+    packHash: string;
+    originalSha256: string;
+    rangeHash: string;
+    inputHash: string;
+    path: unknown[];
+  };
   referenceStrategy?: { action: string; frequency: number }[];
   sequence: number;
   street: number;
@@ -34,6 +43,7 @@ export type ReviewNode = {
     | "cancelled";
   reason: string;
   caseId?: string;
+  caseRef?: import("../analysis/domain").Ref;
   jobId?: string;
   solutionId?: string;
   quality?: string;
@@ -47,12 +57,20 @@ export type ReviewNode = {
   rangeCounts?: [number, number];
   player?: 0 | 1;
   path?: number[];
-  turnPath?: { kind: "action"; index: number }[];
+  turnPath?: import("../../../contracts/solver/turn.ts").TurnPath;
 };
 export type ReviewReport = {
   version: "auto-review/1" | "auto-review/2";
   handId: string;
+  reportId?: string;
+  previousReports?: {
+    reportId: string;
+    updated: string;
+    referenceHash?: string | null;
+    status: string;
+  }[];
   handHash: string;
+  referenceHash?: string | null;
   profile: RangeProfile;
   status:
     | "queued"

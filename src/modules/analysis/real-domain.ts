@@ -117,7 +117,7 @@ export const realSchemas = {
         .max(0.1)
         .default(0.001),
       maxIterations: z.number().int().min(1).max(100000).default(100000),
-      maxSeconds: z.number().int().min(1).max(120).default(120),
+      maxSeconds: z.number().int().min(1).max(600).default(120),
     })
     .strict(),
   real_preflight: baseInput.extend({ specId: id }).strict(),
@@ -278,7 +278,8 @@ export type RealSolution = {
     | "native-paged/2"
     | "native-turn/3"
     | "native-turn-paged/4"
-    | "native-flop-paged/5";
+    | "native-flop-paged/5"
+    | "native-flop-paged/6";
   handCounts: [number, number];
   metricDefinition: {
     unit: "bb";

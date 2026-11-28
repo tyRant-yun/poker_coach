@@ -25,7 +25,7 @@
     },
     "solver": {
       "repository": "https://github.com/tyRant-yun/riverline-solver",
-      "commit": "77e3ff512872e49d5d27d8cb93aab03b96df81e9",
+      "commit": "2080e4864ff4e69fd1b22e77a505bfa70189b49f",
       "ownership": "canonical-source-with-pinned-product-snapshot",
       "files": [
         {
@@ -196,7 +196,7 @@
         {
           "sourcePath": "contracts/solver/turn.ts",
           "productPath": "contracts/solver/turn.ts",
-          "sha256": "ec5dcb60120f9ea6d055c15404b242a1452fc5e9fef6dd945ab8002280b87d4e"
+          "sha256": "69ef800ee06638e69c7703cf75cde29856620b241506d953b0ae27c0fe67247f"
         },
         {
           "sourcePath": "engines/postflop/Cargo.lock",
@@ -206,7 +206,7 @@
         {
           "sourcePath": "engines/postflop/Cargo.toml",
           "productPath": "engines/postflop/Cargo.toml",
-          "sha256": "2cfee40ac6bc003ae419695f9c2f1e60507d03b1db86f4bcacd9eabe5d9fef5b"
+          "sha256": "b480109d63b6c9144aefec9b21f4a42ae3f59747496dfc28db68fb0ac06e42d4"
         },
         {
           "sourcePath": "engines/postflop/THIRD_PARTY.md",
@@ -226,7 +226,7 @@
         {
           "sourcePath": "engines/postflop/crates/riverline-solver/src/flop.rs",
           "productPath": "engines/postflop/crates/riverline-solver/src/flop.rs",
-          "sha256": "3a30fa83f140b309284f3bb9e1e094369e1ae4dd2d0a0a40f584a56ba40623e8"
+          "sha256": "87de1e4670d5a2922bd250cbc67f8127d865d06433f87c28fed135851845d87e"
         },
         {
           "sourcePath": "engines/postflop/crates/riverline-solver/src/lib.rs",
@@ -236,7 +236,7 @@
         {
           "sourcePath": "engines/postflop/crates/riverline-solver/src/main.rs",
           "productPath": "engines/postflop/crates/riverline-solver/src/main.rs",
-          "sha256": "6c334b0b12eb33862bd7cfc5f9081c29a49271c440118c8a055cc3dc3fd82d56"
+          "sha256": "fb2966abdff34b110cabb183fd0521ee6ceb30e364676cba69e6bbb8751be99b"
         },
         {
           "sourcePath": "engines/postflop/crates/riverline-solver/src/native_reader.rs",
@@ -251,17 +251,17 @@
         {
           "sourcePath": "engines/postflop/crates/riverline-solver/src/turn_page.rs",
           "productPath": "engines/postflop/crates/riverline-solver/src/turn_page.rs",
-          "sha256": "541b660710605770cb2bfaa554be1d82ae0ca43f29a8865370778eafcc3eff64"
+          "sha256": "a8b966f1e367260b01aa34225491266eba7024f26c3455e67defa5811be6fb34"
         },
         {
           "sourcePath": "engines/postflop/crates/riverline-solver/src/turn_reader.rs",
           "productPath": "engines/postflop/crates/riverline-solver/src/turn_reader.rs",
-          "sha256": "043916aa6ec8337af89c6f29c87d0cd3765c8c752cc3d02d3ef4c09b1737daa2"
+          "sha256": "9945b244ad2e4d48851f985511c42efc20cc9cc3815baf0d32a36591f6bf9922"
         },
         {
           "sourcePath": "engines/postflop/crates/riverline-solver/src/worker.rs",
           "productPath": "engines/postflop/crates/riverline-solver/src/worker.rs",
-          "sha256": "cc40c9bddfd653775b685f15a5752e99bebf3577256bc17cdfdb6ea48fd1f889"
+          "sha256": "801bdfafda00c7416c01fae5718315dd2408a467a51144eb3b193116fc1480a7"
         },
         {
           "sourcePath": "engines/postflop/crates/riverline-solver/tests/explicit.rs",
@@ -271,7 +271,7 @@
         {
           "sourcePath": "engines/postflop/crates/riverline-solver/tests/flop.rs",
           "productPath": "engines/postflop/crates/riverline-solver/tests/flop.rs",
-          "sha256": "1193f2199c4dd15a53224ce1e37b869c5e367cc771e8d66a79307bb17aa8e8c7"
+          "sha256": "a3829799731e22f2e5779c25ba894db6cee886b7926c6d319a42e7cdd0c614c8"
         },
         {
           "sourcePath": "engines/postflop/crates/riverline-solver/tests/river.rs",
@@ -342,6 +342,31 @@
           "sourcePath": "benchmarks/solver/gtopen_equity_audit.py",
           "productPath": "benchmarks/solver/gtopen_equity_audit.py",
           "sha256": "686fb5312e03b07b42e19b17b46e45f65f692e27f3e936d92c6f6f2c0d52812c"
+        },
+        {
+          "sourcePath": "benchmarks/solver/wide-flop-gates.json",
+          "productPath": "benchmarks/solver/wide-flop-gates.json",
+          "sha256": "80163de4d146cbf63c1ff6e7d48b39c615cf94e89b396c230a3855baaf109537"
+        },
+        {
+          "sourcePath": "benchmarks/solver/wide_flop_audit.py",
+          "productPath": "benchmarks/solver/wide_flop_audit.py",
+          "sha256": "7674d406a3a1f49247367460d8fb83c8d0eac401aacea4fa55969182deda1b60"
+        },
+        {
+          "sourcePath": "contracts/solver/flop-wide.schema.json",
+          "productPath": "contracts/solver/flop-wide.schema.json",
+          "sha256": "04ba28a9c48ea7d374e39d9671a29c0314c0a541a71582978d49ffab0e13ddfb"
+        },
+        {
+          "sourcePath": "contracts/solver/flop-wide-page.schema.json",
+          "productPath": "contracts/solver/flop-wide-page.schema.json",
+          "sha256": "23a89d3eee439d5a6f7c58b25ef9587559c8b7b6186945aca7228cdcf38cb2cb"
+        },
+        {
+          "sourcePath": "contracts/solver/flop-wide-page-query.schema.json",
+          "productPath": "contracts/solver/flop-wide-page-query.schema.json",
+          "sha256": "6e0bde6d44db9e3aeffd46abde6d0ef3dbec2b3856d4610d4a169d6b8848b23b"
         }
       ]
     }

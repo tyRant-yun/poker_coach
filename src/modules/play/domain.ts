@@ -36,16 +36,23 @@ export const gameSchemas = {
     })
     .strict(),
   game_bot_list: baseInput.strict(),
-  game_review_report: baseInput.extend(identity).strict(),
+  game_review_report: baseInput
+    .extend({ ...identity, reportId: z.string().min(1).optional() })
+    .strict(),
   game_review_retry: write
     .extend({
       ...identity,
       profile: z.enum(["tight", "standard", "wide"]).default("standard"),
+      useLatestReference: z.boolean().default(false),
     })
     .strict(),
   game_review_cancel: write.extend(identity).strict(),
   game_review_open: write
-    .extend({ ...identity, decision: z.number().int().nonnegative() })
+    .extend({
+      ...identity,
+      decision: z.number().int().nonnegative(),
+      reportId: z.string().min(1).optional(),
+    })
     .strict(),
   game_get: baseInput.extend(identity).strict(),
   game_transition_query: baseInput

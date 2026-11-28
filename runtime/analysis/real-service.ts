@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
+import { fingerprintFile } from "../blob-file.ts";
 import { DiskStore, hash, ref } from "../store.ts";
 import { NativeNodeCache } from "../engines/native-access.ts";
 import { TurnNodeCache } from "../engines/turn-access.ts";
@@ -17,8 +18,9 @@ import {
 import {
   turnInputSchema,
   flopInputSchema,
+  wideFlopInputSchema,
 } from "../../contracts/solver/turn.ts";
-import type { TurnPath, TurnInput } from "../../contracts/solver/turn.ts";
+import type { TurnPath } from "../../contracts/solver/turn.ts";
 import { aggregateRows } from "./aggregate.ts";
 import { explicitRiverSchema } from "../../contracts/solver/river-tree.ts";
 import { startEngine } from "../engines/process-runner.ts";
@@ -154,7 +156,7 @@ export class RealAnalysisService {
       engineCommit,
       installed: existsSync(binary),
       model:
-        "HU river: explicit bet/raise/all-in; HU flop (16 combos) and turn (128 combos): at most one fixed bet per player per street, no raises; no rake/bunching/locks",
+        "HU river: explicit bet/raise/all-in; HU flop (legacy16 or wide1176 combos) and turn (128 combos): at most one fixed bet per player per street, no raises; no rake/bunching/locks",
       capabilities: [
         { id: "HU-preflop", status: "unsupported" },
         {
@@ -172,6 +174,9 @@ export class RealAnalysisService {
         positiveCombosPerPlayer: solverPositiveComboLimits.river,
         turnPositiveCombosPerPlayer: solverPositiveComboLimits.turn,
         flopPositiveCombosPerPlayer: solverPositiveComboLimits.flop,
+        wideFlopPositiveCombosPerPlayer: solverPositiveComboLimits.wideFlop,
+        wideFlopMemoryBytes: 2147483648,
+        wideFlopMaxSeconds: 600,
         legacyTurnPositiveCombosPerPlayer: solverPositiveComboLimits.legacyTurn,
         explicitTreeLines: 32,
         treeLineDepth: 12,
@@ -261,15 +266,17 @@ export class RealAnalysisService {
     const result = spawnSync(
       binary,
       [
-        input.schemaVersion === 5
-          ? "preflight-flop-page"
-          : input.schemaVersion === 4
-            ? "preflight-turn-page"
-            : input.schemaVersion === 3
-              ? "preflight-turn"
-              : input.schemaVersion === 2
-                ? "preflight-river-tree"
-                : "preflight-river",
+        input.schemaVersion === 6
+          ? "preflight-flop-wide-page"
+          : input.schemaVersion === 5
+            ? "preflight-flop-page"
+            : input.schemaVersion === 4
+              ? "preflight-turn-page"
+              : input.schemaVersion === 3
+                ? "preflight-turn"
+                : input.schemaVersion === 2
+                  ? "preflight-river-tree"
+                  : "preflight-river",
         path,
       ],
       {
@@ -337,7 +344,8 @@ export class RealAnalysisService {
         demand(
           solution.queryModel === "native-turn/3" ||
             solution.queryModel === "native-turn-paged/4" ||
-            solution.queryModel === "native-flop-paged/5",
+            solution.queryModel === "native-flop-paged/5" ||
+            solution.queryModel === "native-flop-paged/6",
           "UNSUPPORTED_INPUT",
           "此工具只读取转牌版本化路径",
         );
@@ -348,27 +356,40 @@ export class RealAnalysisService {
             solution.summary,
           );
         const context = {
-          bytes: this.store.getBytes(native.hash),
+          ...(solution.queryModel === "native-flop-paged/6"
+            ? { nativeFile: join(this.store.directory, "blobs", native.hash) }
+            : { bytes: this.store.getBytes(native.hash) }),
           nativeHash: native.hash,
           inputHash: spec.inputHash,
           counts: solution.handCounts,
           cards: summary.privateCards,
           board: this.input(this.store.state, spec).board,
-          ...(solution.queryModel === "native-flop-paged/5"
-            ? { version: 5 as const }
+          ...(solution.queryModel === "native-flop-paged/5" ||
+          solution.queryModel === "native-flop-paged/6"
+            ? {
+                version:
+                  solution.queryModel === "native-flop-paged/6"
+                    ? (6 as const)
+                    : (5 as const),
+              }
             : {}),
         };
         if (
           solution.queryModel === "native-turn-paged/4" ||
-          solution.queryModel === "native-flop-paged/5"
+          solution.queryModel === "native-flop-paged/5" ||
+          solution.queryModel === "native-flop-paged/6"
         ) {
-          const input = this.input(this.store.state, spec) as TurnInput;
+          const input = this.input(this.store.state, spec);
           await this.turnPages.prepare(
             context,
             a.path,
             turnSelection(input, summary.privateCards, a).selection,
           );
-        } else await this.turnNodes.prepare(context, a.path);
+        } else
+          await this.turnNodes.prepare(
+            { ...context, bytes: this.store.getBytes(native.hash) },
+            a.path,
+          );
       }
       if (
         [
@@ -568,7 +589,8 @@ export class RealAnalysisService {
           turn =
             solution.queryModel === "native-turn/3" ||
             solution.queryModel === "native-turn-paged/4" ||
-            solution.queryModel === "native-flop-paged/5";
+            solution.queryModel === "native-flop-paged/5" ||
+            solution.queryModel === "native-flop-paged/6";
         demand(
           turn ? a.view.path.length === 0 : a.view.turnPath.length === 0,
           "VALIDATION_ERROR",
@@ -682,9 +704,13 @@ export class RealAnalysisService {
         };
         demand(
           a.turn
-            ? a.board.length === (a.turn.kind === "hu-flop/5" ? 3 : 4) &&
+            ? a.board.length ===
+                (a.turn.kind === "hu-flop/5" || a.turn.kind === "hu-flop/6"
+                  ? 3
+                  : 4) &&
                 !a.tree &&
-                (a.turn.kind !== "hu-flop/5" || !!a.turn.flopBets)
+                ((a.turn.kind !== "hu-flop/5" && a.turn.kind !== "hu-flop/6") ||
+                  !!a.turn.flopBets)
             : a.board.length === 5,
           "UNSUPPORTED_INPUT",
           "翻牌/转牌/河牌模型分别需要三/四/五张公共牌及相应下注配置",
@@ -718,9 +744,15 @@ export class RealAnalysisService {
         else if (a.turn) next.turn = a.turn;
         demand(
           next.turn
-            ? next.board.length === (next.turn.kind === "hu-flop/5" ? 3 : 4) &&
+            ? next.board.length ===
+                (next.turn.kind === "hu-flop/5" ||
+                next.turn.kind === "hu-flop/6"
+                  ? 3
+                  : 4) &&
                 !next.tree &&
-                (next.turn.kind !== "hu-flop/5" || !!next.turn.flopBets)
+                ((next.turn.kind !== "hu-flop/5" &&
+                  next.turn.kind !== "hu-flop/6") ||
+                  !!next.turn.flopBets)
             : next.board.length === 5,
           "UNSUPPORTED_INPUT",
           "公共牌数量与模型不匹配",
@@ -788,6 +820,11 @@ export class RealAnalysisService {
         const a = parse(name),
           c = this.find(s, "cases", a.caseId),
           ranges = c.ranges.map((r) => getFixed(s.ranges, r));
+        demand(
+          c.turn?.kind === "hu-flop/6" || a.maxSeconds <= 120,
+          "UNSUPPORTED_INPUT",
+          "旧模型时间上限为 120 秒",
+        );
         const commonInput = {
           caseId: c.ref.id,
           board: c.board,
@@ -801,24 +838,29 @@ export class RealAnalysisService {
           limits: {
             maxIterations: a.maxIterations,
             targetExploitability: (c.pot * a.targetNashConvPotFraction) / 2,
-            maxMemoryBytes: 268435456,
+            maxMemoryBytes:
+              c.turn?.kind === "hu-flop/6" ? 2147483648 : 268435456,
             maxSeconds: a.maxSeconds,
           },
           locks: [],
         };
         const input = c.turn
-          ? (c.turn.kind === "hu-flop/5"
-              ? flopInputSchema
-              : turnInputSchema
+          ? (c.turn.kind === "hu-flop/6"
+              ? wideFlopInputSchema
+              : c.turn.kind === "hu-flop/5"
+                ? flopInputSchema
+                : turnInputSchema
             ).parse({
               ...commonInput,
               schemaVersion:
-                c.turn.kind === "hu-flop/5"
-                  ? 5
-                  : c.turn.kind === "hu-turn/4"
-                    ? 4
-                    : 3,
-              ...(c.turn.kind === "hu-flop/5"
+                c.turn.kind === "hu-flop/6"
+                  ? 6
+                  : c.turn.kind === "hu-flop/5"
+                    ? 5
+                    : c.turn.kind === "hu-turn/4"
+                      ? 4
+                      : 3,
+              ...(c.turn.kind === "hu-flop/5" || c.turn.kind === "hu-flop/6"
                 ? { flopBets: c.turn.flopBets }
                 : {}),
               turnBets: c.turn.turnBets,
@@ -850,13 +892,13 @@ export class RealAnalysisService {
             engineCommit,
             algorithm: "upstream-dcfr-gamma3-v1",
             scope: c.turn
-              ? c.turn.kind === "hu-flop/5"
+              ? c.turn.kind === "hu-flop/5" || c.turn.kind === "hu-flop/6"
                 ? ("given-range-flop-subgame" as const)
                 : ("given-range-turn-subgame" as const)
               : ("given-range-river-subgame" as const),
             operation: "solve-equilibrium" as const,
             valueModel: c.turn
-              ? c.turn.kind === "hu-flop/5"
+              ? c.turn.kind === "hu-flop/5" || c.turn.kind === "hu-flop/6"
                 ? ("exact-flop-turn-river-runouts" as const)
                 : ("exact-turn-river-runouts" as const)
               : ("exact-river-terminal" as const),
@@ -904,8 +946,23 @@ export class RealAnalysisService {
           solution.native,
           solution.summary,
           ...solution.nodes.map((n) => n.artifact),
-        ])
-          this.store.getBytes(getFixed(s.artifacts, r).hash);
+        ]) {
+          const a = getFixed(s.artifacts, r);
+          if (
+            solution.queryModel === "native-flop-paged/6" &&
+            r.id === solution.native.id
+          ) {
+            const file = fingerprintFile(
+              join(this.store.directory, "blobs", a.hash),
+              2147483648,
+            );
+            demand(
+              file.hash === a.hash && file.bytes === a.bytes,
+              "ARTIFACT_INCOMPLETE",
+              "大型原生制品指纹不匹配",
+            );
+          } else this.store.getBytes(a.hash);
+        }
         return returned(solution);
       }
       case "real_solution_query": {
@@ -938,10 +995,11 @@ export class RealAnalysisService {
         const solution = this.find(s, "solutions", a.solutionId);
         if (
           solution.queryModel === "native-turn-paged/4" ||
-          solution.queryModel === "native-flop-paged/5"
+          solution.queryModel === "native-flop-paged/5" ||
+          solution.queryModel === "native-flop-paged/6"
         ) {
           const spec = getFixed(s.real!.specs, solution.spec),
-            input = this.input(s, spec) as TurnInput,
+            input = this.input(s, spec),
             summary = this.artifact<{ privateCards: [string[], string[]] }>(
               s,
               solution.summary,
@@ -1291,11 +1349,18 @@ export class RealAnalysisService {
                 "ARTIFACT_INCOMPLETE",
                 "不支持的锁定或算法结果",
               );
-              const native = this.put(
-                  updated,
-                  readFileSync(result.native!.path),
-                  "application/x-riverline-native",
-                ),
+              const nativeArtifact =
+                input.schemaVersion === 6
+                  ? this.store.artifactFile(
+                      result.native!,
+                      "application/x-riverline-native",
+                    )
+                  : this.store.artifact(
+                      readFileSync(result.native!.path),
+                      "application/x-riverline-native",
+                    );
+              updated.artifacts[nativeArtifact.ref.id] = nativeArtifact;
+              const native = nativeArtifact.ref,
                 summary = this.put(updated, readFileSync(result.summary!.path));
               const nodes = (result.nodes ?? []).map((n) => {
                 const bytes = readFileSync(n.path);
@@ -1330,15 +1395,17 @@ export class RealAnalysisService {
                 native,
                 summary,
                 nodes,
-                ...(report.input.schemaVersion === 5
-                  ? { queryModel: "native-flop-paged/5" as const }
-                  : report.input.schemaVersion === 4
-                    ? { queryModel: "native-turn-paged/4" as const }
-                    : report.input.schemaVersion === 3
-                      ? { queryModel: "native-turn/3" as const }
-                      : report.input.schemaVersion === 2
-                        ? { queryModel: "native-paged/2" as const }
-                        : {}),
+                ...(report.input.schemaVersion === 6
+                  ? { queryModel: "native-flop-paged/6" as const }
+                  : report.input.schemaVersion === 5
+                    ? { queryModel: "native-flop-paged/5" as const }
+                    : report.input.schemaVersion === 4
+                      ? { queryModel: "native-turn-paged/4" as const }
+                      : report.input.schemaVersion === 3
+                        ? { queryModel: "native-turn/3" as const }
+                        : report.input.schemaVersion === 2
+                          ? { queryModel: "native-paged/2" as const }
+                          : {}),
                 handCounts: report.privateCards.map((c) => c.length) as [
                   number,
                   number,
@@ -1371,8 +1438,17 @@ export class RealAnalysisService {
                   solutions: { [solution.ref.id]: solution },
                 },
               };
-              validateRealArtifacts(candidate, (r) =>
-                this.store.getBytes(getFixed(updated.artifacts, r).hash),
+              validateRealArtifacts(
+                candidate,
+                (r) => this.store.getBytes(getFixed(updated.artifacts, r).hash),
+                (r) => {
+                  const a = getFixed(updated.artifacts, r);
+                  return {
+                    path: join(this.store.directory, "blobs", a.hash),
+                    hash: a.hash,
+                    bytes: a.bytes,
+                  };
+                },
               );
               updated.real!.solutions[solution.ref.id] = solution;
               j.result = solution.ref;

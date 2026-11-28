@@ -1,3 +1,4 @@
+import { cancelAutoReports } from "../helpers/cancel-auto-reports";
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -39,6 +40,7 @@ async function finish(request: APIRequestContext) {
   }
 }
 test.beforeEach(async ({ request }) => finish(request));
+test.afterEach(async ({ request }) => cancelAutoReports(request));
 
 test("AF FJ04: actual full public Solver packs import and remain graded references on desktop/mobile", async ({
   page,

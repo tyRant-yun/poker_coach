@@ -11,6 +11,7 @@ export default defineConfig({
           "whole-hand.spec.ts",
           "m1.spec.ts",
           "af.spec.ts",
+          "wide-flow.spec.ts",
         ],
   workers: 1,
   fullyParallel: false,
@@ -26,6 +27,7 @@ export default defineConfig({
               /round2\.spec\.ts$/,
               /m1\.spec\.ts$/,
               /af\.spec\.ts$/,
+              /wide-flow\.spec\.ts$/,
             ],
           },
           {
@@ -35,7 +37,7 @@ export default defineConfig({
           },
           {
             name: "whole-hand",
-            testMatch: /(?:whole-hand|round2|m1|af)\.spec\.ts$/,
+            testMatch: /(?:whole-hand|round2|m1|af|wide-flow)\.spec\.ts$/,
             dependencies: ["analysis"],
           },
         ]

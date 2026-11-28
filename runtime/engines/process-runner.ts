@@ -3,8 +3,13 @@ import type { ExplicitRiverInput } from "../../contracts/solver/river-tree.ts";
 import {
   turnInputSchema,
   flopInputSchema,
+  wideFlopInputSchema,
 } from "../../contracts/solver/turn.ts";
-import type { TurnInput, FlopInput } from "../../contracts/solver/turn.ts";
+import type {
+  TurnInput,
+  FlopInput,
+  WideFlopInput,
+} from "../../contracts/solver/turn.ts";
 import { spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync, readFileSync, lstatSync } from "node:fs";
@@ -23,6 +28,8 @@ import type {
   EngineIdentity,
   RiverInput,
 } from "../../contracts/solver/engine.ts";
+
+import { fingerprintFile } from "../blob-file.ts";
 
 const binary = fileURLToPath(
   new URL(
@@ -45,7 +52,12 @@ export type EngineRunResult = {
 
 /** No workspace state here: caller owns job transitions and atomic artifact publication. */
 export function startEngine(
-  input: RiverInput | ExplicitRiverInput | TurnInput | FlopInput,
+  input:
+    | RiverInput
+    | ExplicitRiverInput
+    | TurnInput
+    | FlopInput
+    | WideFlopInput,
   options: {
     directory: string;
     jobId?: string;
@@ -58,13 +70,15 @@ export function startEngine(
   interrupt: () => void;
 } {
   const parsed =
-    input.schemaVersion === 5
-      ? flopInputSchema.parse(input)
-      : input.schemaVersion === 3 || input.schemaVersion === 4
-        ? turnInputSchema.parse(input)
-        : input.schemaVersion === 2
-          ? explicitRiverSchema.parse(input)
-          : riverInputSchema.parse(input);
+    input.schemaVersion === 6
+      ? wideFlopInputSchema.parse(input)
+      : input.schemaVersion === 5
+        ? flopInputSchema.parse(input)
+        : input.schemaVersion === 3 || input.schemaVersion === 4
+          ? turnInputSchema.parse(input)
+          : input.schemaVersion === 2
+            ? explicitRiverSchema.parse(input)
+            : riverInputSchema.parse(input);
   const directory = resolve(options.directory);
   // Exclusive fresh directory prevents retry artifacts and symlink substitutions being reused.
   mkdirSync(directory, { recursive: false });
@@ -86,15 +100,17 @@ export function startEngine(
   const child = spawn(
     binary,
     [
-      parsed.schemaVersion === 5
-        ? "worker-flop-page"
-        : parsed.schemaVersion === 4
-          ? "worker-turn-page"
-          : parsed.schemaVersion === 3
-            ? "worker-turn"
-            : parsed.schemaVersion === 2
-              ? "worker-tree"
-              : "worker",
+      parsed.schemaVersion === 6
+        ? "worker-flop-wide-page"
+        : parsed.schemaVersion === 5
+          ? "worker-flop-page"
+          : parsed.schemaVersion === 4
+            ? "worker-turn-page"
+            : parsed.schemaVersion === 3
+              ? "worker-turn"
+              : parsed.schemaVersion === 2
+                ? "worker-tree"
+                : "worker",
       directory,
     ],
     {
@@ -124,10 +140,13 @@ export function startEngine(
     cancelRequestedAt = performance.now();
     if (hello) send("cancel");
     else cancelledEarly = true;
-    cancellationTimer = setTimeout(() => {
-      forced = true;
-      child.kill();
-    }, 2000);
+    cancellationTimer = setTimeout(
+      () => {
+        forced = true;
+        child.kill();
+      },
+      parsed.schemaVersion === 6 ? 5000 : 2000,
+    );
   };
   const interrupt = () => {
     forced = true;
@@ -139,7 +158,7 @@ export function startEngine(
   };
   const timeout = setTimeout(
     () => fail("worker wall-time budget exceeded"),
-    (parsed.limits.maxSeconds + 15) * 1000,
+    (parsed.limits.maxSeconds + (parsed.schemaVersion === 6 ? 90 : 15)) * 1000,
   );
   const result = new Promise<EngineRunResult>((resolveResult) => {
     child.on("error", (error) => {
@@ -241,6 +260,10 @@ export function startEngine(
         )
           throw Error("unexpected artifact name");
         const inspect = (name: string) => {
+          if (parsed.schemaVersion === 6 && name === "solution.bin") {
+            const path = join(directory, name);
+            return fingerprintFile(path, 2147483648);
+          }
           const path = join(directory, name),
             stat = lstatSync(path);
           if (

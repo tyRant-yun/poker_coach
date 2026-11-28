@@ -226,7 +226,12 @@ async function invoke<T>(
     ].includes(tool) &&
     attempt < 20
   ) {
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    // A wide native read can outlive the previous path's UI. Give its bounded
+    // slots time to drain without increasing process concurrency or resetting
+    // the user's newly selected path.
+    await new Promise((resolve) =>
+      setTimeout(resolve, Math.min(250, 50 * (attempt + 1))),
+    );
     return invoke<T>(tool, input, attempt + 1);
   }
   if (
@@ -353,9 +358,11 @@ export function RealAnalysisPage() {
         stack: String(c.stack / 100),
         betPercent: c.betPercent,
         model: c.turn
-          ? c.turn.kind === "hu-flop/5"
-            ? "flop"
-            : "turn"
+          ? c.turn.kind === "hu-flop/6"
+            ? "flop-wide"
+            : c.turn.kind === "hu-flop/5"
+              ? "flop"
+              : "turn"
           : c.tree
             ? "explicit"
             : "simple",
@@ -512,7 +519,14 @@ export function RealAnalysisPage() {
                 ),
               )) / 100,
           ),
-          model: root?.board.length === 4 ? "turn" : "explicit",
+          model:
+            root?.board.length === 3
+              ? "flop-wide"
+              : root?.board.length === 4
+                ? "turn"
+                : "explicit",
+          flopOop: String(bet),
+          flopIp: String(bet),
           turnOop: String(bet),
           turnIp: String(bet),
           riverOop: String(bet),
@@ -584,11 +598,16 @@ export function RealAnalysisPage() {
       pot,
       stack,
       betPercent: draft.betPercent,
-      ...(["turn", "flop"].includes(draft.model)
+      ...(["turn", "flop", "flop-wide"].includes(draft.model)
         ? {
             turn: {
-              kind: draft.model === "flop" ? "hu-flop/5" : "hu-turn/4",
-              ...(draft.model === "flop"
+              kind:
+                draft.model === "flop-wide"
+                  ? "hu-flop/6"
+                  : draft.model === "flop"
+                    ? "hu-flop/5"
+                    : "hu-turn/4",
+              ...(["flop", "flop-wide"].includes(draft.model)
                 ? { flopBets: [centibb(draft.flopOop), centibb(draft.flopIp)] }
                 : {}),
               turnBets: [centibb(draft.turnOop), centibb(draft.turnIp)],
@@ -638,6 +657,7 @@ export function RealAnalysisPage() {
       throw Error("请先保存草稿，避免把未保存输入当成求解规格");
     const fixed = await invoke<RealSpec>("real_spec_create", {
       caseId: `${current.ref.id}@${current.ref.version}`,
+      ...(current.turn?.kind === "hu-flop/6" ? { maxSeconds: 600 } : {}),
     });
     setSpec(fixed);
     const check = await invoke<{ supported: boolean; reason?: string }>(
@@ -718,7 +738,8 @@ export function RealAnalysisPage() {
     const turn =
         solution.queryModel === "native-turn/3" ||
         solution.queryModel === "native-turn-paged/4" ||
-        solution.queryModel === "native-flop-paged/5",
+        solution.queryModel === "native-flop-paged/5" ||
+        solution.queryModel === "native-flop-paged/6",
       tool = turn ? "real_turn_solution_query" : "real_solution_query",
       nodePath = turn ? turnPath : path;
     const read = async () => {
@@ -740,7 +761,30 @@ export function RealAnalysisPage() {
           inRangeOnly: true,
         }),
       ]);
-      while (m.nextOffset !== null && m.nextOffset !== undefined) {
+      // A wide solution's first page already contains the global aggregate.
+      // Show its decision and Hero query before fetching the remaining matrix.
+      if (
+        solution.queryModel === "native-flop-paged/6" &&
+        active &&
+        !restricted.current
+      ) {
+        setQuery(q);
+        setQueryLoading(false);
+        setAggregate(q.aggregate!);
+        if (!heroChosen.current) {
+          heroChosen.current = true;
+          setHero(
+            (old) =>
+              m.items.find((r) => r.availability === "available")?.combo ?? old,
+          );
+        }
+      }
+      while (
+        active &&
+        !restricted.current &&
+        m.nextOffset !== null &&
+        m.nextOffset !== undefined
+      ) {
         const next = await invoke<Query>(tool, {
           solutionId: solution.ref.id,
           path: nodePath,
@@ -820,7 +864,8 @@ export function RealAnalysisPage() {
     const turn =
       solution.queryModel === "native-turn/3" ||
       solution.queryModel === "native-turn-paged/4" ||
-      solution.queryModel === "native-flop-paged/5";
+      solution.queryModel === "native-flop-paged/5" ||
+      solution.queryModel === "native-flop-paged/6";
     if (
       JSON.stringify(query.node.path) !== JSON.stringify(turn ? turnPath : path)
     )
@@ -886,7 +931,8 @@ export function RealAnalysisPage() {
     const currentPath =
       solution.queryModel === "native-turn/3" ||
       solution.queryModel === "native-turn-paged/4" ||
-      solution.queryModel === "native-flop-paged/5"
+      solution.queryModel === "native-flop-paged/5" ||
+      solution.queryModel === "native-flop-paged/6"
         ? turnPath
         : path;
     if (
@@ -900,7 +946,8 @@ export function RealAnalysisPage() {
     void invoke<Query>(
       solution.queryModel === "native-turn/3" ||
         solution.queryModel === "native-turn-paged/4" ||
-        solution.queryModel === "native-flop-paged/5"
+        solution.queryModel === "native-flop-paged/5" ||
+        solution.queryModel === "native-flop-paged/6"
         ? "real_turn_solution_query"
         : "real_solution_query",
       {
@@ -908,7 +955,8 @@ export function RealAnalysisPage() {
         path:
           solution.queryModel === "native-turn/3" ||
           solution.queryModel === "native-turn-paged/4" ||
-          solution.queryModel === "native-flop-paged/5"
+          solution.queryModel === "native-flop-paged/5" ||
+          solution.queryModel === "native-flop-paged/6"
             ? turnPath
             : path,
         inRangeOnly: false,
@@ -1031,7 +1079,7 @@ export function RealAnalysisPage() {
           <h1>
             {practiceSource && !practiceSource.eligible
               ? `${["翻前", "翻牌", "转牌", "河牌"][practiceSource.snapshot.street]}决策研究`
-              : draft.model === "flop"
+              : ["flop", "flop-wide"].includes(draft.model)
                 ? "翻牌研究"
                 : draft.model === "turn"
                   ? "转牌研究"
@@ -1040,7 +1088,7 @@ export function RealAnalysisPage() {
           <p>
             {practiceSource && !practiceSource.eligible
               ? "保留原问题与行动前事实 · 当前尚无合格求解模型"
-              : `两人 · 给定范围 · ${draft.model === "flop" ? "翻牌到河牌 · 有限行动树" : draft.model === "turn" ? "转牌到河牌" : "自定义行动树"}`}
+              : `两人 · 给定范围 · ${["flop", "flop-wide"].includes(draft.model) ? "翻牌到河牌 · 有限行动树" : draft.model === "turn" ? "转牌到河牌" : "自定义行动树"}`}
           </p>
         </div>
         <nav>
@@ -1213,17 +1261,24 @@ export function RealAnalysisPage() {
               <select
                 aria-label="研究起点"
                 value={
-                  ["turn", "flop"].includes(draft.model) ? draft.model : "river"
+                  ["turn", "flop", "flop-wide"].includes(draft.model)
+                    ? draft.model
+                    : "river"
                 }
                 onChange={(e) => {
-                  if (["turn", "flop"].includes(e.target.value)) {
+                  if (["turn", "flop", "flop-wide"].includes(e.target.value)) {
                     update("model", e.target.value);
                     update(
                       "board",
                       draft.board
                         .trim()
                         .split(/\s+/)
-                        .slice(0, e.target.value === "flop" ? 3 : 4)
+                        .slice(
+                          0,
+                          ["flop", "flop-wide"].includes(e.target.value)
+                            ? 3
+                            : 4,
+                        )
                         .join(" "),
                     );
                   } else update("model", "explicit");
@@ -1232,7 +1287,10 @@ export function RealAnalysisPage() {
               >
                 <option value="river">河牌</option>
                 <option value="turn">转牌 → 河牌</option>
-                <option value="flop">翻牌 → 转牌 → 河牌</option>
+                <option value="flop">翻牌 → 转牌 → 河牌（16 组合）</option>
+                <option value="flop-wide">
+                  翻牌 → 转牌 → 河牌（完整范围）
+                </option>
               </select>
             </label>
             {draft.model === "turn" && (
@@ -1241,16 +1299,24 @@ export function RealAnalysisPage() {
                 个组合；每街一个固定下注尺寸，无再加注。切换到转牌会移除原河牌，后续按合法河牌枚举。
               </p>
             )}
-            {draft.model === "flop" && (
+            {["flop", "flop-wide"].includes(draft.model) && (
               <p className={s.muted}>
-                每方最多16个组合；三街每方各一个固定下注尺寸，无再加注。全部合法转牌/河牌由真实引擎枚举；范围是给定研究假设，未覆盖通用翻前策略。
+                每方最多 {draft.model === "flop-wide" ? "1176" : "16"}{" "}
+                个组合；三街每方各一个固定下注尺寸，无再加注。全部合法转牌/河牌由真实引擎枚举。
+                {draft.model === "flop-wide"
+                  ? "完整范围最多计算 600 秒、预检内存上限 2 GiB；是否达标以实际质量反馈为准。"
+                  : "范围是给定研究假设，未覆盖通用翻前策略。"}
               </p>
             )}
             <CardSlots
               label="公共牌"
               cards={draft.board.trim().split(/\s+/).filter(Boolean)}
               count={
-                draft.model === "flop" ? 3 : draft.model === "turn" ? 4 : 5
+                ["flop", "flop-wide"].includes(draft.model)
+                  ? 3
+                  : draft.model === "turn"
+                    ? 4
+                    : 5
               }
               onChange={changeBoard}
             />
@@ -1315,10 +1381,12 @@ export function RealAnalysisPage() {
                 />
               </label>
             </div>
-            {["turn", "flop"].includes(draft.model) ? (
+            {["turn", "flop", "flop-wide"].includes(draft.model) ? (
               <details open>
                 <summary>
-                  {draft.model === "flop" ? "三街下注" : "转牌与河牌下注"}
+                  {["flop", "flop-wide"].includes(draft.model)
+                    ? "三街下注"
+                    : "转牌与河牌下注"}
                 </summary>
                 <p className={s.muted}>
                   尺寸以 bb 计，0
@@ -1326,7 +1394,7 @@ export function RealAnalysisPage() {
                 </p>
                 {(
                   [
-                    ...(draft.model === "flop"
+                    ...(["flop", "flop-wide"].includes(draft.model)
                       ? ([
                           ["flopOop", "翻牌 OOP 下注 bb"],
                           ["flopIp", "翻牌 IP 下注 bb"],
@@ -1404,11 +1472,13 @@ export function RealAnalysisPage() {
               return (
                 <RangeInput
                   maxCombos={
-                    draft.model === "flop"
-                      ? 16
-                      : draft.model === "turn"
-                        ? 128
-                        : 200
+                    draft.model === "flop-wide"
+                      ? 1176
+                      : draft.model === "flop"
+                        ? 16
+                        : draft.model === "turn"
+                          ? 128
+                          : 200
                   }
                   key={key}
                   label={key.toUpperCase()}
@@ -1434,7 +1504,7 @@ export function RealAnalysisPage() {
               ))}
               <p className={s.muted}>
                 每行一个具体组合与输入权重，如
-                AcAd:100。每方最多200个正权重组合。
+                AcAd:100。各模型的正权重组合上限见当前研究起点说明。
               </p>
             </details>
             <button
@@ -1745,7 +1815,8 @@ export function RealAnalysisPage() {
                             if (
                               solution.queryModel === "native-turn/3" ||
                               solution.queryModel === "native-turn-paged/4" ||
-                              solution.queryModel === "native-flop-paged/5"
+                              solution.queryModel === "native-flop-paged/5" ||
+                              solution.queryModel === "native-flop-paged/6"
                             )
                               setTurnPath([
                                 ...turnPath,

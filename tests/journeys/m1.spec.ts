@@ -1,3 +1,4 @@
+import { cancelAutoReports } from "../helpers/cancel-auto-reports";
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { readFileSync, mkdirSync } from "node:fs";
 async function call(
@@ -48,6 +49,7 @@ async function finish(request: APIRequestContext) {
   }
 }
 test.beforeEach(async ({ request }) => finish(request));
+test.afterEach(async ({ request }) => cancelAutoReports(request));
 
 test("HU depth profiles: four depths survive real Bot play and refresh on desktop/mobile", async ({
   page,

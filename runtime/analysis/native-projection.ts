@@ -13,6 +13,11 @@ export type { NativeNode } from "./native-node.ts";
 export function validateRealArtifacts(
   state: RuntimeState,
   read: (reference: Ref) => Buffer,
+  nativeFile?: (reference: Ref) => {
+    path: string;
+    hash: string;
+    bytes: number;
+  },
 ) {
   if (!state.real) return;
   const fixed = <T extends { ref: Ref }>(
@@ -46,18 +51,21 @@ export function validateRealArtifacts(
       input.stack !== c.stack ||
       (input.schemaVersion === 3 ||
       input.schemaVersion === 4 ||
-      input.schemaVersion === 5
+      input.schemaVersion === 5 ||
+      input.schemaVersion === 6
         ? !c.turn ||
           input.schemaVersion !==
-            (c.turn.kind === "hu-flop/5"
-              ? 5
-              : c.turn.kind === "hu-turn/4"
-                ? 4
-                : 3) ||
+            (c.turn.kind === "hu-flop/6"
+              ? 6
+              : c.turn.kind === "hu-flop/5"
+                ? 5
+                : c.turn.kind === "hu-turn/4"
+                  ? 4
+                  : 3) ||
           !!c.tree ||
           hash(input.turnBets) !== hash(c.turn.turnBets) ||
           hash(input.riverBets) !== hash(c.turn.riverBets) ||
-          (input.schemaVersion === 5 &&
+          ((input.schemaVersion === 5 || input.schemaVersion === 6) &&
             hash(input.flopBets) !== hash(c.turn.flopBets))
         : input.schemaVersion === 2
           ? !!c.turn || !c.tree || hash(input.treeLines) !== hash(c.tree.lines)
@@ -70,8 +78,9 @@ export function validateRealArtifacts(
       spec.scope !==
         (input.schemaVersion === 3 ||
         input.schemaVersion === 4 ||
-        input.schemaVersion === 5
-          ? input.schemaVersion === 5
+        input.schemaVersion === 5 ||
+        input.schemaVersion === 6
+          ? input.schemaVersion === 5 || input.schemaVersion === 6
             ? "given-range-flop-subgame"
             : "given-range-turn-subgame"
           : "given-range-river-subgame") ||
@@ -112,10 +121,15 @@ export function validateRealArtifacts(
       solution.stopReason !== summary.stopReason
     )
       throw Error("ARTIFACT_INCOMPLETE: result binding differs");
-    const native = read(solution.native);
+    const file =
+      input.schemaVersion === 6 ? nativeFile?.(solution.native) : undefined;
+    const native = file ? undefined : read(solution.native);
     if (
-      native.length < 5 ||
-      !native.subarray(0, 5).equals(Buffer.from([0xfc, 0x90, 0x57, 0xf1, 0x09]))
+      native &&
+      (native.length < 5 ||
+        !native
+          .subarray(0, 5)
+          .equals(Buffer.from([0xfc, 0x90, 0x57, 0xf1, 0x09])))
     )
       throw Error("ARTIFACT_INCOMPLETE: native header differs");
     for (const p of [0, 1] as const) {
@@ -134,29 +148,36 @@ export function validateRealArtifacts(
     if (
       input.schemaVersion === 3 ||
       input.schemaVersion === 4 ||
-      input.schemaVersion === 5
+      input.schemaVersion === 5 ||
+      input.schemaVersion === 6
     ) {
       if (hash(summary.input) !== hash(input))
         throw Error("ARTIFACT_INCOMPLETE: turn summary input differs");
       if (
         solution.queryModel !==
-          (input.schemaVersion === 5
-            ? "native-flop-paged/5"
+          (input.schemaVersion === 5 || input.schemaVersion === 6
+            ? input.schemaVersion === 6
+              ? "native-flop-paged/6"
+              : "native-flop-paged/5"
             : input.schemaVersion === 4
               ? "native-turn-paged/4"
               : "native-turn/3") ||
         solution.nodes.length !== 0
       )
         throw Error("ARTIFACT_INCOMPLETE: unexpected turn projection");
-      (input.schemaVersion >= 4 ? verifyTurnPageRoot : verifyTurnRoot)({
-        bytes: native,
-        nativeHash: hash(native),
+      const context = {
+        ...(file ? { nativeFile: file.path } : { bytes: native! }),
+        nativeHash: file?.hash ?? hash(native!),
         inputHash: spec.inputHash,
         counts: solution.handCounts,
         cards: summary.privateCards,
         board: input.board,
-        ...(input.schemaVersion === 5 ? { version: 5 as const } : {}),
-      });
+        ...(input.schemaVersion === 5 || input.schemaVersion === 6
+          ? { version: input.schemaVersion as 5 | 6 }
+          : {}),
+      };
+      if (input.schemaVersion >= 4) verifyTurnPageRoot(context);
+      else verifyTurnRoot({ ...context, bytes: native! });
       continue;
     }
     if (input.schemaVersion === 2) {
@@ -166,8 +187,8 @@ export function validateRealArtifacts(
       )
         throw Error("ARTIFACT_INCOMPLETE: unexpected general tree projection");
       verifyNativeRoot({
-        bytes: native,
-        nativeHash: hash(native),
+        bytes: native!,
+        nativeHash: hash(native!),
         inputHash: spec.inputHash,
         counts: solution.handCounts,
         cards: summary.privateCards,

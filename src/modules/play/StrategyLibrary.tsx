@@ -99,7 +99,9 @@ export function StrategyLibrary() {
                     evidence,
                   })
                     .then(async () => {
-                      setMessage("已记录人工接纳。重新分析原手后使用新来源。");
+                      setMessage(
+                        "已记录接纳。勾选使用最新来源后重新分析；旧报告保留原固定来源。",
+                      );
                       await load();
                     })
                     .catch((e) => setMessage(e.message))

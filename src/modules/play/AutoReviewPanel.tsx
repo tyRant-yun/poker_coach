@@ -45,6 +45,8 @@ export function AutoReviewPanel({
     [profile, setProfile] = useState<RangeProfile>("standard"),
     [busy, setBusy] = useState(false),
     [rangePlayer, setRangePlayer] = useState<0 | 1>(0);
+  const [useLatestReference, setUseLatestReference] = useState(false);
+  const [archivedId, setArchivedId] = useState<string>();
   const [generation, setGeneration] = useState(0);
   const previewPriority = preview
     ? [...(report?.nodes ?? [])].sort(
@@ -56,6 +58,9 @@ export function AutoReviewPanel({
     : undefined;
   const activeDecision = decision ?? previewPriority;
   useEffect(() => {
+    setArchivedId(undefined);
+  }, [hand.id]);
+  useEffect(() => {
     let alive = true,
       timer: ReturnType<typeof setTimeout>;
     setReport(undefined);
@@ -64,6 +69,7 @@ export function AutoReviewPanel({
       try {
         const r = await gameCall<ReviewReport>("game_review_report", {
           handId: hand.id,
+          ...(archivedId ? { reportId: archivedId } : {}),
         });
         if (!alive) return;
         setReport(r);
@@ -80,7 +86,7 @@ export function AutoReviewPanel({
       alive = false;
       clearTimeout(timer);
     };
-  }, [hand.id, generation]);
+  }, [hand.id, generation, archivedId]);
   useEffect(() => {
     const n = hand.decisions.find((n) => n.sequence === activeDecision);
     if (n) setStreet(n.street);
@@ -91,8 +97,11 @@ export function AutoReviewPanel({
     try {
       const r = await gameCall<ReviewReport>(tool, {
         handId: hand.id,
-        ...(tool === "game_review_retry" ? { profile } : {}),
+        ...(tool === "game_review_retry"
+          ? { profile, useLatestReference }
+          : {}),
       });
+      setArchivedId(undefined);
       setReport(r);
       if (tool === "game_review_retry") {
         setGeneration((n) => n + 1);
@@ -129,13 +138,30 @@ export function AutoReviewPanel({
           </button>
         ) : (
           <button
-            disabled={busy}
+            disabled={busy || !!archivedId}
             onClick={() => void mutate("game_review_retry")}
           >
             重新分析
           </button>
         )}
       </div>
+      {!!report?.previousReports?.length && (
+        <label className={s.versionControl}>
+          <span>报告版本</span>
+          <select
+            aria-label="报告版本"
+            value={archivedId ?? ""}
+            onChange={(e) => setArchivedId(e.target.value || undefined)}
+          >
+            <option value="">当前报告</option>
+            {report.previousReports.map((r) => (
+              <option key={r.reportId} value={r.reportId}>
+                {r.updated} · {r.referenceHash ? "固定来源" : "假设参考"}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <div className={s.summary} aria-label="报告覆盖与本手结果">
         <span>
           本手结算
@@ -422,7 +448,11 @@ export function AutoReviewPanel({
                 setBusy(true);
                 void gameCall<{ sourceId: string; caseId: string }>(
                   "game_review_open",
-                  { handId: hand.id, decision: node.sequence },
+                  {
+                    handId: hand.id,
+                    decision: node.sequence,
+                    ...(archivedId ? { reportId: archivedId } : {}),
+                  },
                 )
                   .then((r) =>
                     onOpen(
@@ -440,10 +470,24 @@ export function AutoReviewPanel({
       )}
       <details>
         <summary>自动范围与计算条件</summary>
-        <p>{rangeNotice}</p>
+        <p>
+          {report?.referenceHash
+            ? `范围来自已接纳翻前来源，按公开行动条件化；固定来源 ${report.referenceHash}。更换假设范围选项不会改变该来源范围。`
+            : rangeNotice}
+        </p>
+        <label>
+          <input
+            type="checkbox"
+            checked={useLatestReference}
+            onChange={(e) => setUseLatestReference(e.target.checked)}
+            disabled={!!archivedId}
+          />
+          使用最新已接纳来源重新分析（保留旧报告）
+        </label>
         <label>
           参考范围{" "}
           <select
+            disabled={!!report?.referenceHash}
             aria-label="自动分析参考范围"
             value={profile}
             onChange={(e) => setProfile(e.target.value as RangeProfile)}
@@ -456,14 +500,21 @@ export function AutoReviewPanel({
           </select>
         </label>
         <span>改变选择后点击“重新分析”生成新报告。</span>
-        <div className={s.rangeClasses}>
-          {
-            Object.keys(
-              referenceRanges(node?.board ?? [], hand.heroCards, 0, profile)[0],
-            ).length
-          }{" "}
-          个 Hero 参考组合（按当前公共牌排除死牌）
-        </div>
+        {!report?.referenceHash && (
+          <div className={s.rangeClasses}>
+            {
+              Object.keys(
+                referenceRanges(
+                  node?.board ?? [],
+                  hand.heroCards,
+                  0,
+                  profile,
+                )[0],
+              ).length
+            }{" "}
+            个 Hero 参考组合（按当前公共牌排除死牌）
+          </div>
+        )}
         {node?.rangeClasses && (
           <>
             <label>

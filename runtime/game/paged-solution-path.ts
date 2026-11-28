@@ -3,7 +3,7 @@ import type { Ref } from "../../src/modules/analysis/domain.ts";
 import type { GameAction } from "../../src/modules/play/domain.ts";
 
 type FixedSolution = Pick<Ref, "id" | "version" | "contentHash">;
-type NodePage = {
+export type PagedSolutionNode = {
   solution: FixedSolution;
   node: {
     path: TurnPath;
@@ -46,7 +46,7 @@ function matchesAction(label: string, action: GameAction) {
  * Resolves public events through the paged solution command. Action actors use
  * solver seat order (OOP/IP), and deals are explicit recorded public cards.
  */
-export async function followPagedSolution<Page extends NodePage>(
+export async function followPagedSolution<Page extends PagedSolutionNode>(
   solution: FixedSolution,
   rootBoard: readonly string[],
   steps: readonly PublicStep[],

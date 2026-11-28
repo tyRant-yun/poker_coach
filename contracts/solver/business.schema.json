@@ -375,7 +375,8 @@
               "enum": [
                 "hu-turn/3",
                 "hu-turn/4",
-                "hu-flop/5"
+                "hu-flop/5",
+                "hu-flop/6"
               ]
             },
             "flopBets": {
@@ -622,7 +623,8 @@
                   "enum": [
                     "hu-turn/3",
                     "hu-turn/4",
-                    "hu-flop/5"
+                    "hu-flop/5",
+                    "hu-flop/6"
                   ]
                 },
                 "flopBets": {
@@ -786,7 +788,7 @@
           "default": 120,
           "type": "integer",
           "minimum": 1,
-          "maximum": 120
+          "maximum": 600
         }
       },
       "required": [

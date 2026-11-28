@@ -108,6 +108,11 @@ export class GameService {
       .get() as { document: string } | undefined;
     return !!row && !JSON.parse(row.document).state.complete;
   }
+  reviewProfile(handId: string) {
+    const hand = this.get(handId);
+    demand(hand.state.complete, "完成本手后生成报告", "INFORMATION_RESTRICTED");
+    return { players: hand.players, stackBb: hand.stackBb ?? 100 };
+  }
   async reviewInputs(handId: string): Promise<ReviewInput[]> {
     const hand = this.get(handId);
     demand(hand.state.complete, "完成本手后生成报告", "INFORMATION_RESTRICTED");
@@ -125,7 +130,22 @@ export class GameService {
         ...a,
         actor: hand.seating?.ruleToPhysical[a.actor] ?? a.actor,
       });
+      const flopStart =
+        state.street >= 1
+          ? hand.state.events.findIndex((event) => event.street === 1)
+          : -1;
+      const flopActions =
+        flopStart >= 0 ? hand.actions.slice(0, flopStart) : undefined;
+      const flopState = flopActions
+        ? await this.replay(hand, flopActions)
+        : undefined;
       result.push({
+        ...(flopState
+          ? {
+              flopRoot: this.project(hand, flopState, flopActions),
+              flopPrefix: hand.actions.slice(flopStart, sequence).map(physical),
+            }
+          : {}),
         sequence,
         snapshot: this.project(hand, state, before),
         root: this.project(hand, root, rootActions),
@@ -672,10 +692,10 @@ export class GameService {
                 handHash: hash([hand.deck, hand.actions]),
                 snapshot,
                 eligible:
-                  [4, 5].includes(state.board.length) &&
+                  [3, 4, 5].includes(state.board.length) &&
                   state.active.filter(Boolean).length === 2,
                 reason:
-                  "当前可计算两人转牌或河牌局部模型；输入范围需要你设定，其余节点可保存研究笔记。",
+                  "当前可计算两人翻牌、转牌或河牌的受限局部模型；范围来源和行动覆盖以固定解为准，其余节点可保存研究笔记。",
               };
             if (source.eligible) {
               let start = seq;
@@ -704,7 +724,12 @@ export class GameService {
             const existing = this.db
               .prepare("SELECT document FROM studies WHERE id=?")
               .get(id) as { document: string } | undefined;
-            result = existing ? JSON.parse(existing.document) : source;
+            // Capabilities and optional observation fields can grow while the
+            // original hand stays fixed. Rebuild its facts, preserving notes
+            // and an explicitly linked case from the saved study.
+            result = existing
+              ? { ...JSON.parse(existing.document), ...source }
+              : source;
             saveSource = result as ResearchSource;
           }
         }
@@ -716,10 +741,21 @@ export class GameService {
         result = source;
       } else if (name === "game_study_link") {
         const source = this.source(arg.studyId!),
-          c = this.store.state.real?.cases[arg.caseId!];
+          cases = this.store.state.real?.cases ?? {},
+          versioned = /^(.*)@(\d+)$/.exec(arg.caseId!),
+          latest = versioned ? cases[versioned[1]] : undefined,
+          c =
+            cases[arg.caseId!] ??
+            (latest?.ref.version === Number(versioned?.[2])
+              ? latest
+              : undefined);
         demand(c, "研究案例不存在");
         demand(
-          source.eligible && source.root?.board.join() === c!.board.join(),
+          source.eligible &&
+            (source.root?.board.join() === c!.board.join() ||
+              (c!.turn?.kind === "hu-flop/6" &&
+                source.snapshot.players === 2 &&
+                source.snapshot.board.slice(0, 3).join() === c!.board.join())),
           "研究来源与案例牌面不匹配",
         );
         source.caseRef = c!.ref;
@@ -920,12 +956,16 @@ export class GameService {
                 prior,
                 hand!.actions.slice(0, source.sequence),
               ),
-            ) === hash(source.snapshot),
+            ) ===
+              hash({
+                ...source.snapshot,
+                stackBb: source.snapshot.stackBb ?? 100,
+              }),
             "研究快照不是原始行动前信息",
           );
           // Recreate the research origin using the rule replay rather than trusting imported model metadata.
           source.eligible =
-            [4, 5].includes(prior.board.length) &&
+            [3, 4, 5].includes(prior.board.length) &&
             prior.active.filter(Boolean).length === 2;
           if (source.eligible) {
             let start = source.sequence;

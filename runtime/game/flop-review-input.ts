@@ -27,11 +27,15 @@ const publicAction = ({ actor, kind, amount }: GameAction) =>
 
 /** Builds an internal candidate from a completed hand's replay-derived review input. */
 export function prepareFlopReview(
-  { root, snapshot, sequence, prefix, chosen }: ReviewInput,
+  input: ReviewInput,
   reference: Reference,
   packHash: string,
   tree: FlopTree,
+  version: 5 | 6 = 5,
 ) {
+  const { snapshot, sequence, chosen } = input;
+  const root = input.flopRoot ?? input.root;
+  const prefix = input.flopPrefix ?? input.prefix;
   const positions = root.session?.positions ?? ["BB", "BTN/SB"];
   const bb = positions.indexOf("BB");
   const button = positions.indexOf("BTN/SB");
@@ -42,7 +46,7 @@ export function prepareFlopReview(
     bb < 0 ||
     button < 0 ||
     root.street !== 1 ||
-    snapshot.street !== 1 ||
+    ![1, 2, 3].includes(snapshot.street) ||
     root.id !== snapshot.id ||
     root.hero !== snapshot.hero ||
     root.actor !== bb ||
@@ -53,7 +57,9 @@ export function prepareFlopReview(
     root.active.length !== 2 ||
     !root.active.every(Boolean) ||
     root.board.length !== 3 ||
-    root.board.join(",") !== snapshot.board.join(",")
+    snapshot.board.length !== snapshot.street + 2 ||
+    new Set(snapshot.board).size !== snapshot.board.length ||
+    root.board.some((card, i) => snapshot.board[i] !== card)
   )
     return { status: "unsupported-hand" as const };
 
@@ -84,7 +90,9 @@ export function prepareFlopReview(
         ? root.events[i]
         : prefix[i - root.events.length];
       return (
-        event.street !== (fromRoot ? 0 : 1) ||
+        (fromRoot
+          ? event.street !== 0
+          : event.street < 1 || event.street > snapshot.street) ||
         JSON.stringify(publicAction(event)) !==
           JSON.stringify(publicAction(expected))
       );
@@ -118,7 +126,7 @@ export function prepareFlopReview(
   const toSolverSeat = (action: GameAction) =>
     publicAction({ ...action, actor: action.actor === bb ? 0 : 1 });
   const turn = {
-    kind: "hu-flop/5" as const,
+    kind: version === 6 ? ("hu-flop/6" as const) : ("hu-flop/5" as const),
     flopBets: [...tree.flopBets] as [number, number],
     turnBets: [...tree.turnBets] as [number, number],
     riverBets: [...tree.riverBets] as [number, number],
@@ -128,7 +136,11 @@ export function prepareFlopReview(
       (bets) =>
         bets.length !== 2 ||
         bets.some((bet) => !Number.isInteger(bet) || bet < 0 || bet > stack),
-    )
+    ) ||
+    Math.max(...turn.flopBets) +
+      Math.max(...turn.turnBets) +
+      Math.max(...turn.riverBets) >
+      stack
   )
     return { status: "invalid-tree" as const };
 
@@ -165,7 +177,7 @@ export function prepareFlopReview(
       rangeHash: digest(ranges),
       jointMass: handoff.jointMass,
     };
-    const capacity = assessSolverRangeCapacity(5, ranges);
+    const capacity = assessSolverRangeCapacity(version, ranges);
     return {
       status: capacity.supported
         ? ("needs-native-preflight" as const)

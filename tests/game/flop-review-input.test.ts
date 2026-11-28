@@ -316,3 +316,52 @@ test("case request uses basis points while preserving tiny positive weights", ()
     undefined,
   );
 });
+
+test("later streets keep the frozen flop input and only extend the observed public prefix", () => {
+  const flopRoot = project(replay([open, call]), 0);
+  const first = prepareFlopReview(
+    {
+      root: flopRoot,
+      flopRoot,
+      snapshot: flopRoot,
+      prefix: [],
+      flopPrefix: [],
+      sequence: 2,
+      chosen: check,
+    },
+    pack,
+    packHash,
+    tree,
+    6,
+  );
+  assert.equal(first.status, "needs-native-preflight");
+  if (first.status !== "needs-native-preflight") assert.fail(first.status);
+  for (const street of [2, 3]) {
+    const prefix = Array.from({ length: 2 * (street - 1) }, (_, i) => ({
+      actor: i % 2,
+      kind: "check" as const,
+    }));
+    const snapshot = project(replay([open, call, ...prefix]), 0);
+    const later = prepareFlopReview(
+      {
+        root: snapshot,
+        flopRoot,
+        snapshot,
+        prefix: [],
+        flopPrefix: prefix,
+        sequence: 2 + prefix.length,
+        chosen: check,
+      },
+      pack,
+      packHash,
+      tree,
+      6,
+    );
+    assert.equal(later.status, "needs-native-preflight");
+    if (later.status !== "needs-native-preflight") assert.fail(later.status);
+    assert.equal(later.inputHash, first.inputHash);
+    assert.equal(later.source.rangeHash, first.source.rangeHash);
+    assert.deepEqual(later.solverInput.board, flopRoot.board);
+    assert.equal(snapshot.board.length, street + 2);
+  }
+});
