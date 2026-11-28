@@ -220,7 +220,9 @@ test("AF FJ01: natural HU hand ends directly in charts, marked review is first, 
   await expect(
     page.getByRole("heading", { name: "翻前决策研究", exact: true }),
   ).toBeVisible();
-  await page.getByRole("link", { name: "返回原手牌", exact: true }).click();
+  await page
+    .getByRole("link", { name: /返回原手牌|返回复盘/, exact: true })
+    .click();
   await expect(page).toHaveURL(/decision=\d+/);
   await expect(panel.getByLabel("本决定建议")).toHaveText(originalAdvice, {
     useInnerText: true,

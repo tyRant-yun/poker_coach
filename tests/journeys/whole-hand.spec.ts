@@ -174,7 +174,9 @@ test("full hand → historical decision → saved question → actual river tree
     path: ".artifacts/first-round/screenshots/research-desktop.png",
     fullPage: true,
   });
-  await page.getByRole("link", { name: "返回原手牌", exact: true }).click();
+  await page
+    .getByRole("link", { name: /返回原手牌|返回复盘/, exact: true })
+    .click();
   await expect(
     page.getByRole("heading", { name: "手牌复盘", exact: true }),
   ).toBeVisible();

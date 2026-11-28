@@ -1,15 +1,11 @@
+import { openReviewResearch, returnKey } from "./research-navigation";
 import { useEffect, useState, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Board } from "../../shared/ui";
 import { ProductNav } from "./ProductNav";
 import { gameCall } from "./client";
 import { positions, streetNames } from "./domain";
-import type {
-  HandSummary,
-  HandView,
-  LegalAction,
-  ResearchSource,
-} from "./domain";
+import type { HandSummary, HandView, LegalAction } from "./domain";
 import s from "./Play.module.css";
 import { usePlayback } from "./presentation";
 import { AutoReviewPanel } from "./AutoReviewPanel";
@@ -48,14 +44,15 @@ export function PlayPage() {
         description: string;
       }[]
     >([]),
-    [filterPosition, setFilterPosition] = useState(""),
-    [filterStreet, setFilterStreet] = useState(""),
-    [markedOnly, setMarkedOnly] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const params = new URLSearchParams(location.search),
     selected = params.get("hand"),
-    requestedDecision = params.get("decision");
+    requestedDecision = params.get("decision"),
+    reportId = params.get("report") ?? undefined,
+    filterPosition = params.get("position") ?? "",
+    filterStreet = params.get("street") ?? "",
+    markedOnly = params.get("marked") === "1";
   const selectionTicket = useRef(0);
   const playback = usePlayback(setError);
   const mounted = useRef(true),
@@ -81,9 +78,13 @@ export function PlayPage() {
       .then(setBots)
       .catch(() => {});
   }, []);
-  const setFilter = (fn: () => void) => {
-    fn();
-    navigate("/hands");
+  const setFilter = (key: string, value: string) => {
+    const query = new URLSearchParams(location.search);
+    for (const field of ["hand", "decision", "report", "resume"])
+      query.delete(field);
+    if (value) query.set(key, value);
+    else query.delete(key);
+    navigate(`/hands?${query}`);
   };
   async function load() {
     const list = await gameCall<HandSummary[]>("game_list", listInput());
@@ -235,30 +236,95 @@ export function PlayPage() {
     if (mounted.current && ticket === selectionTicket.current) {
       setSnapshot(view);
       setDecision(sequence);
-      navigate(`/hands?hand=${handId}&decision=${sequence}`, { replace: true });
+      const query = new URLSearchParams(location.search);
+      query.set("hand", handId);
+      query.set("decision", String(sequence));
+      navigate(`/hands?${query}`, { replace: true });
     }
   };
-  const study = async () => {
-    const report = await gameCall<import("./review").ReviewReport>(
-      "game_review_report",
-      { handId: hand!.id },
-    );
-    if (report.nodes.find((n) => n.sequence === decision)?.solutionId) {
-      const opened = await gameCall<{ sourceId: string; caseId: string }>(
-        "game_review_open",
-        { handId: hand!.id, decision },
-      );
-      navigate(
-        `/solver/real?case=${encodeURIComponent(opened.caseId)}&source=${encodeURIComponent(opened.sourceId)}`,
-      );
-      return;
+  const openResearch = (url: string) => {
+    const id = new URL(url, window.location.origin).searchParams.get("session");
+    if (id) {
+      try {
+        const saved = JSON.parse(sessionStorage.getItem(returnKey(id)) ?? "{}");
+        const back = new URL(
+          saved.url ?? `/hands?hand=${hand!.id}&decision=${decision}`,
+          window.location.origin,
+        );
+        if (filterPosition) back.searchParams.set("position", filterPosition);
+        if (filterStreet) back.searchParams.set("street", filterStreet);
+        if (markedOnly) back.searchParams.set("marked", "1");
+        sessionStorage.setItem(
+          returnKey(id),
+          JSON.stringify({
+            ...saved,
+            url: back.pathname + back.search,
+            scrollY: window.scrollY,
+            showCompletedTable,
+          }),
+        );
+      } catch {
+        /* A fixed-origin return remains available. */
+      }
     }
-    const source = await gameCall<ResearchSource>("game_research", {
-      handId: hand!.id,
-      decision,
-    });
-    navigate(`/solver/real?source=${encodeURIComponent(source.id)}`);
+    navigate(url);
   };
+  const study = async () =>
+    openResearch(await openReviewResearch(hand!.id, decision!, reportId));
+  useEffect(() => {
+    if (loading || reviewLoading || !hand) return;
+    const id = params.get("resume");
+    if (!id) return;
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(returnKey(id)) ?? "{}");
+      setShowCompletedTable(!!saved.showCompletedTable);
+      let frame = 0,
+        done = false;
+      const restore = () => {
+        if (done) return;
+        const panel = document.querySelector<HTMLElement>(
+          '[aria-label="自动复盘报告"]',
+        );
+        if (
+          !panel?.dataset.reportId ||
+          (reportId && panel.dataset.reportId !== reportId)
+        )
+          return;
+        done = true;
+        const states = new Map<string, boolean>(
+          (saved.details ?? []).map((item: { key: string; open: boolean }) => [
+            item.key,
+            item.open,
+          ]),
+        );
+        [
+          ...document.querySelectorAll<HTMLDetailsElement>("main details"),
+        ].forEach((element, index) => {
+          const key = `${index}:${element.querySelector(":scope > summary")?.textContent?.trim() ?? ""}`;
+          if (states.has(key)) element.open = states.get(key)!;
+        });
+        frame = requestAnimationFrame(() =>
+          window.scrollTo(0, saved.scrollY ?? 0),
+        );
+      };
+      const observer = new MutationObserver(restore);
+      observer.observe(document.documentElement, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["data-report-id"],
+      });
+      restore();
+      const timer = setTimeout(() => observer.disconnect(), 5000);
+      return () => {
+        clearTimeout(timer);
+        cancelAnimationFrame(frame);
+        observer.disconnect();
+      };
+    } catch {
+      /* New tabs still select the original report and decision. */
+    }
+  }, [loading, reviewLoading, hand?.id, location.search]);
   const view = snapshot ?? playback.frame?.view ?? hand,
     feedbackMode = !reviewMode && !!hand?.complete && !playback.playing,
     raiseAction = hand?.legal.find((a) => a.kind === "raise"),
@@ -455,9 +521,7 @@ export function PlayPage() {
             <select
               aria-label="筛选位置"
               value={filterPosition}
-              onChange={(e) =>
-                setFilter(() => setFilterPosition(e.target.value))
-              }
+              onChange={(e) => setFilter("position", e.target.value)}
             >
               <option value="">全部位置</option>
               {["BB", "BTN/SB", "SB", "UTG", "HJ", "CO", "BTN"].map((p) => (
@@ -470,7 +534,7 @@ export function PlayPage() {
             <select
               aria-label="筛选街道"
               value={filterStreet}
-              onChange={(e) => setFilter(() => setFilterStreet(e.target.value))}
+              onChange={(e) => setFilter("street", e.target.value)}
             >
               <option value="">全部街道</option>
               {streetNames.slice(0, 4).map((p, i) => (
@@ -484,7 +548,7 @@ export function PlayPage() {
             <input
               type="checkbox"
               checked={markedOnly}
-              onChange={(e) => setFilter(() => setMarkedOnly(e.target.checked))}
+              onChange={(e) => setFilter("marked", e.target.checked ? "1" : "")}
             />
             只看有疑问的手牌
           </label>
@@ -516,7 +580,13 @@ export function PlayPage() {
                 <button
                   key={h.id}
                   aria-pressed={h.id === hand?.id}
-                  onClick={() => navigate(`/hands?hand=${h.id}`)}
+                  onClick={() => {
+                    const query = new URLSearchParams(location.search);
+                    query.set("hand", h.id);
+                    for (const field of ["decision", "report", "resume"])
+                      query.delete(field);
+                    navigate(`/hands?${query}`);
+                  }}
                 >
                   第 {h.number} 手
                   <span>
@@ -565,7 +635,15 @@ export function PlayPage() {
                 decision={decision}
                 selectionBusy={busy || reviewLoading}
                 onSelect={(n) => void run(() => selectDecision(n))}
-                onOpen={navigate}
+                reportId={reportId}
+                onReportChange={(id) => {
+                  const query = new URLSearchParams(location.search);
+                  query.delete("resume");
+                  if (id) query.set("report", id);
+                  else query.delete("report");
+                  navigate(`${location.pathname}?${query}`, { replace: true });
+                }}
+                onOpen={openResearch}
                 preview={feedbackMode}
               />
             )}

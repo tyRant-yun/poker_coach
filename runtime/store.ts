@@ -9,13 +9,14 @@ import {
   existsSync,
   unlinkSync,
   appendFileSync,
-  writeFileSync,
   readSync,
   lstatSync,
   fstatSync,
   copyFileSync,
   constants,
+  ftruncateSync,
 } from "node:fs";
+import { journalRecords } from "./journal.ts";
 import { resolve, join } from "node:path";
 import type {
   Artifact,
@@ -106,12 +107,15 @@ export class DiskStore {
       this.state = emptyState(workspaceId);
       const journal = join(this.directory, "journal.jsonl");
       if (existsSync(journal)) {
-        const raw = readFileSync(journal, "utf8"),
-          lines = raw.split("\n");
-        let valid = "";
-        for (let i = 0; i < lines.length; i++) {
-          const line = lines[i];
-          if (!line) continue;
+        let validEnd = 0,
+          addNewline = false,
+          partialTail = false;
+        for (const entry of journalRecords(journal)) {
+          const { line } = entry;
+          if (!line) {
+            validEnd = entry.end;
+            continue;
+          }
           try {
             const record = JSON.parse(line) as {
               checksum: string;
@@ -126,15 +130,34 @@ export class DiskStore {
             if (record.state.revision !== this.state.revision + 1)
               throw Error("journal sequence");
             this.state = record.state;
-            valid += line + "\n";
+            validEnd = entry.end;
+            addNewline = !entry.terminated;
           } catch {
-            writeFileSync(
-              join(this.directory, `damaged-${Date.now()}.jsonl`),
-              raw,
+            const archive = join(
+              this.directory,
+              `damaged-${Date.now()}-${randomUUID()}.jsonl`,
             );
-            if (i !== lines.length - 1)
+            copyFileSync(journal, archive);
+            const archiveDescriptor = openSync(archive, "r+");
+            try {
+              fsyncSync(archiveDescriptor);
+            } finally {
+              closeSync(archiveDescriptor);
+            }
+            if (entry.terminated)
               throw Error("已提交日志损坏，原件已封存；请恢复备份");
-            writeFileSync(journal, valid);
+            partialTail = true;
+            break;
+          }
+        }
+        if (partialTail || addNewline) {
+          const descriptor = openSync(journal, "r+");
+          try {
+            if (partialTail) ftruncateSync(descriptor, validEnd);
+            else writeSync(descriptor, Buffer.from("\n"), 0, 1, validEnd);
+            fsyncSync(descriptor);
+          } finally {
+            closeSync(descriptor);
           }
         }
       }

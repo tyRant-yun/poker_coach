@@ -40,6 +40,10 @@ import type { TurnPath } from "../../contracts/solver/turn.ts";
 import { canonicalCombo } from "../../src/modules/play/strategy.ts";
 import { handByCombo, presets } from "../../src/modules/analysis/content.ts";
 
+import { positions } from "../../src/modules/play/seating.ts";
+import type { ResearchSource } from "../../src/modules/play/domain.ts";
+import type { ResearchView } from "../../src/modules/analysis/real-domain.ts";
+
 type Query = {
   node: { actor: number | null; actions: string[] };
   items: {
@@ -235,8 +239,10 @@ export class AutoReviewService {
       });
       if (!hand.ok || !(hand.data as { complete: boolean }).complete)
         throw Error("INFORMATION_RESTRICTED: 本手尚未完成");
-      const report =
-        this.read(input.handId, input.reportId) ?? this.enqueue(input.handId);
+      const existing = this.read(input.handId, input.reportId);
+      if (input.reportId && !existing)
+        throw Error("指定报告版本不存在，未切换到当前报告");
+      const report = existing ?? this.enqueue(input.handId);
       report.previousReports = (
         this.db
           .prepare(
@@ -315,68 +321,97 @@ export class AutoReviewService {
     } else if (name === "game_review_cancel")
       result = this.cancel(input.handId);
     else {
-      const report = this.read(input.handId, input.reportId),
-        node = report?.nodes.find((n) => n.sequence === input.decision);
-      if (!node?.solutionId || !node.caseId)
-        throw Error("该节点尚无可打开的真实解");
-      const call = async <T>(
-        tool: "game_research" | "game_study_link",
-        fields: Record<string, unknown>,
-      ) => {
-        const r = await this.game.execute(tool, {
-          workspaceId: this.store.state.workspaceId,
-          expectedRevision: this.store.state.revision,
-          requestId: randomUUID(),
-          ...fields,
-        });
-        if (!r.ok) throw Error(r.message);
-        return r.data as T;
-      };
-      const solution = this.store.state.real?.solutions[node.solutionId];
-      if (!solution) throw Error("原固定解已不在当前工作区");
-      const fixedCase = getFixed(
-        this.store.state.real!.specs,
-        solution.spec,
-      ).situation;
-      const source = await call<{ id: string }>("game_research", {
+      const report = this.read(input.handId, input.reportId);
+      if (!report) throw Error("指定报告版本不存在，请先读取复盘报告");
+      const node = report.nodes.find((n) => n.sequence === input.decision);
+      const sourceReply = await this.game.execute("game_research", {
+        workspaceId: this.store.state.workspaceId,
+        expectedRevision: this.store.state.revision,
+        requestId: randomUUID(),
         handId: input.handId,
         decision: input.decision,
       });
-      await call("game_study_link", {
-        studyId: source.id,
-        caseId: `${fixedCase.id}@${fixedCase.version}`,
-      });
-      const inputs = await this.game.reviewInputs(input.handId),
-        chosen = inputs.find((i) => i.sequence === input.decision)!;
-      await this.invoke("real_browse_save", {
-        view: {
-          solution: this.store.state.real!.solutions[node.solutionId].ref,
-          path: node.path ?? [],
-          turnPath: node.turnPath ?? [],
-          labels: node.rangeLineage
-            ? this.flopHistory(chosen).labels.slice(
-                0,
-                node.turnPath?.length ?? 0,
-              )
-            : chosen.prefix.map((a) =>
-                a.kind === "raise"
-                  ? `下注/加注至 ${a.amount! / 100} bb`
-                  : ({ check: "过牌", call: "跟注", fold: "弃牌" }[a.kind] ??
-                    a.kind),
-              ),
-          player: node.player,
-          hand: "",
-          hero: chosen.snapshot.heroCards.join(""),
-          metric: "ev",
-          showAll: false,
-          offset: 0,
+      if (!sourceReply.ok) throw Error(sourceReply.message);
+      const source = sourceReply.data as ResearchSource;
+      const chosen = (await this.game.reviewInputs(input.handId)).find(
+        (i) => i.sequence === input.decision,
+      )!;
+      const solution = node?.solutionId
+        ? this.store.state.real?.solutions[node.solutionId]
+        : undefined;
+      if (node?.solutionId && !solution)
+        throw Error("原固定解已不在当前工作区");
+      const spec = solution
+        ? getFixed(this.store.state.real!.specs, solution.spec)
+        : undefined;
+      const fixedCase = spec
+        ? getFixed(this.store.state.real!.cases, spec.situation)
+        : undefined;
+      const original: ResearchView | undefined =
+        solution && node
+          ? {
+              solution: solution.ref,
+              path: node.path ?? [],
+              turnPath: node.turnPath ?? [],
+              labels: node.rangeLineage
+                ? this.flopHistory(chosen).labels.slice(
+                    0,
+                    node.turnPath?.length ?? 0,
+                  )
+                : chosen.prefix.map((a) =>
+                    a.kind === "raise"
+                      ? `下注/加注至 ${a.amount! / 100} bb`
+                      : ({ check: "过牌", call: "跟注", fold: "弃牌" }[
+                          a.kind
+                        ] ?? a.kind),
+                  ),
+              player: node.player ?? 0,
+              hand: "",
+              hero: chosen.snapshot.heroCards.join(""),
+              metric: "ev",
+              showAll: false,
+              offset: 0,
+            }
+          : undefined;
+      // Preserve the old browse API for existing clients; new sessions never restore from it.
+      if (original) await this.invoke("real_browse_save", { view: original });
+      if (this.game.restricted() || this.store.state.independent)
+        throw Error("INFORMATION_RESTRICTED: 当前作答期间禁止读取报告");
+      const snapshot = source.snapshot;
+      const session = this.real.createResearch({
+        workspaceId: this.store.state.workspaceId,
+        handId: source.handId,
+        decision: source.sequence,
+        reportId: report.reportId,
+        reportUpdated: report.updated,
+        referenceHash: report.referenceHash,
+        sourceId: source.id,
+        handHash: source.handHash,
+        caseRef: fixedCase?.ref,
+        specRef: spec?.ref,
+        original,
+        facts: {
+          number: snapshot.number,
+          hero: snapshot.hero,
+          street: snapshot.street as 0 | 1 | 2 | 3,
+          board: snapshot.board,
+          heroCards: snapshot.heroCards,
+          pot: snapshot.pot,
+          heroPosition: (snapshot.session?.positions ??
+            positions(snapshot.players))[snapshot.hero],
+          heroDecisionOrdinal:
+            snapshot.decisions.filter((d) => d.sequence < source.sequence)
+              .length + 1,
+          rootBoard: fixedCase?.board ?? source.root?.board ?? [],
         },
       });
       result = {
         sourceId: source.id,
-        caseId: fixedCase.id,
-        caseRef: fixedCase,
-        solutionId: node.solutionId,
+        caseId: fixedCase?.ref.id,
+        caseRef: fixedCase?.ref,
+        solutionId: solution?.ref.id,
+        sessionId: session.id,
+        reportId: report.reportId,
       };
     }
     if (this.game.restricted() || this.store.state.independent)

@@ -210,13 +210,15 @@ export function HeroEvChart({
 export function NodePath({
   labels,
   onSelect,
+  rootLabel = "根节点",
 }: {
   labels: string[];
   onSelect: (depth: number) => void;
+  rootLabel?: string;
 }) {
   return (
     <nav className={s.path} aria-label="研究行动路径">
-      <button onClick={() => onSelect(0)}>根节点</button>
+      <button onClick={() => onSelect(0)}>{rootLabel}</button>
       {labels.map((label, i) => (
         <span key={i}>
           {" "}

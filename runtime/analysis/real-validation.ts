@@ -33,6 +33,68 @@ export function validateRealState(s: RuntimeState) {
     )
       throw Error("浏览上下文固定身份或路径模型不同");
   }
+  for (const [id, session] of Object.entries(s.real.research ?? {})) {
+    if (Buffer.byteLength(JSON.stringify(session)) > 110000)
+      throw Error("研究上下文超过恢复上限");
+    if (id !== session.id || session.origin.workspaceId !== s.workspaceId)
+      throw Error("研究会话身份或工作区不同");
+    const origin = session.origin;
+    if (origin.original) {
+      const solution = fixed(s.real.solutions, origin.original.solution);
+      const spec = fixed(s.real.specs, solution.spec);
+      if (
+        hash(spec.ref) !== hash(origin.specRef) ||
+        hash(spec.situation) !== hash(origin.caseRef)
+      )
+        throw Error("研究原点固定引用不同");
+    }
+    for (const view of [
+      origin.original,
+      session.view,
+      session.hypothesis?.view,
+    ]) {
+      if (!view) continue;
+      const solution = fixed(s.real.solutions, view.solution);
+      const turn =
+        solution.queryModel?.startsWith("native-turn") ||
+        solution.queryModel?.startsWith("native-flop");
+      if (turn ? view.path.length : view.turnPath.length)
+        throw Error("研究路径与模型不同");
+    }
+    if (
+      session.mode === "original" &&
+      session.view &&
+      hash(session.view.solution) !== hash(origin.original?.solution)
+    )
+      throw Error("研究原点的固定解被替换");
+    const hypothesis = session.hypothesis;
+    if (
+      session.mode === "hypothesis" &&
+      session.view &&
+      hash(session.view) !== hash(hypothesis?.view)
+    )
+      throw Error("假设浏览位置与分支不同");
+    if (hypothesis?.caseRef) fixed(s.real.cases, hypothesis.caseRef);
+    if (
+      hypothesis?.view &&
+      hash(
+        fixed(
+          s.real.specs,
+          fixed(s.real.solutions, hypothesis.view.solution).spec,
+        ).situation,
+      ) !== hash(hypothesis.caseRef)
+    )
+      throw Error("假设解与输入不同");
+    if (hypothesis?.jobId) {
+      const job = s.real.jobs[hypothesis.jobId];
+      if (
+        !job ||
+        hash(fixed(s.real.specs, job.spec).situation) !==
+          hash(hypothesis.caseRef)
+      )
+        throw Error("假设作业与输入不同");
+    }
+  }
   for (const group of [s.real.cases, s.real.specs, s.real.solutions])
     for (const [key, value] of Object.entries(group)) {
       const { ref: reference, ...payload } = value;

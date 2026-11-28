@@ -49,7 +49,7 @@ test("H05 actual full-range report opens the same three-street solution, survive
     await panel
       .getByRole("button", { name: "图形深入研究", exact: true })
       .click();
-    await expect(page).toHaveURL(/solver\/real\?case=/);
+    await expect(page).toHaveURL(/solver\/real\?session=/);
     await expect(page.getByLabel("真实结果矩阵", { exact: true })).toBeVisible({
       timeout: 60000,
     });
@@ -100,7 +100,7 @@ test("H05 actual full-range report opens the same three-street solution, survive
     await expect(page.getByLabel("真实结果矩阵", { exact: true })).toBeVisible({
       timeout: 60000,
     });
-    await page.getByRole("link", { name: "返回原手牌", exact: true }).click();
+    await page.getByRole("link", { name: "返回复盘", exact: true }).click();
     await expect(page).toHaveURL(
       new RegExp(`hand=${receipt.handId}.*decision=${decision}`),
     );

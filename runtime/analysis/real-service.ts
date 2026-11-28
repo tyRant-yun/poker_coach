@@ -3,6 +3,11 @@ import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
+import { researchSessionSchema } from "../../src/modules/analysis/research-context.ts";
+import type {
+  ResearchOrigin,
+  ResearchSession,
+} from "../../src/modules/analysis/research-context.ts";
 import { fingerprintFile } from "../blob-file.ts";
 import { DiskStore, hash, ref } from "../store.ts";
 import { NativeNodeCache } from "../engines/native-access.ts";
@@ -107,6 +112,111 @@ const demand = (condition: unknown, code: string, message: string) => {
   if (!condition) throw new RealFault(code, message);
 };
 export class RealAnalysisService {
+  createResearch(origin: ResearchOrigin): ResearchSession {
+    demand(
+      !this.store.state.independent,
+      "INFORMATION_RESTRICTED",
+      "作答期间不能创建研究上下文",
+    );
+    const next = structuredClone(this.store.state),
+      state = this.state(next);
+    demand(
+      Object.keys(state.research ?? {}).length < 2000,
+      "RESOURCE_LIMIT",
+      "研究会话已达容量，请先备份与整理",
+    );
+    const session = researchSessionSchema.parse({
+      id: `research-${crypto.randomUUID()}`,
+      version: 1,
+      origin,
+      mode: "original",
+      view: origin.original,
+    });
+    demand(
+      origin.workspaceId === next.workspaceId,
+      "VALIDATION_ERROR",
+      "研究原点工作区不同",
+    );
+    this.validateResearch(state, session);
+    (state.research ??= {})[session.id] = session;
+    this.store.commit(next);
+    return session;
+  }
+  private validateResearch(state: RealState, session: ResearchSession) {
+    demand(
+      Buffer.byteLength(JSON.stringify(session)) <= 110000,
+      "RESOURCE_LIMIT",
+      "研究上下文超过单次恢复上限，请缩短草稿文本",
+    );
+    const { origin } = session;
+    if (origin.original) {
+      const solution = getFixed(state.solutions, origin.original.solution);
+      const spec = getFixed(state.specs, solution.spec);
+      demand(
+        !!origin.specRef &&
+          hash(origin.specRef) === hash(spec.ref) &&
+          !!origin.caseRef &&
+          hash(origin.caseRef) === hash(spec.situation),
+        "VALIDATION_ERROR",
+        "原点与固定解引用不一致",
+      );
+    }
+    for (const view of [
+      origin.original,
+      session.view,
+      session.hypothesis?.view,
+    ]) {
+      if (!view) continue;
+      const solution = getFixed(state.solutions, view.solution);
+      const turn =
+        solution.queryModel?.startsWith("native-turn") ||
+        solution.queryModel?.startsWith("native-flop");
+      demand(
+        turn ? view.path.length === 0 : view.turnPath.length === 0,
+        "VALIDATION_ERROR",
+        "浏览路径与模型不同",
+      );
+      normalizeCombo(view.hero);
+    }
+    if (session.mode === "original" && session.view)
+      demand(
+        !!origin.original &&
+          hash(session.view.solution) === hash(origin.original.solution),
+        "VALIDATION_ERROR",
+        "原决策模式不能替换固定解",
+      );
+    const hypothesis = session.hypothesis;
+    if (session.mode === "hypothesis" && session.view)
+      demand(
+        !!hypothesis?.view && hash(session.view) === hash(hypothesis.view),
+        "VALIDATION_ERROR",
+        "假设浏览位置与分支不同",
+      );
+    if (hypothesis?.caseRef) getFixed(state.cases, hypothesis.caseRef);
+    if (hypothesis?.view) {
+      const spec = getFixed(
+        state.specs,
+        getFixed(state.solutions, hypothesis.view.solution).spec,
+      );
+      demand(
+        !!hypothesis.caseRef &&
+          hash(spec.situation) === hash(hypothesis.caseRef),
+        "VALIDATION_ERROR",
+        "假设输入与解不匹配",
+      );
+    }
+    if (hypothesis?.jobId) {
+      const job = state.jobs[hypothesis.jobId];
+      demand(
+        !!job &&
+          !!hypothesis.caseRef &&
+          hash(getFixed(state.specs, job.spec).situation) ===
+            hash(hypothesis.caseRef),
+        "VALIDATION_ERROR",
+        "假设作业与输入不匹配",
+      );
+    }
+  }
   private active?: { jobId: string; run: ReturnType<typeof startEngine> };
   private stopped = false;
   private nativeNodes = new NativeNodeCache();
@@ -583,6 +693,64 @@ export class RealAnalysisService {
       return v;
     };
     switch (name) {
+      case "real_research_get":
+      case "real_research_list":
+      case "real_research_fork":
+      case "real_research_save": {
+        const a = parse(name),
+          old = state.research?.[a.sessionId];
+        demand(
+          old && old.origin.workspaceId === s.workspaceId,
+          "NOT_FOUND",
+          "原研究会话不在当前工作区",
+        );
+        if (name === "real_research_get") return old;
+        if (name === "real_research_list")
+          return Object.values(state.research ?? {})
+            .reverse()
+            .filter(
+              (v) =>
+                v.id !== old!.id &&
+                v.hypothesis &&
+                v.origin.handId === old!.origin.handId &&
+                v.origin.decision === old!.origin.decision &&
+                v.origin.reportId === old!.origin.reportId,
+            )
+            .slice(0, 10)
+            .map((v) => ({
+              id: v.id,
+              name: v.hypothesis!.draft.name ?? "已保存假设",
+            }));
+        if (name === "real_research_fork") {
+          demand(
+            Object.keys(state.research ?? {}).length < 2000,
+            "RESOURCE_LIMIT",
+            "研究会话已达容量，请先备份与整理",
+          );
+          const fork = structuredClone(old!);
+          fork.id = `research-${crypto.randomUUID()}`;
+          fork.version = 1;
+          state.research![fork.id] = fork;
+          return fork;
+        }
+        const update = parse("real_research_save");
+        demand(
+          update.sessionVersion === old!.version,
+          "RESEARCH_CONFLICT",
+          "此研究分支已被更新，请复制为新分支或重新读取后继续",
+        );
+        const session = researchSessionSchema.parse({
+          ...old,
+          version: old!.version + 1,
+          mode: update.mode,
+          view: update.view,
+          hypothesis: update.hypothesis ?? old!.hypothesis,
+        });
+        this.validateResearch(state, session);
+        delete state.research![session.id];
+        state.research![session.id] = session;
+        return { id: session.id, version: session.version };
+      }
       case "real_browse_save": {
         const a = parse(name),
           solution = getFixed(state.solutions, a.view.solution),
@@ -639,9 +807,12 @@ export class RealAnalysisService {
           selectedCase:
             s.independent || !parse(name).caseId
               ? undefined
-              : Object.hasOwn(state.cases, parse(name).caseId!)
-                ? state.cases[parse(name).caseId!]
-                : undefined,
+              : (state.cases[parse(name).caseId!] ??
+                (() => {
+                  const [id, version] = parse(name).caseId!.split("@");
+                  const c = state.cases[id];
+                  return c && c.ref.version === Number(version) ? c : undefined;
+                })()),
           selectedSolution:
             s.independent || !parse(name).solutionId
               ? undefined

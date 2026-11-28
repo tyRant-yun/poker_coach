@@ -16,6 +16,7 @@ import {
 } from "../../src/modules/play/review.ts";
 import type { ReviewReport } from "../../src/modules/play/review.ts";
 import type { GameAction, HandView } from "../../src/modules/play/domain.ts";
+import type { ResearchSession } from "../../src/modules/analysis/research-context.ts";
 
 export async function importCheckdown(service: AnalysisService) {
   const deck = [..."23456789TJQKA"].flatMap((r) =>
@@ -229,11 +230,79 @@ test(
         cachedReport.nodes.map((n) => n.solutionId),
         report.nodes.map((n) => n.solutionId),
       );
-      const opened = await call<{ sourceId: string; caseId: string }>(
-        "game_review_open",
-        { handId, decision: report.nodes[3].sequence },
-      );
+      const opened = await call<{
+        sourceId: string;
+        caseId: string;
+        sessionId: string;
+      }>("game_review_open", { handId, decision: report.nodes[3].sequence });
       assert.equal(opened.caseId, report.nodes[3].caseId);
+      const origin = await call<ResearchSession>("real_research_get", {
+        sessionId: opened.sessionId,
+      });
+      assert.equal(origin.origin.reportId, cachedReport.reportId);
+      assert.equal(
+        origin.origin.original!.solution.id,
+        report.nodes[3].solutionId,
+      );
+      assert.equal(origin.origin.workspaceId, "local");
+      const fork = await call<ResearchSession>("real_research_fork", {
+        sessionId: opened.sessionId,
+      });
+      assert.notEqual(fork.id, origin.id);
+      await call("real_research_save", {
+        sessionId: fork.id,
+        sessionVersion: fork.version,
+        mode: "original",
+        view: { ...fork.view!, metric: "weight" },
+      });
+      assert.equal(
+        (
+          await call<ResearchSession>("real_research_get", {
+            sessionId: origin.id,
+          })
+        ).view!.metric,
+        "ev",
+      );
+      const conflict = await raw("real_research_save", {
+        sessionId: fork.id,
+        sessionVersion: fork.version,
+        mode: "original",
+        view: fork.view,
+      });
+      assert.equal(conflict.ok, false);
+      assert.equal(!conflict.ok && conflict.code, "RESEARCH_CONFLICT");
+      const forged = await raw("real_research_save", {
+        sessionId: origin.id,
+        sessionVersion: origin.version,
+        mode: "original",
+        view: origin.view,
+        origin: { handId: "other" },
+      });
+      assert.equal(
+        forged.ok,
+        false,
+        "clients cannot replace an immutable origin",
+      );
+      const missingReport = await raw("game_review_report", {
+        handId,
+        reportId: "missing-report",
+      });
+      assert.equal(
+        missingReport.ok,
+        false,
+        "an explicit missing version must not fall back to current",
+      );
+      await call("real_case_revise", {
+        caseId: origin.origin.caseRef!.id,
+        name: "新版假设输入",
+      });
+      const fixed = await call<any>("real_workspace_get", {
+        caseId: `${origin.origin.caseRef!.id}@${origin.origin.caseRef!.version}`,
+      });
+      assert.equal(
+        fixed.selectedCase.ref.contentHash,
+        origin.origin.caseRef!.contentHash,
+      );
       const requestId = crypto.randomUUID(),
         args = { handId, requestId, expectedRevision: service.state.revision };
       const cancelled = await raw("game_review_cancel", args),
@@ -246,8 +315,17 @@ test(
       });
       assert.equal(recovered.status, "cancelled");
       assert.equal(recovered.nodes[3].solutionId, report.nodes[3].solutionId);
+      assert.deepEqual(
+        await call("real_research_get", { sessionId: origin.id }),
+        origin,
+      );
       const next = await call<HandView>("game_create", { players: 2 });
       assert(!next.complete);
+      assert.equal(
+        (await raw("real_research_get", { sessionId: origin.id })).ok,
+        false,
+        "live-hand information guard covers research sessions",
+      );
       for (const tool of [
         "game_review_report",
         "game_review_retry",

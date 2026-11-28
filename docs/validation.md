@@ -17,6 +17,8 @@ H05 本轮：105 状态、77 规则/报告/Bot/原生应用、10 实际 MCP、8 
 
 ## 常用检查
 
+2026-11-28 复盘研究往返的实现、桌面/窄屏、定向旧流程、MCP恢复、封存同步和跳过项统一记录在[本轮验收](task-packs/review-research-navigation-acceptance-2026-11-28.md)。该记录区分各次改动和复用证据，此处不重复合并测试数字。
+
 产品：`npm run typecheck`、`npm run build`、`npm test`、`npm run test:game`、`npm run test:solver`、`npm run test:mcp`。浏览器：`npm run e2e:first-round`；整版设置 `RIVERLINE_ALL_JOURNEYS=1` 后执行同一命令。隔离测试目录与默认用户数据分开。
 
 组件：`npm run components:check`；独立数值门见[基准入口](../benchmarks/solver/README.md)。证据JSON仍在 `solver/validation/`，例如[翻牌](solver/validation/af-flop-evidence-2026-11-27.json)、[容量](solver/validation/af-flop-capacity-2026-11-27.json)、[缓存](solver/validation/af-cache-evidence-2026-11-27.json)。

@@ -1,3 +1,4 @@
+import { openReviewResearch } from "./research-navigation";
 import { useEffect, useState } from "react";
 import type { HandView } from "./domain";
 import { streetNames } from "./domain";
@@ -31,7 +32,11 @@ export function AutoReviewPanel({
   onOpen,
   preview = false,
   selectionBusy = false,
+  reportId,
+  onReportChange,
 }: {
+  reportId?: string;
+  onReportChange?: (reportId?: string) => void;
   hand: HandView;
   decision?: number;
   onSelect: (n: number) => void;
@@ -46,7 +51,12 @@ export function AutoReviewPanel({
     [busy, setBusy] = useState(false),
     [rangePlayer, setRangePlayer] = useState<0 | 1>(0);
   const [useLatestReference, setUseLatestReference] = useState(false);
-  const [archivedId, setArchivedId] = useState<string>();
+  const archivedId = reportId;
+  const historicalReport =
+    !!archivedId &&
+    (!report ||
+      !!report.previousReports?.some((r) => r.reportId === archivedId));
+  const setArchivedId = (id?: string) => onReportChange?.(id);
   const [generation, setGeneration] = useState(0);
   const previewPriority = preview
     ? [...(report?.nodes ?? [])].sort(
@@ -57,9 +67,6 @@ export function AutoReviewPanel({
       )[0]?.sequence
     : undefined;
   const activeDecision = decision ?? previewPriority;
-  useEffect(() => {
-    setArchivedId(undefined);
-  }, [hand.id]);
   useEffect(() => {
     let alive = true,
       timer: ReturnType<typeof setTimeout>;
@@ -120,7 +127,11 @@ export function AutoReviewPanel({
   const summary = report?.nodes.length ? reportSummary(report) : undefined;
   const advice = node ? decisionAdvice(node) : undefined;
   return (
-    <section className={s.panel} aria-label="自动复盘报告">
+    <section
+      className={s.panel}
+      aria-label="自动复盘报告"
+      data-report-id={report ? (report.reportId ?? "legacy") : ""}
+    >
       <div className={s.heading}>
         <div>
           <h2>手后分析</h2>
@@ -131,14 +142,14 @@ export function AutoReviewPanel({
         </div>
         {busyReport ? (
           <button
-            disabled={busy}
+            disabled={busy || historicalReport}
             onClick={() => void mutate("game_review_cancel")}
           >
             取消自动分析
           </button>
         ) : (
           <button
-            disabled={busy || !!archivedId}
+            disabled={busy || historicalReport}
             onClick={() => void mutate("game_review_retry")}
           >
             重新分析
@@ -154,6 +165,10 @@ export function AutoReviewPanel({
             onChange={(e) => setArchivedId(e.target.value || undefined)}
           >
             <option value="">当前报告</option>
+            {archivedId &&
+              !report.previousReports.some(
+                (r) => r.reportId === archivedId,
+              ) && <option value={archivedId}>本次固定报告</option>}
             {report.previousReports.map((r) => (
               <option key={r.reportId} value={r.reportId}>
                 {r.updated} · {r.referenceHash ? "固定来源" : "假设参考"}
@@ -446,19 +461,12 @@ export function AutoReviewPanel({
               disabled={busy || selectionBusy}
               onClick={() => {
                 setBusy(true);
-                void gameCall<{ sourceId: string; caseId: string }>(
-                  "game_review_open",
-                  {
-                    handId: hand.id,
-                    decision: node.sequence,
-                    ...(archivedId ? { reportId: archivedId } : {}),
-                  },
+                void openReviewResearch(
+                  hand.id,
+                  node.sequence,
+                  report?.reportId,
                 )
-                  .then((r) =>
-                    onOpen(
-                      `/solver/real?case=${encodeURIComponent(r.caseId)}&source=${encodeURIComponent(r.sourceId)}`,
-                    ),
-                  )
+                  .then(onOpen)
                   .catch((e) => setError(e.message))
                   .finally(() => setBusy(false));
               }}
@@ -480,14 +488,14 @@ export function AutoReviewPanel({
             type="checkbox"
             checked={useLatestReference}
             onChange={(e) => setUseLatestReference(e.target.checked)}
-            disabled={!!archivedId}
+            disabled={historicalReport}
           />
           使用最新已接纳来源重新分析（保留旧报告）
         </label>
         <label>
           参考范围{" "}
           <select
-            disabled={!!report?.referenceHash}
+            disabled={historicalReport || !!report?.referenceHash}
             aria-label="自动分析参考范围"
             value={profile}
             onChange={(e) => setProfile(e.target.value as RangeProfile)}

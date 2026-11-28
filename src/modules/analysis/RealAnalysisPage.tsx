@@ -1,4 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
+import { returnKey, draftKey } from "../play/research-navigation";
+import type { ResearchSession, ResearchHypothesis } from "./research-context";
+import { streetNames } from "../play/domain";
 import { connectAnalysis } from "./client";
 import { Board, ComboCards } from "../../shared/ui";
 import { CardSlots } from "../../shared/CardSlots";
@@ -264,12 +268,40 @@ async function readRange(reference: Ref) {
 }
 
 export function RealAnalysisPage() {
+  const route = useLocation();
+  return <ResearchPage key={route.pathname + route.search} />;
+}
+function ResearchPage() {
+  const routeSession = useRef(
+    new URLSearchParams(location.search).get("session"),
+  );
+  const [research, setResearch] = useState<ResearchSession>();
+  const [researchMode, setResearchMode] = useState<"original" | "hypothesis">(
+    "original",
+  );
+  const [alternatives, setAlternatives] = useState<
+    { id: string; name: string }[]
+  >([]);
+  const [researchConflict, setResearchConflict] = useState(false);
+  const researchRef = useRef<ResearchSession | undefined>(undefined);
+  const researchReady = useRef(!routeSession.current);
+  const researchQueue = useRef(Promise.resolve());
+  const blockedSave = useRef(false);
+  const desiredSave = useRef("");
+  const pendingSave = useRef<(() => Promise<void>) | undefined>(undefined);
+  const pinnedCase = useRef<Ref | undefined>(undefined);
+  const loadedDraft = useRef(initial);
+
   const [pendingBoard, setPendingBoard] = useState<string[]>(),
     [browseStatus, setBrowseStatus] = useState(""),
     [queryLoading, setQueryLoading] = useState(false),
+    [nodeError, setNodeError] = useState(""),
     [pathLabels, setPathLabels] = useState<string[]>([]),
     [inputsCollapsed, setInputsCollapsed] = useState(
-      !!new URLSearchParams(location.search).get("case"),
+      !!(
+        new URLSearchParams(location.search).get("case") ||
+        new URLSearchParams(location.search).get("session")
+      ),
     );
   const openTicket = useRef(0),
     heroChosen = useRef(false),
@@ -287,7 +319,10 @@ export function RealAnalysisPage() {
   const [practiceSource, setPracticeSource] = useState<ResearchSource>();
   const [researchNote, setResearchNote] = useState("");
   const [sourceExpanded, setSourceExpanded] = useState(
-    !new URLSearchParams(location.search).get("case"),
+    !(
+      new URLSearchParams(location.search).get("case") ||
+      new URLSearchParams(location.search).get("session")
+    ),
   );
   const [accessError, setAccessError] = useState("");
   const sourceId = useRef(
@@ -299,7 +334,7 @@ export function RealAnalysisPage() {
     [spec, setSpec] = useState<RealSpec>(),
     [solution, setSolution] = useState<RealSolution>(),
     [solutionSpec, setSolutionSpec] = useState<RealSpec>(),
-    [query, setQuery] = useState<Query>(),
+    [resultQuery, setQuery] = useState<Query>(),
     [matrixRows, setMatrixRows] = useState<Row[]>([]),
     [matrixMetric, setMatrixMetric] = useState<
       "strategy" | "weight" | "equity" | "ev"
@@ -315,6 +350,19 @@ export function RealAnalysisPage() {
     [showAll, setShowAll] = useState(false),
     [queryTick, setQueryTick] = useState(0),
     [hero, setHero] = useState("AdAc");
+  const activePath =
+    solution?.queryModel?.startsWith("native-turn") ||
+    solution?.queryModel?.startsWith("native-flop")
+      ? turnPath
+      : path;
+  const query =
+    resultQuery &&
+    solution &&
+    resultQuery.solution.contentHash === solution.ref.contentHash &&
+    resultQuery.player === player &&
+    JSON.stringify(resultQuery.node.path) === JSON.stringify(activePath)
+      ? resultQuery
+      : undefined;
   const selectedId = useRef(
       new URLSearchParams(location.search).get("case") ?? "",
     ),
@@ -351,7 +399,7 @@ export function RealAnalysisPage() {
       selectedId.current = c.ref.id;
       loaded.current = c.ref.contentHash;
       loadedRanges.current = [oop, ip];
-      setDraft({
+      const inputs = {
         name: c.name,
         board: c.board.join(" "),
         pot: String(c.pot / 100),
@@ -375,12 +423,16 @@ export function RealAnalysisPage() {
         treeText: c.tree ? formatTree(c.tree) : initial.treeText,
         oop,
         ip,
-      });
-      history.replaceState(
-        null,
-        "",
-        `/solver/real?case=${encodeURIComponent(c.ref.id)}${sourceId.current ? `&source=${encodeURIComponent(sourceId.current)}` : ""}${follow.current ? `&job=${encodeURIComponent(follow.current.jobId)}` : ""}`,
-      );
+      };
+      loadedDraft.current = inputs;
+      setDraft(inputs);
+      if (researchRef.current) pinnedCase.current = c.ref;
+      if (!routeSession.current)
+        history.replaceState(
+          null,
+          "",
+          `/solver/real?case=${encodeURIComponent(c.ref.id)}${sourceId.current ? `&source=${encodeURIComponent(sourceId.current)}` : ""}${follow.current ? `&job=${encodeURIComponent(follow.current.jobId)}` : ""}`,
+        );
     } catch (e) {
       if (alive.current) setMessage(String(e));
     } finally {
@@ -388,11 +440,18 @@ export function RealAnalysisPage() {
     }
   }
   async function sync() {
+    if (!researchReady.current) return;
     const state = await invoke<Workspace>("real_workspace_get", {
-      ...(selectedId.current ? { caseId: selectedId.current } : {}),
+      ...(selectedId.current
+        ? {
+            caseId: pinnedCase.current
+              ? `${pinnedCase.current.id}@${pinnedCase.current.version}`
+              : selectedId.current,
+          }
+        : {}),
       ...(solutionId.current ? { solutionId: solutionId.current } : {}),
     });
-    if (!alive.current) return;
+    if (!alive.current || !researchReady.current) return;
     restricted.current = state.restricted;
     setWorkspace(state);
     if (state.restricted) {
@@ -400,6 +459,12 @@ export function RealAnalysisPage() {
       setSolution(undefined);
       setQuery(undefined);
       setAggregate(undefined);
+      return;
+    }
+    if (selectedId.current && !state.selectedCase && routeSession.current) {
+      setMessage(
+        "原固定输入不在当前工作区，已保留原决策和目标；请恢复原备份。",
+      );
       return;
     }
     if (selectedId.current && !state.selectedCase) {
@@ -434,6 +499,7 @@ export function RealAnalysisPage() {
       !dirty.current &&
       current &&
       state.browse &&
+      !routeSession.current &&
       loaded.current === current.ref.contentHash
     )
       await openSolution(state.browse.solution.id);
@@ -454,7 +520,7 @@ export function RealAnalysisPage() {
     }
   }
   useEffect(() => {
-    if (!sourceId.current) return;
+    if (!sourceId.current || routeSession.current) return;
     let active = true;
     void gameCall<ResearchSource>("game_study_get", {
       studyId: sourceId.current,
@@ -577,6 +643,300 @@ export function RealAnalysisPage() {
       clearInterval(timer);
     };
   }, []);
+  async function readCase(reference: Ref) {
+    return invoke<RealCase>("artifact_inspect", {
+      artifactId: `${reference.id}@${reference.version}`,
+    });
+  }
+  async function restoreOriginal() {
+    await pendingSave.current?.();
+    setBrowseStatus("正在保存研究位置与草稿…");
+    desiredSave.current = "";
+    const context = researchRef.current;
+    if (!context) return;
+    researchReady.current = false;
+    dirty.current = false;
+    follow.current = undefined;
+    if (context.origin.caseRef)
+      await adopt(await readCase(context.origin.caseRef));
+    const original = context.origin.original;
+    if (original) await openSolution(original.solution.id, undefined, original);
+    else {
+      setSolution(undefined);
+      solutionId.current = "";
+      setQuery(undefined);
+    }
+    setResearchMode("original");
+
+    researchReady.current = true;
+    setMessage(
+      original
+        ? "已回到原报告的原决策节点。保存的假设仍可继续。"
+        : "原决定尚无可定位的固定解，保留原事实。",
+    );
+  }
+  async function resumeHypothesis(target = researchRef.current) {
+    await pendingSave.current?.();
+    setBrowseStatus("正在保存研究位置与草稿…");
+    desiredSave.current = "";
+    if (!target?.hypothesis) return;
+    researchReady.current = false;
+    dirty.current = false;
+    follow.current = undefined;
+    const h = target.hypothesis;
+    if (h.caseRef) await adopt(await readCase(h.caseRef));
+    if (h.view) await openSolution(h.view.solution.id, undefined, h.view);
+    else {
+      setSolution(undefined);
+      solutionId.current = "";
+      setQuery(undefined);
+    }
+    setDraft({ ...initial, ...h.draft });
+    dirty.current =
+      !h.caseRef ||
+      JSON.stringify({ ...initial, ...h.draft }) !==
+        JSON.stringify(loadedDraft.current);
+    follow.current = h.jobId
+      ? { jobId: h.jobId, caseHash: h.caseRef?.contentHash ?? "" }
+      : undefined;
+    if (researchRef.current) researchRef.current.hypothesis = h;
+    setResearchMode("hypothesis");
+
+    researchReady.current = true;
+    setMessage("已继续保存的假设；原报告与原节点保持固定。");
+  }
+  useEffect(() => {
+    if (!routeSession.current) return;
+    let active = true;
+    void (async () => {
+      const fromId = routeSession.current!;
+      const context = await invoke<ResearchSession>("real_research_fork", {
+        sessionId: fromId,
+      });
+      if (!active) return;
+      try {
+        const saved = sessionStorage.getItem(returnKey(routeSession.current!));
+        if (saved) sessionStorage.setItem(returnKey(context.id), saved);
+      } catch {
+        /* Fixed-origin fallback remains available. */
+      }
+      const url = new URL(location.href);
+      url.searchParams.set("session", context.id);
+      history.replaceState(history.state, "", url.pathname + url.search);
+      routeSession.current = context.id;
+      const pending = (() => {
+        try {
+          return sessionStorage.getItem(draftKey(fromId));
+        } catch {
+          return null;
+        }
+      })();
+      researchRef.current = context;
+      setResearch(context);
+      if (pending) {
+        const cached = JSON.parse(pending);
+        const update = {
+          mode: cached.mode,
+          view: cached.view,
+          hypothesis: cached.hypothesis,
+        };
+        const saved = await invoke<{ version: number }>("real_research_save", {
+          sessionId: context.id,
+          sessionVersion: context.version,
+          ...update,
+        });
+        Object.assign(context, update, { version: saved.version });
+        try {
+          sessionStorage.removeItem(draftKey(fromId));
+        } catch {
+          /* The server copy is authoritative. */
+        }
+      }
+      const source = await gameCall<ResearchSource>("game_study_get", {
+        studyId: context.origin.sourceId,
+      });
+      if (!active) return;
+      if (source.handHash !== context.origin.handHash)
+        throw Error("原手事实与固定研究原点不一致，请恢复原备份");
+      setPracticeSource({ ...source, caseRef: context.origin.caseRef });
+      setResearchNote(source.note ?? "");
+      sourceId.current = context.origin.sourceId;
+      if (context.origin.caseRef) {
+        dirty.current = false;
+        await adopt(await readCase(context.origin.caseRef));
+      }
+      if (!active) return;
+      if (context.mode === "hypothesis" && context.hypothesis)
+        await resumeHypothesis(context);
+      else if (context.view ?? context.origin.original) {
+        const view = context.view ?? context.origin.original!;
+        await openSolution(view.solution.id, undefined, view);
+      } else {
+        dirty.current = false;
+        setDraft({
+          ...initial,
+          board: (source.root?.board ?? source.snapshot.board).join(" "),
+          pot: String((source.root?.pot ?? source.snapshot.pot) / 100),
+          oop: "",
+          ip: "",
+        });
+      }
+      if (!active) return;
+      setResearchMode(context.mode);
+      setResearch(context);
+      researchReady.current = true;
+      setAlternatives(
+        await invoke<{ id: string; name: string }[]>("real_research_list", {
+          sessionId: context.id,
+        }),
+      );
+    })().catch((e) => {
+      if (active) {
+        setMessage(String(e));
+        setAccessError(
+          String(e).includes("INFORMATION_RESTRICTED") ? String(e) : "",
+        );
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (
+      !research ||
+      !researchReady.current ||
+      blockedSave.current ||
+      restricted.current
+    )
+      return;
+    const current = researchRef.current!;
+    const view: ResearchView | undefined = solution
+      ? {
+          solution: solution.ref,
+          path,
+          turnPath,
+          labels: pathLabels,
+          player,
+          hand,
+          hero,
+          metric: matrixMetric,
+          showAll,
+          offset,
+        }
+      : undefined;
+    const fixedView =
+      !dirty.current &&
+      selected &&
+      solutionSpec?.situation.contentHash === selected.ref.contentHash
+        ? view
+        : undefined;
+    const hypothesis: ResearchHypothesis | undefined =
+      researchMode === "hypothesis"
+        ? {
+            draft: { ...draft },
+            caseRef: !dirty.current ? selected?.ref : undefined,
+            view: fixedView,
+            jobId: !dirty.current ? follow.current?.jobId : undefined,
+          }
+        : current.hypothesis;
+    // Retain a computed hypothesis while a new edit is still a draft. Its old result is not rebound to the edited inputs.
+    const snapshot = {
+      mode: researchMode,
+      view: researchMode === "original" ? view : fixedView,
+      hypothesis,
+    };
+    if (researchMode === "hypothesis") current.hypothesis = hypothesis;
+    const key = JSON.stringify(snapshot);
+    desiredSave.current = key;
+    try {
+      if (key !== lastSaved.current)
+        sessionStorage.setItem(draftKey(current.id), key);
+    } catch {
+      /* Server save status remains explicit. */
+    }
+    if (key === lastSaved.current) {
+      pendingSave.current = () => researchQueue.current;
+      return;
+    }
+    setBrowseStatus("正在保存研究位置与草稿…");
+    const enqueue = () => {
+      const id = current.id;
+      researchQueue.current = researchQueue.current.then(async () => {
+        if (blockedSave.current || researchRef.current?.id !== id) return;
+        try {
+          const result = await invoke<{ id: string; version: number }>(
+            "real_research_save",
+            {
+              sessionId: id,
+              sessionVersion: researchRef.current.version,
+              ...snapshot,
+            },
+          );
+          if (researchRef.current?.id === id) {
+            researchRef.current = {
+              ...researchRef.current,
+              ...snapshot,
+              version: result.version,
+            };
+            lastSaved.current = key;
+            try {
+              if (sessionStorage.getItem(draftKey(id)) === key)
+                sessionStorage.removeItem(draftKey(id));
+            } catch {
+              /* Server save has completed. */
+            }
+            if (alive.current)
+              setBrowseStatus(
+                desiredSave.current === key
+                  ? "研究位置与草稿已保存"
+                  : "正在保存研究位置与草稿…",
+              );
+          }
+        } catch (e) {
+          if (String(e).includes("RESEARCH_CONFLICT")) {
+            blockedSave.current = true;
+            if (alive.current) setResearchConflict(true);
+          }
+          if (alive.current) {
+            setBrowseStatus("研究尚未保存");
+            setMessage(String(e));
+          }
+        }
+      });
+      return researchQueue.current;
+    };
+    pendingSave.current = enqueue;
+    const timer = setTimeout(() => void enqueue(), 350);
+    return () => clearTimeout(timer);
+  }, [
+    research?.id,
+    researchMode,
+    JSON.stringify(draft),
+    selected?.ref.contentHash,
+    solution?.ref.contentHash,
+    JSON.stringify(path),
+    JSON.stringify(turnPath),
+    JSON.stringify(pathLabels),
+    player,
+    hand,
+    hero,
+    matrixMetric,
+    showAll,
+    offset,
+    solutionSpec?.ref.contentHash,
+    workspace?.revision,
+  ]);
+  useEffect(() => {
+    const flush = () => {
+      void pendingSave.current?.();
+    };
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, []);
   const run = async (task: () => Promise<unknown>) => {
     setBusy(true);
     setMessage("正在处理，请稍候…");
@@ -590,6 +950,9 @@ export function RealAnalysisPage() {
     }
   };
   async function saveCase() {
+    if (researchRef.current) {
+      setResearchMode("hypothesis");
+    }
     const pot = centibb(draft.pot),
       stack = centibb(draft.stack);
     const payload = {
@@ -614,29 +977,32 @@ export function RealAnalysisPage() {
               riverBets: [centibb(draft.riverOop), centibb(draft.riverIp)],
             },
           }
-        : selected
+        : selected && !routeSession.current
           ? { turn: null }
           : {}),
       ...(draft.model === "explicit"
         ? { tree: parseTree(draft.treeText) }
-        : selected
+        : selected && !routeSession.current
           ? { tree: null }
           : {}),
       ...(!selected ||
+      routeSession.current ||
       draft.oop !== loadedRanges.current[0] ||
       draft.ip !== loadedRanges.current[1]
         ? { ranges: [parseRange(draft.oop), parseRange(draft.ip)] }
         : {}),
     };
-    const c = selected
-      ? await invoke<RealCase>("real_case_revise", {
-          ...payload,
-          caseId: `${selected.ref.id}@${selected.ref.version}`,
-        })
-      : await invoke<RealCase>("real_case_create", payload);
+    const c =
+      selected && !routeSession.current
+        ? await invoke<RealCase>("real_case_revise", {
+            ...payload,
+            caseId: `${selected.ref.id}@${selected.ref.version}`,
+          })
+        : await invoke<RealCase>("real_case_create", payload);
     dirty.current = false;
     await adopt(c);
     if (
+      !routeSession.current &&
       practiceSource?.eligible &&
       practiceSource.root?.board.join() === c.board.join()
     ) {
@@ -681,7 +1047,12 @@ export function RealAnalysisPage() {
     return j;
   }
   async function analyze() {
-    const current = !selected || dirty.current ? await saveCase() : selected;
+    const current =
+      !selected ||
+      dirty.current ||
+      (routeSession.current && researchMode === "original")
+        ? await saveCase()
+        : selected;
     const fixed = await freeze(current),
       job = await start(fixed);
     follow.current = { jobId: job.ref.id, caseHash: current.ref.contentHash };
@@ -689,7 +1060,15 @@ export function RealAnalysisPage() {
     url.searchParams.set("job", job.ref.id);
     history.replaceState(null, "", url.pathname + url.search);
   }
-  async function openSolution(id: string, autoCaseHash?: string) {
+  async function openSolution(
+    id: string,
+    autoCaseHash?: string,
+    explicitView?: ResearchView,
+  ) {
+    if (routeSession.current) {
+      setBrowseStatus("正在保存研究位置与草稿…");
+      desiredSave.current = "";
+    }
     const ticket = ++openTicket.current;
     const result = await invoke<RealSolution>("real_solution_load", {
       solutionId: id,
@@ -697,9 +1076,13 @@ export function RealAnalysisPage() {
     const source = await invoke<RealSpec>("artifact_inspect", {
       artifactId: `${result.spec.id}@${result.spec.version}`,
     });
-    const saved = await invoke<ResearchView | null>("real_browse_get", {
-      solutionId: id,
-    });
+    const saved =
+      explicitView ??
+      (routeSession.current
+        ? null
+        : await invoke<ResearchView | null>("real_browse_get", {
+            solutionId: id,
+          }));
     if (!alive.current || restricted.current || ticket !== openTicket.current)
       return;
     if (autoCaseHash && (dirty.current || loaded.current !== autoCaseHash))
@@ -729,6 +1112,7 @@ export function RealAnalysisPage() {
   }
   useEffect(() => {
     let active = true;
+    setNodeError("");
     if (!solution || restricted.current) return;
     setQuery(undefined);
     setAggregate(undefined);
@@ -825,19 +1209,13 @@ export function RealAnalysisPage() {
       .catch((e) => {
         if (active) {
           setQueryLoading(false);
-          setMessage(
+          setNodeError(
             String(e).includes("RESOURCE_LIMIT")
               ? "查询暂时繁忙，已保留当前路径，可重新读取。"
               : nodePath.length
-                ? `保存的路径不可读取，已回到该固定解根节点。${String(e)}`
+                ? `目标路径暂不可读取，已保留原目标；可重新读取或明确回到求解起点。${String(e)}`
                 : String(e),
           );
-          if (nodePath.length && !String(e).includes("RESOURCE_LIMIT")) {
-            setPath([]);
-            setTurnPath([]);
-            setPathLabels([]);
-            setOffset(0);
-          }
         }
       });
     return () => {
@@ -855,6 +1233,7 @@ export function RealAnalysisPage() {
   ]);
   useEffect(() => {
     if (
+      !!routeSession.current ||
       !solution ||
       !query ||
       restricted.current ||
@@ -1003,6 +1382,9 @@ export function RealAnalysisPage() {
     setMessage("已导出同一工作区备份，包含固定真实输入、原生解和节点制品。");
   }
   const update = (key: keyof typeof initial, value: string) => {
+    if (researchRef.current) {
+      setResearchMode("hypothesis");
+    }
     dirty.current = true;
     follow.current = undefined;
     const url = new URL(location.href);
@@ -1030,6 +1412,10 @@ export function RealAnalysisPage() {
     else update("board", board.join(" "));
   }
   function loadExample(index: number) {
+    if (routeSession.current) {
+      window.location.assign("/solver/real");
+      return;
+    }
     const { id: _, ...example } = researchExamples[index];
     follow.current = undefined;
     sourceId.current = "";
@@ -1051,10 +1437,119 @@ export function RealAnalysisPage() {
     history.replaceState(null, "", "/solver/real");
     setMessage("研究输入已加载。点击开始分析，由本机引擎计算结果。");
   }
+  const origin = research?.origin;
+  const targetBoard =
+    researchMode === "hypothesis" && dirty.current
+      ? draft.board
+      : [
+          ...(selected?.board ?? origin?.facts.rootBoard ?? []),
+          ...turnPath
+            .filter((step) => step.kind === "deal")
+            .map((step) => (step.kind === "deal" ? step.card : "")),
+        ].join(" ");
+  const currentPath =
+    solution?.queryModel?.startsWith("native-turn") ||
+    solution?.queryModel?.startsWith("native-flop")
+      ? turnPath
+      : path;
+  const originalPath = origin?.original
+    ? origin.original.turnPath.length
+      ? origin.original.turnPath
+      : origin.original.path
+    : [];
+  const commonDepth = (() => {
+    let i = 0;
+    while (
+      i < currentPath.length &&
+      i < originalPath.length &&
+      JSON.stringify(currentPath[i]) === JSON.stringify(originalPath[i])
+    )
+      i++;
+    return i;
+  })();
+  const atOriginal =
+    !!origin?.original &&
+    researchMode === "original" &&
+    solution?.ref.contentHash === origin.original.solution.contentHash &&
+    commonDepth === currentPath.length &&
+    currentPath.length === originalPath.length;
+  function readablePath(
+    labels: string[],
+    steps: TurnPath | number[],
+    rootBoard: string[],
+  ) {
+    let street = rootBoard.length - 2,
+      actor = 0;
+    return labels.map((text, i) => {
+      const step = steps[i];
+      if (typeof step === "object" && step.kind === "deal") {
+        street++;
+        actor = 0;
+        return `${streetNames[street]} ${step.card}`;
+      }
+      const prefix = `${streetNames[street] ?? "当前街"} · ${actor === 0 ? "OOP" : "IP"}`;
+      actor = 1 - actor;
+      return `${prefix} ${text}`;
+    });
+  }
+  function returnToReview() {
+    if (!origin) return "";
+    let query = new URLSearchParams();
+    try {
+      const saved = JSON.parse(
+        sessionStorage.getItem(returnKey(researchRef.current!.id)) ?? "{}",
+      );
+      if (typeof saved.url === "string" && saved.url.startsWith("/hands?"))
+        query = new URLSearchParams(saved.url.split("?")[1]);
+    } catch {
+      /* Fall back to the immutable origin. */
+    }
+    query.set("hand", origin.handId);
+    query.set("decision", String(origin.decision));
+    if (origin.reportId) query.set("report", origin.reportId);
+    else query.delete("report");
+    query.set("resume", researchRef.current!.id);
+    return `/hands?${query}`;
+  }
+  async function copyLocalBranch() {
+    if (!researchRef.current) return;
+    const oldId = researchRef.current.id;
+    const copy = await invoke<ResearchSession>("real_research_fork", {
+      sessionId: oldId,
+    });
+    copy.hypothesis = researchRef.current.hypothesis;
+    researchRef.current = copy;
+    routeSession.current = copy.id;
+    try {
+      const saved = sessionStorage.getItem(returnKey(oldId));
+      if (saved) sessionStorage.setItem(returnKey(copy.id), saved);
+      const pending = sessionStorage.getItem(draftKey(oldId));
+      if (pending) {
+        sessionStorage.setItem(draftKey(copy.id), pending);
+        sessionStorage.removeItem(draftKey(oldId));
+      }
+    } catch {
+      /* Fixed origin remains available. */
+    }
+    const url = new URL(location.href);
+    url.searchParams.set("session", copy.id);
+    history.replaceState(history.state, "", url.pathname + url.search);
+    lastSaved.current = "";
+    blockedSave.current = false;
+    setResearchConflict(false);
+    setResearch(copy);
+  }
   const conflict =
     workspace?.selectedCase &&
     selected &&
     workspace.selectedCase.ref.contentHash !== selected.ref.contentHash;
+  const showingDraft =
+    !!research &&
+    researchMode === "hypothesis" &&
+    (dirty.current ||
+      !selected ||
+      !solution ||
+      selected.ref.contentHash !== solutionSpec?.situation.contentHash);
   const currentJobs =
     workspace?.jobs.filter(
       (j) =>
@@ -1092,7 +1587,7 @@ export function RealAnalysisPage() {
           </p>
         </div>
         <nav>
-          {practiceSource && (
+          {practiceSource && !research && (
             <a
               href={`/hands?hand=${practiceSource.handId}&decision=${practiceSource.sequence}`}
             >
@@ -1104,6 +1599,187 @@ export function RealAnalysisPage() {
           </button>
         </nav>
       </header>
+      {origin && (
+        <section className={s.researchContext} aria-label="原决策与当前研究">
+          <div className={s.actions}>
+            <strong>
+              第 {origin.facts.number} 手 · {streetNames[origin.facts.street]} ·
+              Hero {origin.facts.heroPosition} · 第{" "}
+              {origin.facts.heroDecisionOrdinal} 次决定
+            </strong>
+            <a
+              href={returnToReview()}
+              onClick={(event) => {
+                if (
+                  event.ctrlKey ||
+                  event.metaKey ||
+                  event.shiftKey ||
+                  event.altKey
+                )
+                  return;
+                event.preventDefault();
+                void run(async () => {
+                  await pendingSave.current?.();
+                  await researchQueue.current;
+                  if (blockedSave.current)
+                    throw Error("请先处理研究分支冲突，避免丢失本地内容");
+                  window.location.assign(returnToReview());
+                });
+              }}
+            >
+              返回复盘
+            </a>
+          </div>
+          <p>
+            原决策：{origin.facts.board.join(" ") || "尚未发公共牌"} · 底池{" "}
+            {(origin.facts.pot / 100).toFixed(2)} bb · Hero{" "}
+            {origin.facts.heroCards.join(" ")}
+          </p>
+          <p aria-label="当前研究位置">
+            {origin.reportId
+              ? "报告版本已固定"
+              : "旧报告未记录版本；本次原决策与解已固定"}
+            {origin.reportUpdated
+              ? `（${new Date(origin.reportUpdated).toLocaleString("zh-CN", { hour12: false })}）`
+              : ""}{" "}
+            · 原报告求解起点：
+            {streetNames[origin.facts.rootBoard.length - 2] ?? "未覆盖"} ·
+            当前：
+            {researchMode === "hypothesis"
+              ? "假设研究"
+              : atOriginal
+                ? "原决策节点"
+                : commonDepth === currentPath.length &&
+                    currentPath.length < originalPath.length
+                  ? "回看原线路"
+                  : `正在探索另一条线路（共同前缀 ${commonDepth} 步）`}
+            {query
+              ? ` · ${streetNames[query.node.board.length - 2]} · ${query.node.actor === null ? "发牌/终局" : query.node.actor === 0 ? "OOP 行动" : "IP 行动"}`
+              : nodeError
+                ? " · 读取失败，目标已保留"
+                : solution
+                  ? " · 正在读取目标"
+                  : researchMode === "hypothesis"
+                    ? " · 假设尚无固定解"
+                    : origin.original
+                      ? " · 正在打开原固定解"
+                      : " · 原决定未覆盖"}
+          </p>
+          <p>
+            当前目标：{targetBoard || "尚未计算"} ·{" "}
+            {pathLabels.at(-1) ?? "求解起点"}
+          </p>
+          <div className={s.actions}>
+            <button
+              disabled={busy || !researchReady.current}
+              onClick={() => void run(restoreOriginal)}
+            >
+              回到原决策节点
+            </button>
+            <button
+              disabled={busy || !solution}
+              onClick={() => {
+                setPath([]);
+                setTurnPath([]);
+                setPathLabels([]);
+                setOffset(0);
+              }}
+            >
+              回到求解起点
+            </button>
+            {(researchRef.current?.hypothesis || alternatives.length > 0) && (
+              <button
+                disabled={busy}
+                onClick={() =>
+                  void run(async () => {
+                    const target = researchRef.current?.hypothesis
+                      ? researchRef.current
+                      : await invoke<ResearchSession>("real_research_get", {
+                          sessionId: alternatives[0].id,
+                        });
+                    await resumeHypothesis(target);
+                  })
+                }
+              >
+                继续已保存假设
+              </button>
+            )}
+          </div>
+          {alternatives.length > 0 && (
+            <details>
+              <summary>选择其他已保存假设</summary>
+              {alternatives.map((item, index) => (
+                <button
+                  key={item.id}
+                  disabled={busy}
+                  onClick={() =>
+                    void run(async () =>
+                      resumeHypothesis(
+                        await invoke<ResearchSession>("real_research_get", {
+                          sessionId: item.id,
+                        }),
+                      ),
+                    )
+                  }
+                >
+                  {item.name} · 分支 {index + 1}
+                </button>
+              ))}
+            </details>
+          )}
+          {!origin.original && (
+            <p>原决定尚无可定位的固定解；假设研究不会成为原手评分。</p>
+          )}
+          <details>
+            <summary>原报告、原线路与固定引用</summary>
+            <p>
+              报告 {origin.reportId ?? "旧入口未固定报告版本"} · 来源{" "}
+              {origin.referenceHash ?? "未指定"}
+            </p>
+            <p>
+              {origin.original
+                ? readablePath(
+                    origin.original.labels,
+                    originalPath,
+                    origin.facts.rootBoard,
+                  ).join(" → ") || "原决策位于求解起点"
+                : "原决策尚未覆盖"}
+            </p>
+            <p>
+              固定案例{" "}
+              {origin.caseRef
+                ? `${origin.caseRef.id}@${origin.caseRef.version}`
+                : "无"}{" "}
+              · 固定解 {origin.original?.solution.id ?? "无"}
+            </p>
+          </details>
+          {researchConflict && (
+            <div role="alert">
+              <p>研究分支发生并发更新。本地内容已保留，请选择处理方式。</p>
+              <button onClick={() => void run(copyLocalBranch)}>
+                复制为新分支
+              </button>
+              <button
+                onClick={() => {
+                  try {
+                    sessionStorage.removeItem(
+                      draftKey(researchRef.current!.id),
+                    );
+                  } catch {
+                    /* Explicit reload discards pending local edits. */
+                  }
+                  window.location.reload();
+                }}
+              >
+                重新读取保存版本
+              </button>
+            </div>
+          )}
+        </section>
+      )}
+      {routeSession.current && !research && (
+        <p role="status">{message || "正在恢复固定原决策与研究会话…"}</p>
+      )}
       <section
         className={s.examples}
         aria-label="研究案例"
@@ -1121,6 +1797,11 @@ export function RealAnalysisPage() {
         ))}
         <span>加载输入后，点击“开始分析”计算。</span>
       </section>
+      {practiceSource && !research && (
+        <p className={s.warning}>
+          旧入口未固定报告版本；返回原手后可从指定报告重新进入。
+        </p>
+      )}
       {practiceSource && (
         <details
           className={s.source}
@@ -1131,12 +1812,12 @@ export function RealAnalysisPage() {
           <summary>原决策与研究笔记</summary>
           <div>
             <strong>
-              来自第 {practiceSource.snapshot.number} 手 ·{" "}
-              {practiceSource.sequence + 1} 号行动前
+              来自第 {practiceSource.snapshot.number} 手 · 全手第{" "}
+              {practiceSource.sequence + 1} 步行动前
             </strong>
             <span>
               {practiceSource.eligible
-                ? `以${practiceSource.root?.board.length === 4 ? "转牌" : "河牌"}开始时为根；${practiceSource.caseRef ? "已带入固定研究范围与结果。" : practiceSource.root?.heroPlayer !== undefined ? rangeNotice : "旧来源未记录玩家映射，双方范围需要你设定。"}`
+                ? `以${(origin?.facts.rootBoard.length ?? practiceSource.root?.board.length) === 3 ? "翻牌" : (origin?.facts.rootBoard.length ?? practiceSource.root?.board.length) === 4 ? "转牌" : "河牌"}开始时为根；${practiceSource.caseRef ? "已带入固定研究范围与结果。" : practiceSource.root?.heroPlayer !== undefined ? rangeNotice : "旧来源未记录玩家映射，双方范围需要你设定。"}`
                 : "该节点暂不支持真实求解，可先保存研究问题。"}
             </span>
           </div>
@@ -1158,7 +1839,10 @@ export function RealAnalysisPage() {
             </p>
             <p>
               两人局部模型，无抽水；原背景 {practiceSource.snapshot.players}{" "}
-              人。输入范围属于研究假设，忽略弃牌私牌相关性；结果不代表整手或六人均衡。
+              人。
+              {origin?.referenceHash && origin.original
+                ? "范围来自已接纳来源的原手条件化；翻后仍限声明行动树，不代表完整 GTO。"
+                : "输入范围属于局部研究假设，忽略弃牌私牌相关性；结果不代表整手或六人均衡。"}
             </p>
           </details>
           <label>
@@ -1175,12 +1859,15 @@ export function RealAnalysisPage() {
               disabled={busy}
               onClick={() =>
                 void run(async () => {
-                  setPracticeSource(
-                    await gameCall<ResearchSource>("game_study_note", {
-                      studyId: practiceSource.id,
-                      note: researchNote,
-                    }),
+                  const saved = await gameCall<ResearchSource>(
+                    "game_study_note",
+                    { studyId: practiceSource.id, note: researchNote },
                   );
+                  setPracticeSource({
+                    ...saved,
+                    caseRef:
+                      researchRef.current?.origin.caseRef ?? saved.caseRef,
+                  });
                   setMessage("研究问题已保存");
                 })
               }
@@ -1196,8 +1883,13 @@ export function RealAnalysisPage() {
           {message}
         </div>
       )}
+      {nodeError && (
+        <div className={s.notice} role="alert">
+          {nodeError}
+        </div>
+      )}
       {queryLoading && <p aria-live="polite">正在读取所选节点…</p>}
-      {solution && (
+      {(solution || research) && (
         <small aria-label="研究位置保存状态" aria-live="polite">
           {browseStatus}
         </small>
@@ -1218,6 +1910,10 @@ export function RealAnalysisPage() {
               <h2>局面与范围</h2>
               <button
                 onClick={() => {
+                  if (routeSession.current) {
+                    window.location.assign("/solver/real");
+                    return;
+                  }
                   ++loadTicket.current;
                   loadingCase.current = "";
                   selectedId.current = "";
@@ -1554,9 +2250,13 @@ export function RealAnalysisPage() {
                   key={c.ref.id}
                   onClick={() => {
                     dirty.current = false;
-                    sourceId.current = "";
-                    setPracticeSource(undefined);
-                    void adopt(c);
+                    if (researchRef.current) {
+                      setResearchMode("hypothesis");
+                    } else {
+                      sourceId.current = "";
+                      setPracticeSource(undefined);
+                    }
+                    void run(() => adopt(c));
                     setSpec(undefined);
                   }}
                 >
@@ -1660,7 +2360,21 @@ export function RealAnalysisPage() {
                 .map((m) => (
                   <button
                     key={m.ref.id}
-                    onClick={() => void run(() => openSolution(m.ref.id))}
+                    onClick={() =>
+                      void run(async () => {
+                        if (researchRef.current) {
+                          setResearchMode("hypothesis");
+
+                          const target = await invoke<RealSpec>(
+                            "artifact_inspect",
+                            { artifactId: `${m.spec.id}@${m.spec.version}` },
+                          );
+                          dirty.current = false;
+                          await adopt(await readCase(target.situation));
+                        }
+                        await openSolution(m.ref.id);
+                      })
+                    }
                   >
                     固定解 · {m.quality === "target-met" ? "达标" : "预算结束"}{" "}
                     · {m.iterations} 次
@@ -1668,7 +2382,12 @@ export function RealAnalysisPage() {
                 ))}
             </div>
           </details>
-          {solution && (
+          {showingDraft && (
+            <p className={s.notice}>
+              当前假设尚无匹配的固定结果；可回到原决策节点查看原报告结果。
+            </p>
+          )}
+          {solution && !showingDraft && (
             <>
               <section className={s.panel}>
                 <div className={s.sectionHead}>
@@ -1694,6 +2413,34 @@ export function RealAnalysisPage() {
                     : "质量目标未达到"}{" "}
                   · NashConv {solution.nashConvBb.toFixed(6)} bb
                 </p>
+                {research && (
+                  <NodePath
+                    rootLabel={
+                      origin?.original && originalPath.length === 0
+                        ? "求解起点（原决策）"
+                        : "求解起点"
+                    }
+                    labels={readablePath(
+                      pathLabels,
+                      currentPath,
+                      selected?.board ?? origin?.facts.rootBoard ?? [],
+                    ).map((text, i) =>
+                      researchMode === "original" &&
+                      commonDepth > i &&
+                      i + 1 === originalPath.length
+                        ? `${text}（原决策）`
+                        : text,
+                    )}
+                    onSelect={(depth) => {
+                      setBrowseStatus("正在保存研究位置与草稿…");
+                      desiredSave.current = "";
+                      setPath(path.slice(0, depth));
+                      setTurnPath(turnPath.slice(0, depth));
+                      setPathLabels(pathLabels.slice(0, depth));
+                      setOffset(0);
+                    }}
+                  />
+                )}
                 {query && (
                   <>
                     <Board cards={query.node.board} />
@@ -1716,16 +2463,18 @@ export function RealAnalysisPage() {
                       >
                         IP
                       </button>
-                      <button
-                        onClick={() => {
-                          setPath([]);
-                          setTurnPath([]);
-                          setPathLabels([]);
-                          setOffset(0);
-                        }}
-                      >
-                        回到根节点
-                      </button>
+                      {!research && (
+                        <button
+                          onClick={() => {
+                            setPath([]);
+                            setTurnPath([]);
+                            setPathLabels([]);
+                            setOffset(0);
+                          }}
+                        >
+                          回到根节点
+                        </button>
+                      )}
                       {query.node.path.length > 0 && (
                         <button
                           onClick={() => {
@@ -1739,15 +2488,29 @@ export function RealAnalysisPage() {
                         </button>
                       )}
                     </div>
-                    <NodePath
-                      labels={pathLabels}
-                      onSelect={(depth) => {
-                        setPath(path.slice(0, depth));
-                        setTurnPath(turnPath.slice(0, depth));
-                        setPathLabels(pathLabels.slice(0, depth));
-                        setOffset(0);
-                      }}
-                    />
+                    {!research && (
+                      <NodePath
+                        labels={
+                          research
+                            ? readablePath(
+                                pathLabels,
+                                currentPath,
+                                solutionSpec
+                                  ? (selected?.board ??
+                                      origin?.facts.rootBoard ??
+                                      [])
+                                  : (origin?.facts.rootBoard ?? []),
+                              )
+                            : pathLabels
+                        }
+                        onSelect={(depth) => {
+                          setPath(path.slice(0, depth));
+                          setTurnPath(turnPath.slice(0, depth));
+                          setPathLabels(pathLabels.slice(0, depth));
+                          setOffset(0);
+                        }}
+                      />
+                    )}
                     <p>
                       {query.node.terminal
                         ? query.node.board.length === 4 &&
@@ -1868,13 +2631,13 @@ export function RealAnalysisPage() {
                     }
                   />
                 )}
-                {heroRow?.allocation && (
+                {!queryLoading && query && heroRow?.allocation && (
                   <HeroEvChart
                     row={heroRow}
                     actions={query?.node.actions ?? []}
                   />
                 )}
-                {heroRow && (
+                {!queryLoading && query && heroRow && (
                   <div className={s.hero}>
                     <ComboCards combo={heroRow.combo} />
                     <span>
@@ -1931,7 +2694,7 @@ export function RealAnalysisPage() {
                   EV 以当前引擎节点为原点，历史投入视为沉没；终局 EV
                   包含未跟注返还，无抽水。组合比例在兼容私牌与当前路径上条件化，不是从根到达概率。
                 </p>
-                {heroRow?.allocation && (
+                {!queryLoading && query && heroRow?.allocation && (
                   <details>
                     <summary>精确行动数值</summary>{" "}
                     <table aria-label="Hero 行动比较">

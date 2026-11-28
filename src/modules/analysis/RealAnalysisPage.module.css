@@ -334,3 +334,44 @@
 .chance {
   margin: 12px 0;
 }
+
+.researchContext {
+  position: sticky;
+  top: 8px;
+  z-index: 4;
+  padding: 12px 16px;
+  margin-bottom: 18px;
+  border: 1px solid #b6cadb;
+  border-radius: 8px;
+  background: #f8fcff;
+  overflow-wrap: anywhere;
+}
+.researchContext p {
+  margin: 4px 0;
+  font-size: 13px;
+}
+.researchContext details {
+  max-height: 180px;
+  overflow: auto;
+}
+.researchContext a {
+  margin-left: auto;
+  white-space: nowrap;
+}
+@media (max-width: 600px) {
+  .researchContext {
+    top: 0;
+    padding: 8px;
+  }
+  .researchContext .actions {
+    gap: 6px;
+  }
+  .researchContext button {
+    padding: 5px 7px;
+    font-size: 12px;
+  }
+}
+
+.page [hidden] {
+  display: none !important;
+}

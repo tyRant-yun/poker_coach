@@ -146,10 +146,15 @@ test(
       assert.equal(report.status, "completed", JSON.stringify(report));
       const analyzed = report.nodes.find((n) => n.solutionId);
       assert(analyzed, "actual automatic solver result");
-      await call("game_review_open", {
+      const opened = await call<{ sessionId: string }>("game_review_open", {
         handId: h.id,
         decision: analyzed.sequence,
       });
+      const research = await call<any>("real_research_get", {
+        sessionId: opened.sessionId,
+      });
+      assert.equal(research.origin.reportId, report.reportId);
+      assert.equal(research.origin.original.solution.id, analyzed.solutionId);
       await call("game_review_retry", { handId: h.id, profile: "wide" });
       await call("game_review_cancel", { handId: h.id });
       const sequence = h.decisions.find((d) => d.street === 3)!.sequence;

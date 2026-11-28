@@ -12,6 +12,7 @@ export default defineConfig({
           "m1.spec.ts",
           "af.spec.ts",
           "wide-flow.spec.ts",
+          "research-navigation.spec.ts",
         ],
   workers: 1,
   fullyParallel: false,
