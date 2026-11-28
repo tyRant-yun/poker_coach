@@ -79,7 +79,7 @@ test(
       for (const name of Object.keys(gameTools))
         assert(list.tools.some((t) => t.name === name));
       assert.deepEqual(await call("game_list"), []);
-      assert.equal((await call<unknown[]>("game_bot_list")).length, 2);
+      assert.equal((await call<unknown[]>("game_bot_list")).length, 3);
       assert.deepEqual(await call("game_strategy_list"), []);
       const imported = await call<{ hash: string }>("game_strategy_import", {
         pack: strategyFixture(),

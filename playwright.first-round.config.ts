@@ -13,6 +13,7 @@ export default defineConfig({
           "af.spec.ts",
           "wide-flow.spec.ts",
           "research-navigation.spec.ts",
+          "sixmax-bot.spec.ts",
         ],
   workers: 1,
   fullyParallel: false,

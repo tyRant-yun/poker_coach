@@ -101,7 +101,7 @@ export const botReplySchema = z
     handId: z.string().uuid(),
     revision: z.number().int().nonnegative(),
     sequence: z.number().int().nonnegative(),
-    source: z.literal("hu-v2.2.2-experimental"),
+    source: z.enum(["hu-v2.2.2-experimental", "sixmax-reference/0.2"]),
     action: z
       .object({
         kind: z.enum(["fold", "check", "call", "raise"]),

@@ -1,3 +1,4 @@
+import { botSupportsTable } from "./seating";
 import { openReviewResearch, returnKey } from "./research-navigation";
 import { useEffect, useState, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -358,10 +359,9 @@ export function PlayPage() {
                   onChange={(e) => {
                     setPlayers(Number(e.target.value) as 2 | 6);
                     setFixedPosition(0);
-                    if (e.target.value === "6") {
+                    if (!botSupportsTable(botId, Number(e.target.value)))
                       setBotId("baseline-heuristic/1");
-                      setStackBb(100);
-                    }
+                    if (e.target.value === "6") setStackBb(100);
                   }}
                 >
                   <option value={6}>6 人桌</option>
@@ -507,7 +507,9 @@ export function PlayPage() {
               <p>
                 {botId === "hu-v2.2.2-experimental"
                   ? "HU 2.2.2为固定本地候选，整体强度未证明。"
-                  : "基础对手使用轻量启发式，未作GTO声明。"}{" "}
+                  : botId === "sixmax-reference/0.2"
+                    ? "六人0.2限100BB无抽水；固定基础对手门通过，整体强度未认证。"
+                    : "基础对手使用轻量启发式，未作GTO声明。"}{" "}
                 更改设置将在下一手建立新会话。
               </p>
             </fieldset>
@@ -685,7 +687,9 @@ export function PlayPage() {
                 对手：
                 {view.session.botId === "hu-v2.2.2-experimental"
                   ? "HU Bot 2.2.2 · 实验候选"
-                  : "基础对手"}{" "}
+                  : view.session.botId === "sixmax-reference/0.2"
+                    ? "六人 Bot 0.2 · 实验候选"
+                    : "基础对手"}{" "}
                 · 本会话第 {view.session.handIndex} 手
                 {view.session.mode !== "rotate"
                   ? ` · ${view.session.mode === "fixed" ? "指定位置练习" : "随机位置练习"}`

@@ -1,3 +1,4 @@
+import { botSupportsTable } from "../../src/modules/play/seating.ts";
 import { randomInt, randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
@@ -488,13 +489,10 @@ export class GameService {
           previousLayout,
         );
         demand(players === 2 || stackBb === 100, "六人桌当前只支持100BB");
-        demand(
-          players === 2 || seating.botId === "baseline-heuristic/1",
-          "HU候选只支持原生单挑桌",
-        );
+        demand(botSupportsTable(seating.botId, players), "对手不支持当前桌型");
         demand(
           botCatalog().some((b) => b.id === seating.botId && b.available),
-          "对手发行包不可用，请运行 npm run bot:setup",
+          "对手发行包或运行环境不可用，请检查固定Bot包和Python环境",
         );
         await this.providers.warm(seating.botId);
         const hand: Hand = {

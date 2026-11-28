@@ -3,7 +3,7 @@
   "components": {
     "bot": {
       "repository": "https://github.com/tyRant-yun/riverline-bot",
-      "commit": "9cb792c5b61933142821540e8caa03329fe23a90",
+      "commit": "8876eb587de6265c17f04b5d9f3d98dce3e5b969",
       "ownership": "canonical-source-with-pinned-product-snapshot",
       "files": [
         {
@@ -367,6 +367,98 @@
           "sourcePath": "contracts/solver/flop-wide-page-query.schema.json",
           "productPath": "contracts/solver/flop-wide-page-query.schema.json",
           "sha256": "6e0bde6d44db9e3aeffd46abde6d0ef3dbec2b3856d4610d4a169d6b8848b23b"
+        }
+      ]
+    },
+    "sixmax": {
+      "repository": "https://github.com/tyRant-yun/riverline-bot",
+      "commit": "8876eb587de6265c17f04b5d9f3d98dce3e5b969",
+      "ownership": "canonical-source-with-pinned-product-snapshot",
+      "files": [
+        {
+          "sourcePath": "adapters/riverline_sixmax/worker.py",
+          "productPath": "engines/bot-sixmax/worker.py",
+          "sha256": "bd80b46d876851a2ee761c06e0cb23e5a9ef620fc8780625cdb7a2882bc31300"
+        },
+        {
+          "sourcePath": "adapters/riverline_sixmax/client.py",
+          "productPath": "engines/bot-sixmax/client.py",
+          "sha256": "411053706ec62a6ed6c59e1ed9c497ac9cab70a8e667c76680f0c39bffdcdc7c"
+        },
+        {
+          "sourcePath": "adapters/riverline_sixmax/integrity.py",
+          "productPath": "engines/bot-sixmax/integrity.py",
+          "sha256": "f2956390f187966150b1dd22cb2fb3dbcf23489c4405cc4ece04204e0257f4db"
+        },
+        {
+          "sourcePath": "adapters/riverline_sixmax/source.json",
+          "productPath": "engines/bot-sixmax/source.json",
+          "sha256": "a2eb5c07d973a66c9f87c3c139f8b27a8fc4db1689e869ddc132eb1aa08adcde"
+        },
+        {
+          "sourcePath": "sixmax_bot/__init__.py",
+          "productPath": "engines/bot-sixmax/package/sixmax_bot/__init__.py",
+          "sha256": "2ce896614b805ed9462ff7f350238d07aa1e7ca84e272704fd1554f28a6cfe1b"
+        },
+        {
+          "sourcePath": "sixmax_bot/cards.py",
+          "productPath": "engines/bot-sixmax/package/sixmax_bot/cards.py",
+          "sha256": "a8f8ac7f0087171e9c34e7ec99fa1dfa78a880408ab9e6514132a55dfcb2bcbb"
+        },
+        {
+          "sourcePath": "sixmax_bot/context.py",
+          "productPath": "engines/bot-sixmax/package/sixmax_bot/context.py",
+          "sha256": "6684dffbeaad26b2bddf1df1224e92e4c83873bf5c591b96b89bf06e29aa26eb"
+        },
+        {
+          "sourcePath": "sixmax_bot/contracts.py",
+          "productPath": "engines/bot-sixmax/package/sixmax_bot/contracts.py",
+          "sha256": "f421caadb42c3f11a399ce7ef1715b3f26d43e35c23942dc908008ac302c921a"
+        },
+        {
+          "sourcePath": "sixmax_bot/data/model-v1.json",
+          "productPath": "engines/bot-sixmax/package/sixmax_bot/data/model-v1.json",
+          "sha256": "ad07d1ca9431c0724b2784a00ef7d57268a75bb7d909b1475383462fa32cd4c7"
+        },
+        {
+          "sourcePath": "sixmax_bot/data/reference-100bb-v1.json",
+          "productPath": "engines/bot-sixmax/package/sixmax_bot/data/reference-100bb-v1.json",
+          "sha256": "1a2a4611eff957258d2a4452589e00ce82f7c11dc60df9c72834c37f051e4e16"
+        },
+        {
+          "sourcePath": "sixmax_bot/data/source-v1.json",
+          "productPath": "engines/bot-sixmax/package/sixmax_bot/data/source-v1.json",
+          "sha256": "c240ee951514997a7e8cf7b62407fc10012662fe81b4ab97c942bd904c5e2b07"
+        },
+        {
+          "sourcePath": "sixmax_bot/equity.py",
+          "productPath": "engines/bot-sixmax/package/sixmax_bot/equity.py",
+          "sha256": "163b3479194c11f91eb0dff963233ca51b99de52acca8da5c0801376139a376d"
+        },
+        {
+          "sourcePath": "sixmax_bot/postflop.py",
+          "productPath": "engines/bot-sixmax/package/sixmax_bot/postflop.py",
+          "sha256": "995c9d99867192047b23177bbaa64b2132d39f1cf10d7d5529819a8b7a82886c"
+        },
+        {
+          "sourcePath": "sixmax_bot/preflop.py",
+          "productPath": "engines/bot-sixmax/package/sixmax_bot/preflop.py",
+          "sha256": "b0e66f37cfab7429ece3224ec8011118e727e40fa43fbc6094fff535c9d8720a"
+        },
+        {
+          "sourcePath": "sixmax_bot/reference.py",
+          "productPath": "engines/bot-sixmax/package/sixmax_bot/reference.py",
+          "sha256": "3b82ed7c69ac3c4848c96ecd8e72c7bd950bfd1634c124713a279625dd80f079"
+        },
+        {
+          "sourcePath": "sixmax_bot/runtime.py",
+          "productPath": "engines/bot-sixmax/package/sixmax_bot/runtime.py",
+          "sha256": "1e11f3a33860441cbc2231754a860fcfbfe5697265167fbb198eac2b1df625c0"
+        },
+        {
+          "sourcePath": "adapters/riverline_sixmax/source.json",
+          "productPath": "engines/bot-sixmax/package/manifest.json",
+          "sha256": "a2eb5c07d973a66c9f87c3c139f8b27a8fc4db1689e869ddc132eb1aa08adcde"
         }
       ]
     }

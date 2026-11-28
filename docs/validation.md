@@ -19,6 +19,8 @@ H05 本轮：105 状态、77 规则/报告/Bot/原生应用、10 实际 MCP、8 
 
 2026-11-28 复盘研究往返的实现、桌面/窄屏、定向旧流程、MCP恢复、封存同步和跳过项统一记录在[本轮验收](task-packs/review-research-navigation-acceptance-2026-11-28.md)。该记录区分各次改动和复用证据，此处不重复合并测试数字。
 
+六人Bot 0.2的源仓冻结、固定包、真实规则/MCP/桌面窄屏与HU兼容检查集中在[产品接入验收](task-packs/sixmax-bot-integration-2026-11-28.md)，不与此前强度或Solver批次混计。
+
 产品：`npm run typecheck`、`npm run build`、`npm test`、`npm run test:game`、`npm run test:solver`、`npm run test:mcp`。浏览器：`npm run e2e:first-round`；整版设置 `RIVERLINE_ALL_JOURNEYS=1` 后执行同一命令。隔离测试目录与默认用户数据分开。
 
 组件：`npm run components:check`；独立数值门见[基准入口](../benchmarks/solver/README.md)。证据JSON仍在 `solver/validation/`，例如[翻牌](solver/validation/af-flop-evidence-2026-11-27.json)、[容量](solver/validation/af-flop-capacity-2026-11-27.json)、[缓存](solver/validation/af-cache-evidence-2026-11-27.json)。

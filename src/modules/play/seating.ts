@@ -5,6 +5,7 @@ export const positions = (players: number) =>
 export const botIdSchema = z.enum([
   "baseline-heuristic/1",
   "hu-v2.2.2-experimental",
+  "sixmax-reference/0.2",
 ]);
 export const seatingSchema = z
   .object({
@@ -31,3 +32,8 @@ export function seatContext(layout: Seating): SeatContext {
   ruleToPhysical.forEach((physical, rule) => (mapped[physical] = labels[rule]));
   return { ...rest, positions: mapped };
 }
+
+export const botSupportsTable = (id: string, players: number) =>
+  id === "baseline-heuristic/1" ||
+  (id === "hu-v2.2.2-experimental" && players === 2) ||
+  (id === "sixmax-reference/0.2" && players === 6);
