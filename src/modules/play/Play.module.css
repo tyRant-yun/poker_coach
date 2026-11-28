@@ -499,12 +499,55 @@
 .practice {
   padding: 0 24px 20px;
   overflow-anchor: none;
+  background: #f4f4ee;
+  color: #20352f;
+  color-scheme: light;
+}
+.practice > * {
+  max-width: 1472px;
+  margin-left: auto;
+  margin-right: auto;
+}
+.practice .main {
+  width: 100%;
+}
+.practice .heading {
+  margin-left: auto;
+  margin-right: auto;
+}
+.practice .layout {
+  grid-template-columns: minmax(0, 1fr) 264px;
+}
+.practice .rail {
+  background: #fbfcf8;
+  border: 1px solid #d9dfd8;
+  border-radius: 14px;
+  padding: 16px;
+}
+.actionLog {
+  font-size: 14px;
+}
+.actionLog > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 650;
+  padding-bottom: 12px;
+}
+.actionLog > summary > span {
+  font-size: 11px;
+  font-weight: 400;
+  color: #52695d;
 }
 .practice .nav {
   padding: 8px 0;
 }
 .practice .heading {
-  margin: 10px 0;
+  margin: 10px auto;
   gap: 16px;
   flex-wrap: wrap;
 }
@@ -648,12 +691,13 @@
 }
 .practice .actionArea,
 .practice .settlement {
-  margin: 10px 0 0;
+  margin: 0;
   padding: 10px 12px;
-  min-height: 136px;
-  background: #fff;
-  border: 1px solid #cbd3dd;
-  border-radius: 10px;
+  min-height: 130px;
+  background: #fbfcf7;
+  border: 1px solid #cdd6ca;
+  border-top: 0;
+  border-radius: 0 0 14px 14px;
 }
 .practice .actionHeading {
   margin-bottom: 6px;
@@ -667,7 +711,22 @@
   width: 106px;
 }
 .practice .actions button {
-  min-height: 40px;
+  min-height: 44px;
+  padding: 9px 16px;
+}
+.practice .actions button:first-child {
+  background: #e9ece6;
+}
+.practice .actions button:nth-child(2) {
+  background: #dfede2;
+  border-color: #a8c4af;
+}
+.practice .actions button.primary {
+  background: #175a47;
+  border-color: #175a47;
+  color: white;
+  font-weight: 650;
+  min-width: 130px;
 }
 .practice .settlement > span {
   color: #526478;
@@ -701,6 +760,14 @@
     font-size: 13px;
   }
 }
+@media (max-width: 1100px) and (min-width: 761px) {
+  .practice .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .practice .rail {
+    margin-top: 12px;
+  }
+}
 @media (max-width: 760px) {
   .practice {
     padding: 0 12px 20px;
@@ -722,7 +789,10 @@
     gap: 6px 12px;
   }
   .practice .heading > div:first-child {
-    flex-basis: 45%;
+    flex-basis: 80px;
+  }
+  .practice .settingLabel {
+    display: none;
   }
   .practice .playbackControls {
     order: 4;
@@ -819,13 +889,29 @@
   }
   .practice .actionArea,
   .practice .settlement {
-    min-height: 184px;
+    min-height: 162px;
   }
   .practice .actions button {
     min-height: 44px;
   }
   .practice .actions {
     gap: 6px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .practice .actions label {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .practice .actions button {
+    min-width: 0;
+    padding: 9px 6px;
+  }
+  .practice .actions button.primary {
+    min-width: 0;
   }
   .practice .actions input {
     width: 94px;
@@ -873,6 +959,25 @@
   }
   .practice .seat {
     padding: 4px 8px;
+  }
+  .practice .actionArea {
+    min-height: 102px;
+    padding: 7px 12px;
+  }
+  .practice .actionHeading {
+    min-height: 30px;
+    margin-bottom: 3px;
+  }
+  .practice .actions {
+    min-height: 44px;
+  }
+  .practice .actions label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .practice .heading {
+    margin: 6px auto;
   }
 }
 

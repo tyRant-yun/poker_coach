@@ -14,6 +14,7 @@ export default defineConfig({
           "wide-flow.spec.ts",
           "research-navigation.spec.ts",
           "sixmax-bot.spec.ts",
+          "practice-table.spec.ts",
         ],
   workers: 1,
   fullyParallel: false,

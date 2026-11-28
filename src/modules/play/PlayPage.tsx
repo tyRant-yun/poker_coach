@@ -10,6 +10,7 @@ import type { HandSummary, HandView, LegalAction } from "./domain";
 import s from "./Play.module.css";
 import { usePlayback } from "./presentation";
 import { AutoReviewPanel } from "./AutoReviewPanel";
+import { PracticeTable } from "./PracticeTable";
 import { trainingDepths } from "./stack-profile";
 import type { TrainingDepth } from "./stack-profile";
 
@@ -55,6 +56,15 @@ export function PlayPage() {
     filterStreet = params.get("street") ?? "",
     markedOnly = params.get("marked") === "1";
   const selectionTicket = useRef(0);
+  const [logOpen, setLogOpen] = useState(
+    () => window.matchMedia("(min-width: 1101px)").matches,
+  );
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 1101px)");
+    const update = () => setLogOpen(media.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
   const playback = usePlayback(setError);
   const mounted = useRef(true),
     route = useRef(location.pathname + location.search),
@@ -346,7 +356,7 @@ export function PlayPage() {
           <div className={s.start}>
             <>
               <label>
-                桌型
+                <span className={s.settingLabel}>桌型</span>
                 <select
                   aria-label="桌型"
                   value={players}
@@ -369,7 +379,7 @@ export function PlayPage() {
                 </select>
               </label>
               <label>
-                起始筹码
+                <span className={s.settingLabel}>起始筹码</span>
                 <select
                   aria-label="起始筹码"
                   value={stackBb}
@@ -696,100 +706,113 @@ export function PlayPage() {
                   : ""}
               </p>
             )}
-            <div
-              className={s.table}
-              hidden={feedbackMode && !showCompletedTable}
-              aria-label="当前牌桌"
-              data-players={view.players}
-            >
-              <div className={s.board}>
-                <span>
-                  底池 <strong>{amount(view.pot)}</strong>
-                </span>
-                <Board cards={view.board} />
-                {!view.board.length && <span className={s.muted}>翻前</span>}
-              </div>
-              <div className={s.seats}>
-                {view.stacks.map((stack, i) => (
-                  <div
-                    key={i}
-                    data-seat={i}
-                    data-position={
-                      (view.session?.positions ?? positions(view.players))[i]
-                    }
-                    data-hero={i === view.hero}
-                    data-dealer={
-                      i === (view.session?.dealerSeat ?? view.players - 1)
-                    }
-                    data-player-id={view.session?.playerIds[i] ?? `legacy-${i}`}
-                    style={{
-                      gridArea:
-                        view.players === 2
-                          ? i === view.hero
-                            ? "f"
-                            : "a"
-                          : ["f", "d", "a", "b", "c", "e"][
-                              (i - view.hero + view.players) % view.players
-                            ],
-                    }}
-                    className={`${s.seat} ${i === (playback.thinking ?? view.actor) ? s.acting : ""} ${!view.active[i] && !view.complete ? s.folded : ""}`}
-                  >
-                    <div>
-                      <strong>
-                        {i === view.hero ? "Hero" : `对手 ${i + 1}`}
-                      </strong>
+            {!reviewMode ? (
+              <PracticeTable
+                view={view}
+                hidden={feedbackMode && !showCompletedTable}
+                thinking={playback.thinking}
+                frame={playback.frame}
+                frameLabel={
+                  playback.frame ? frameText(playback.frame) : undefined
+                }
+              />
+            ) : (
+              <div
+                className={s.table}
+                hidden={feedbackMode && !showCompletedTable}
+                aria-label="当前牌桌"
+                data-players={view.players}
+              >
+                <div className={s.board}>
+                  <span>
+                    底池 <strong>{amount(view.pot)}</strong>
+                  </span>
+                  <Board cards={view.board} />
+                  {!view.board.length && <span className={s.muted}>翻前</span>}
+                </div>
+                <div className={s.seats}>
+                  {view.stacks.map((stack, i) => (
+                    <div
+                      key={i}
+                      data-seat={i}
+                      data-position={
+                        (view.session?.positions ?? positions(view.players))[i]
+                      }
+                      data-hero={i === view.hero}
+                      data-dealer={
+                        i === (view.session?.dealerSeat ?? view.players - 1)
+                      }
+                      data-player-id={
+                        view.session?.playerIds[i] ?? `legacy-${i}`
+                      }
+                      style={{
+                        gridArea:
+                          view.players === 2
+                            ? i === view.hero
+                              ? "f"
+                              : "a"
+                            : ["f", "d", "a", "b", "c", "e"][
+                                (i - view.hero + view.players) % view.players
+                              ],
+                      }}
+                      className={`${s.seat} ${i === (playback.thinking ?? view.actor) ? s.acting : ""} ${!view.active[i] && !view.complete ? s.folded : ""}`}
+                    >
+                      <div>
+                        <strong>
+                          {i === view.hero ? "Hero" : `对手 ${i + 1}`}
+                        </strong>
+                        <span>
+                          {i ===
+                            (view.session?.dealerSeat ?? view.players - 1) && (
+                            <b className={s.dealer} title="按钮">
+                              D
+                            </b>
+                          )}{" "}
+                          {
+                            (view.session?.positions ??
+                              positions(view.players))[i]
+                          }
+                        </span>
+                      </div>
                       <span>
-                        {i ===
-                          (view.session?.dealerSeat ?? view.players - 1) && (
-                          <b className={s.dealer} title="按钮">
-                            D
-                          </b>
-                        )}{" "}
-                        {
-                          (view.session?.positions ?? positions(view.players))[
-                            i
-                          ]
-                        }
+                        {amount(stack)}
+                        {view.bets[i] > 0
+                          ? ` · 已投入 ${amount(view.bets[i])}`
+                          : ""}
                       </span>
-                    </div>
-                    <span>
-                      {amount(stack)}
-                      {view.bets[i] > 0
-                        ? ` · 已投入 ${amount(view.bets[i])}`
-                        : ""}
-                    </span>
-                    {i === view.hero ? (
-                      <Board cards={view.heroCards} />
-                    ) : view.revealed[i]?.length ? (
-                      <Board cards={view.revealed[i]} small />
-                    ) : (
-                      <span className={s.cardBack}>▧ ▧</span>
-                    )}
-
-                    {playback.frame?.actor === i &&
-                      playback.frame.kind === "player-acted" &&
-                      !!playback.frame.amount && (
-                        <i
-                          key={playback.frame.id}
-                          className={s.chipMove}
-                          aria-hidden="true"
-                        >
-                          ● ●
-                        </i>
+                      {i === view.hero ? (
+                        <Board cards={view.heroCards} />
+                      ) : view.revealed[i]?.length ? (
+                        <Board cards={view.revealed[i]} small />
+                      ) : (
+                        <span className={s.cardBack}>▧ ▧</span>
                       )}
-                    <strong className={s.actionCue}>
-                      {playback.thinking === i
-                        ? "正在行动…"
-                        : playback.frame?.actor === i
-                          ? frameText(playback.frame)
-                          : !view.active[i] && !view.complete
-                            ? "已弃牌"
-                            : " "}
-                    </strong>
-                  </div>
-                ))}
+
+                      {playback.frame?.actor === i &&
+                        playback.frame.kind === "player-acted" &&
+                        !!playback.frame.amount && (
+                          <i
+                            key={playback.frame.id}
+                            className={s.chipMove}
+                            aria-hidden="true"
+                          >
+                            ● ●
+                          </i>
+                        )}
+                      <strong className={s.actionCue}>
+                        {playback.thinking === i
+                          ? "正在行动…"
+                          : playback.frame?.actor === i
+                            ? frameText(playback.frame)
+                            : !view.active[i] && !view.complete
+                              ? "已弃牌"
+                              : " "}
+                      </strong>
+                    </div>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
             {!reviewMode && (!hand!.complete || playback.playing) && (
               <section className={s.actionArea} aria-label="行动区">
                 <div className={s.actionHeading}>
@@ -984,32 +1007,38 @@ export function PlayPage() {
               </>
             ) : (
               <>
-                <h2>行动记录</h2>
-                <ol className={s.log}>
-                  {view.events.map((e, i) => (
-                    <li key={i}>
-                      <span>
-                        {streetNames[e.street]} ·{" "}
-                        {
-                          (view.session?.positions ?? positions(view.players))[
-                            e.actor
-                          ]
-                        }
-                      </span>
-                      <strong>
-                        {actionName(e.kind)}
-                        {e.amount ? ` ${amount(e.amount)}` : ""}
-                      </strong>
-                      {view.marks.includes(i) && <small>疑问</small>}
-                    </li>
-                  ))}
-                </ol>
+                <details
+                  className={s.actionLog}
+                  open={logOpen}
+                  onToggle={(e) => setLogOpen(e.currentTarget.open)}
+                >
+                  <summary>
+                    行动记录<span>{view.events.length} 个公开行动</span>
+                  </summary>
+                  <ol className={s.log}>
+                    {view.events.map((e, i) => (
+                      <li key={i}>
+                        <span>
+                          {streetNames[e.street]} ·{" "}
+                          {
+                            (view.session?.positions ??
+                              positions(view.players))[e.actor]
+                          }
+                        </span>
+                        <strong>
+                          {actionName(e.kind)}
+                          {e.amount ? ` ${amount(e.amount)}` : ""}
+                        </strong>
+                        {view.marks.includes(i) && <small>疑问</small>}
+                      </li>
+                    ))}
+                  </ol>
+                </details>
                 <details>
                   <summary>练习设置</summary>
                   <p>
-                    每手重置到 100
-                    bb；位置轮换。对手使用有版本的启发式策略，未宣称
-                    GTO。手后反馈保留你的原始选择。
+                    每手重置到 {view.stackBb ?? 100}{" "}
+                    bb；无抽水。位置与对手按本会话设置，手后反馈保留你的原始选择。实验候选的整体强度尚未认证。
                   </p>
                 </details>
               </>

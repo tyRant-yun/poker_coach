@@ -1,0 +1,532 @@
+.table {
+  position: relative;
+  isolation: isolate;
+  height: clamp(420px, calc(100dvh - 340px), 550px);
+  border: 1px solid #cdd6ca;
+  border-radius: 18px 18px 0 0;
+  background: #e6eae3;
+  color: #20352f;
+}
+.table[hidden] {
+  display: none;
+}
+.felt {
+  position: absolute;
+  inset: 42px 8% 36px;
+  border: 11px solid #294338;
+  border-radius: 86px;
+  background: radial-gradient(ellipse at 48% 38%, #296950, #174e3e 78%);
+  box-shadow:
+    inset 0 0 0 2px #73937a66,
+    inset 0 0 50px #092c2566,
+    0 16px 26px #213d3022;
+  z-index: -1;
+}
+.player {
+  display: contents;
+}
+.seat {
+  --x: 50%;
+  --y: 82%;
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  transform: translate(-50%, -50%);
+  width: 150px;
+  text-align: center;
+  z-index: 2;
+}
+.player[data-spot="1"] .seat {
+  --x: 16%;
+  --y: 70%;
+}
+.player[data-spot="2"] .seat {
+  --x: 16%;
+  --y: 28%;
+}
+.player[data-spot="3"] .seat {
+  --x: 50%;
+  --y: 12%;
+}
+.player[data-spot="4"] .seat {
+  --x: 84%;
+  --y: 28%;
+}
+.player[data-spot="5"] .seat {
+  --x: 84%;
+  --y: 70%;
+}
+.holeCards {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 7px;
+  height: 39px;
+}
+.holeCards > span {
+  gap: 5px;
+}
+.holeCards [data-suit] {
+  width: 28px;
+  height: 39px;
+}
+.holeCards [data-suit] b,
+.holeCards [data-suit] > span {
+  font-size: 18px;
+}
+.hero .holeCards {
+  height: 80px;
+}
+.hero .holeCards [data-suit] {
+  width: 58px;
+  height: 80px;
+}
+.hero .holeCards [data-suit] b {
+  font-size: 29px;
+}
+.hero .holeCards [data-suit] > span {
+  font-size: 31px;
+}
+.backs {
+  display: inline-flex;
+  gap: 5px;
+}
+.backs i {
+  display: block;
+  width: 28px;
+  height: 39px;
+  border: 3px solid #e5ebdc;
+  border-radius: 5px;
+  background: repeating-linear-gradient(45deg, #476b60 0 2px, #6c8d7c 2px 4px);
+}
+.plaque {
+  padding: 7px 10px;
+  border: 1px solid #ccd8c9;
+  border-radius: 10px;
+  background: #f9fcf5;
+  box-shadow: 0 3px 8px #17382e20;
+}
+.identity {
+  display: flex;
+  justify-content: space-between;
+  gap: 5px;
+  align-items: center;
+  font-size: 12px;
+}
+.identity > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.stack {
+  display: block;
+  font-size: 19px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.cue {
+  display: block;
+  font-size: 11px;
+  color: #52695d;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 17px;
+}
+.hero .plaque {
+  background: #163e32;
+  color: #fff;
+  border-color: #527a63;
+}
+.hero .cue {
+  color: #d5e6da;
+}
+.acting .plaque {
+  outline: 3px solid #e2be6c;
+  outline-offset: 3px;
+}
+.folded .plaque {
+  color: #66766c;
+  background: #e1e5df;
+  box-shadow: none;
+}
+.folded .holeCards {
+  visibility: hidden;
+}
+.dealer {
+  display: inline-grid;
+  place-items: center;
+  background: #fff9dc;
+  color: #5b513c;
+  border-radius: 50%;
+  width: 19px;
+  height: 19px;
+  font-size: 10px;
+}
+.board {
+  position: absolute;
+  left: 50%;
+  top: 43%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  color: #fff9e9;
+  z-index: 1;
+}
+.potLabel {
+  color: #d1e0d2;
+  font-size: 11px;
+}
+.pot {
+  font-size: 27px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 5px;
+  white-space: nowrap;
+}
+.community {
+  display: flex;
+  gap: 5px;
+  flex-wrap: nowrap;
+}
+.community > span {
+  gap: 5px;
+}
+.community [data-suit],
+.emptyCard {
+  width: 48px;
+  height: 66px;
+}
+.community [data-suit] b {
+  font-size: 26px;
+}
+.community [data-suit] > span {
+  font-size: 28px;
+}
+.emptyCard {
+  border: 1px solid #abc6b030;
+  border-radius: 6px;
+  background: #113d3026;
+}
+.street {
+  font-size: 11px;
+  color: #d1e0d2;
+}
+.bet {
+  --bx: 50%;
+  --by: 63%;
+  position: absolute;
+  left: var(--bx);
+  top: var(--by);
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: #fff5dd;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  z-index: 3;
+}
+.player[data-spot="1"] .bet {
+  --bx: 30%;
+  --by: 65%;
+}
+.player[data-spot="0"] .bet {
+  --bx: 65%;
+  --by: 75%;
+}
+.player[data-spot="2"] .bet {
+  --bx: 30%;
+  --by: 38%;
+}
+.player[data-spot="3"] .bet {
+  --bx: 65%;
+  --by: 26%;
+}
+.player[data-spot="4"] .bet {
+  --bx: 70%;
+  --by: 38%;
+}
+.player[data-spot="5"] .bet {
+  --bx: 70%;
+  --by: 65%;
+}
+.chips {
+  width: 27px;
+  height: 18px;
+  flex: 0 0 27px;
+  position: relative;
+}
+.chips:before,
+.chips:after {
+  content: "";
+  position: absolute;
+  width: 23px;
+  height: 11px;
+  border: 3px dashed #f2e6c4;
+  border-radius: 50%;
+  background: #ae5d47;
+  box-shadow:
+    0 3px 0 #743c30,
+    0 5px 0 #eee3c1;
+}
+.chips:after {
+  top: -4px;
+  left: 3px;
+  background: #b59042;
+  border-color: #fff0c6;
+}
+.chipMove {
+  animation: placeChips 220ms ease-out both;
+}
+@keyframes placeChips {
+  from {
+    transform: translateY(-9px);
+    opacity: 0.3;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@media (min-width: 761px) and (max-height: 700px) {
+  .table {
+    height: 300px;
+  }
+  .felt {
+    inset: 27px 7% 24px;
+    border-width: 8px;
+    border-radius: 60px;
+  }
+  .seat {
+    width: 125px;
+  }
+  .plaque {
+    padding: 3px 8px;
+  }
+  .identity {
+    font-size: 10px;
+  }
+  .stack {
+    font-size: 17px;
+    line-height: 1.3;
+  }
+  .cue {
+    font-size: 10px;
+    line-height: 13px;
+  }
+  .holeCards {
+    height: 29px;
+    margin-bottom: 4px;
+  }
+  .backs i,
+  .holeCards [data-suit] {
+    width: 21px;
+    height: 29px;
+  }
+  .hero .holeCards {
+    height: 61px;
+  }
+  .hero .holeCards [data-suit] {
+    width: 44px;
+    height: 61px;
+  }
+  .hero .holeCards [data-suit] b {
+    font-size: 23px;
+  }
+  .hero .holeCards [data-suit] > span {
+    font-size: 24px;
+  }
+  .board {
+    gap: 4px;
+    top: 43%;
+  }
+  .pot {
+    font-size: 22px;
+    margin-bottom: 1px;
+  }
+  .community [data-suit],
+  .emptyCard {
+    width: 40px;
+    height: 55px;
+  }
+  .community [data-suit] b,
+  .community [data-suit] > span {
+    font-size: 23px;
+  }
+  .street {
+    display: none;
+  }
+  .potLabel {
+    display: none;
+  }
+  .hero {
+    --y: 78%;
+  }
+  .player[data-spot="3"] .seat {
+    --y: 13.5%;
+  }
+  .player[data-spot="0"] .bet {
+    --bx: 65%;
+    --by: 75%;
+  }
+  .bet {
+    font-size: 11px;
+  }
+}
+@media (max-width: 760px) {
+  .table {
+    height: 404px;
+    border-radius: 14px 14px 0 0;
+  }
+  .felt {
+    inset: 26px 16px 26px;
+    border-width: 8px;
+    border-radius: 58px;
+  }
+  .seat {
+    width: 94px;
+    --y: 83%;
+  }
+  .player[data-spot="1"] .seat {
+    --x: 15%;
+    --y: 62%;
+  }
+  .player[data-spot="2"] .seat {
+    --x: 17%;
+    --y: 12%;
+  }
+  .player[data-spot="3"] .seat {
+    --x: 50%;
+    --y: 12%;
+  }
+  .player[data-spot="4"] .seat {
+    --x: 83%;
+    --y: 12%;
+  }
+  .player[data-spot="5"] .seat {
+    --x: 85%;
+    --y: 62%;
+  }
+  .plaque {
+    padding: 4px 6px;
+    border-radius: 8px;
+  }
+  .identity {
+    font-size: 10px;
+  }
+  .stack {
+    font-size: 15px;
+    line-height: 1.35;
+  }
+  .cue {
+    font-size: 10px;
+    line-height: 15px;
+  }
+  .holeCards {
+    height: 28px;
+    margin-bottom: 4px;
+  }
+  .backs i,
+  .holeCards [data-suit] {
+    width: 20px;
+    height: 28px;
+  }
+  .holeCards [data-suit] b,
+  .holeCards [data-suit] > span {
+    font-size: 13px;
+  }
+  .hero {
+    width: 134px;
+  }
+  .hero .holeCards {
+    height: 65px;
+  }
+  .hero .holeCards [data-suit] {
+    width: 47px;
+    height: 65px;
+  }
+  .hero .holeCards [data-suit] b,
+  .hero .holeCards [data-suit] > span {
+    font-size: 25px;
+  }
+  .dealer {
+    width: 16px;
+    height: 16px;
+    font-size: 9px;
+  }
+  .board {
+    top: 44%;
+    gap: 6px;
+  }
+  .pot {
+    font-size: 24px;
+    margin-bottom: 2px;
+  }
+  .potLabel {
+    font-size: 10px;
+  }
+  .community,
+  .community > span {
+    gap: 4px;
+  }
+  .community [data-suit],
+  .emptyCard {
+    width: 36px;
+    height: 50px;
+  }
+  .community [data-suit] b,
+  .community [data-suit] > span {
+    font-size: 21px;
+  }
+  .street {
+    display: none;
+  }
+  .bet {
+    --by: 61%;
+    gap: 3px;
+    font-size: 10px;
+  }
+  .player[data-spot="1"] .bet {
+    --bx: 12%;
+    --by: 48%;
+  }
+  .player[data-spot="2"] .bet {
+    --bx: 20%;
+    --by: 27%;
+  }
+  .player[data-spot="3"] .bet {
+    --bx: 50%;
+    --by: 27%;
+  }
+  .player[data-spot="4"] .bet {
+    --bx: 80%;
+    --by: 27%;
+  }
+  .player[data-spot="5"] .bet {
+    --bx: 88%;
+    --by: 48%;
+  }
+  .chips {
+    width: 20px;
+    flex-basis: 20px;
+    transform: scale(0.72);
+    transform-origin: left center;
+  }
+  .table[data-players="2"] .player[data-spot="3"] .bet {
+    --bx: 68%;
+    --by: 28%;
+  }
+  .player[data-spot="0"] .bet {
+    --bx: 50%;
+    --by: 61%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chipMove {
+    animation: none;
+  }
+}
