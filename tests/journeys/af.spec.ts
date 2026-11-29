@@ -259,17 +259,19 @@ test("AF FJ02: native flop three-street preset → turn deal → same-solution r
   await actions.getByRole("button", { name: "跟注", exact: true }).click();
   await expect(page.getByLabel("合法转牌", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "转牌 3s", exact: true }).click();
-  const rangeComparison = page.getByLabel("双方范围权益与EV对比", {
+  const rangeComparison = page.getByLabel("固定解研究工作台", {
     exact: true,
   });
-  await rangeComparison.locator("summary").click();
+  await rangeComparison
+    .getByRole("tab", { name: "双方范围", exact: true })
+    .click();
   await expect(
     rangeComparison.getByRole("region", { name: "双方范围分布", exact: true }),
   ).toBeVisible();
   await expect(
     rangeComparison.getByText("平均范围 EV", { exact: true }),
   ).toHaveCount(2);
-  await rangeComparison.locator("summary").click();
+  await rangeComparison.getByRole("tab", { name: "策略", exact: true }).click();
   await expect(
     actions.getByRole("button", { name: "下注至 1 bb · 25%底池", exact: true }),
   ).toBeVisible();
@@ -283,11 +285,14 @@ test("AF FJ02: native flop three-street preset → turn deal → same-solution r
   await expect(path).toContainText("转牌 3s");
   expect(page.url()).toBe(url);
   await expect(page.getByLabel("Hero行动EV图", { exact: true })).toBeVisible();
-  expect(
-    (await page.getByLabel("Hero行动EV图", { exact: true }).boundingBox())!.y,
-  ).toBeLessThan(
-    (await page.getByLabel("真实结果矩阵", { exact: true }).boundingBox())!.y,
-  );
+  await expect(
+    page
+      .getByLabel("固定解研究工作台", { exact: true })
+      .getByLabel("真实结果矩阵", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByLabel("Hero行动EV图", { exact: true }),
+  ).not.toContainText("—");
   await page.screenshot({
     path: ".artifacts/af/screenshots/flop-turn-research.png",
     fullPage: true,

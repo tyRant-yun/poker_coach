@@ -1,0 +1,383 @@
+.root {
+  margin-top: 20px;
+  min-width: 0;
+  color: #20392f;
+  background: #fff;
+  border: 1px solid #d8e3de;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 20px 16px;
+}
+.root .heading h3,
+.panelHeading h4 {
+  margin: 0;
+}
+.eyebrow {
+  margin: 0 0 5px;
+  font-size: 11px;
+  color: #62776b;
+  letter-spacing: 0.06em;
+}
+.nodeTag {
+  font-size: 11px;
+  color: #526d5e;
+  padding: 6px 10px;
+  background: #f1f6f3;
+  border-radius: 20px;
+  white-space: nowrap;
+}
+.tabs {
+  display: flex;
+  gap: 6px;
+  padding: 0 20px;
+  border-bottom: 1px solid #dce6df;
+  background: #fafcfb;
+}
+.tabs button[role="tab"] {
+  flex: 0 1 140px;
+  padding: 13px 12px;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  font-size: 14px;
+}
+.tabs button[aria-selected="true"] {
+  color: #176443;
+  border-bottom-color: #22825a;
+  background: #edf5f0;
+  font-weight: 700;
+}
+.root [role="tabpanel"] {
+  padding: 18px;
+  min-width: 0;
+}
+.root [role="tabpanel"][hidden] {
+  display: none;
+}
+.root button:focus-visible,
+.root input:focus-visible {
+  outline: 3px solid #2e679e;
+  outline-offset: 2px;
+}
+.strategyGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(280px, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.matrixPanel,
+.comboPanel,
+.rangePanel {
+  min-width: 0;
+}
+.comboPanel {
+  padding: 16px;
+  border: 1px solid #dce6df;
+  border-radius: 10px;
+  background: #f8fbf9;
+}
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.controls button,
+.bucketControls button {
+  font-size: 12px;
+}
+.panelHeading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.panelHeading span {
+  color: #6a7f72;
+  font-size: 11px;
+}
+.hint {
+  color: #617469;
+  font-size: 12px;
+  line-height: 1.65;
+  margin: 10px 0;
+}
+.comboList {
+  display: grid;
+  gap: 8px;
+  max-height: 430px;
+  overflow-y: auto;
+  padding: 3px;
+  scrollbar-gutter: stable;
+}
+.combo {
+  border: 1px solid #dce6df;
+  border-radius: 7px;
+  padding: 10px;
+  background: #fff;
+}
+.comboHeading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.comboHeading > span:last-child {
+  font-size: 11px;
+  color: #5e7365;
+}
+.comboActions {
+  margin: 10px 0;
+  display: grid;
+  gap: 5px;
+}
+.comboActions > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+}
+.comboActions > div > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.comboActions i,
+.actionPicker i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  flex: 0 0 8px;
+}
+.combo .inspect {
+  font-size: 11px;
+  padding: 5px 9px;
+  background: #f0f6f2;
+  color: #236344;
+}
+.heroSummary {
+  display: grid;
+  gap: 5px;
+  border-top: 1px solid #dce6df;
+  margin-top: 16px;
+  padding-top: 14px;
+  font-size: 12px;
+}
+.heroSummary span {
+  color: #62776b;
+}
+.notice,
+.error {
+  margin: 14px 18px;
+  padding: 12px 14px;
+  border: 1px solid #d7e2dd;
+  border-radius: 6px;
+  background: #f5f8f6;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.error {
+  color: #8b3434;
+  background: #fff5f3;
+  border-color: #e9c6c1;
+  overflow-wrap: anywhere;
+}
+.filterBar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 18px 0;
+}
+.bucketControls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  margin: 0;
+}
+.bucketControls legend {
+  font-size: 12px;
+  color: #62776b;
+  margin-bottom: 8px;
+}
+.rangeGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+.rangePanel {
+  border: 1px solid #dce6df;
+  border-radius: 9px;
+  padding: 14px;
+}
+.selectionStats {
+  padding: 10px;
+  background: #f0f5f2;
+  border-radius: 5px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.6;
+}
+.rangePanel h5 {
+  font-size: 13px;
+  margin: 16px 0 8px;
+}
+.rangeList {
+  max-height: 260px;
+  overflow-y: auto;
+}
+.rangeRow {
+  display: grid;
+  gap: 4px;
+  grid-template-columns: 65px 1fr;
+  padding: 8px 0;
+  border-top: 1px solid #e5ece8;
+  font-size: 11px;
+}
+.rangeRow span:last-child {
+  grid-column: 2;
+  color: #617469;
+}
+.actionPicker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin: 18px 0;
+  padding: 14px;
+  border: 1px solid #dce6df;
+  border-radius: 7px;
+}
+.actionPicker legend {
+  font-size: 12px;
+  color: #617469;
+  padding: 0 5px;
+}
+.root .actionPicker label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 12px;
+  cursor: pointer;
+  margin: 0;
+}
+.root .actionPicker input[type="checkbox"] {
+  accent-color: #28734d;
+  margin: 0;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  flex: 0 0 16px;
+}
+.tableScroll {
+  overflow-x: auto;
+}
+.compositionTable {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 480px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.compositionTable caption {
+  text-align: left;
+  font-size: 12px;
+  color: #617469;
+  padding: 10px 0;
+}
+.compositionTable th,
+.compositionTable td {
+  padding: 14px 12px;
+  text-align: left;
+  border-bottom: 1px solid #e0e8e3;
+}
+.compositionTable thead th {
+  background: #f4f8f5;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.compositionTable small {
+  display: block;
+  color: #6a7f72;
+  font-size: 10px;
+  font-weight: 400;
+}
+.miniTrack {
+  margin-top: 7px;
+  height: 4px;
+  width: 90%;
+  background: #edf2ef;
+  border-radius: 2px;
+}
+.miniTrack i {
+  display: block;
+  height: 100%;
+  background: #83b19a;
+  border-radius: inherit;
+}
+@media (max-width: 1000px) {
+  .strategyGrid {
+    grid-template-columns: minmax(0, 1.1fr) minmax(260px, 1fr);
+    gap: 14px;
+  }
+  .comboPanel {
+    padding: 12px;
+  }
+  .rangeGrid {
+    gap: 12px;
+  }
+  .rangePanel {
+    padding: 10px;
+  }
+}
+@media (max-width: 760px) {
+  .strategyGrid,
+  .rangeGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .heading {
+    padding: 16px 12px 12px;
+  }
+  .nodeTag {
+    display: none;
+  }
+  .tabs {
+    padding: 0 8px;
+  }
+  .tabs button[role="tab"] {
+    flex: 1;
+    padding: 12px 6px;
+    font-size: 13px;
+  }
+  .root [role="tabpanel"] {
+    padding: 12px 8px;
+  }
+  .comboList {
+    max-height: 380px;
+  }
+  .controls {
+    gap: 4px;
+  }
+  .controls button {
+    flex: 1;
+    padding: 7px 5px;
+  }
+  .bucketControls button {
+    padding: 7px 8px;
+  }
+  .notice,
+  .error {
+    margin: 10px;
+  }
+}

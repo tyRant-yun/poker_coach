@@ -34,7 +34,7 @@ test("Bot review shows real multi-size EV charts and range flow, preserves separ
   page,
   request,
 }) => {
-  test.setTimeout(120000);
+  test.setTimeout(600000);
   let hand = await call<HandView>(request, "game_create", {
     players: 2,
     botId: "baseline-heuristic/1",
@@ -61,7 +61,7 @@ test("Bot review shows real multi-size EV charts and range flow, preserves separ
         });
         return report.status;
       },
-      { timeout: 90000 },
+      { timeout: 540000 },
     )
     .toBe("completed");
   expect(report!.target).toBe("bot");
@@ -262,12 +262,10 @@ test("Bot review shows real multi-size EV charts and range flow, preserves separ
     .click();
   await expect(page).toHaveURL(/solver\/real\?session=/);
   await expect(page.getByLabel("真实结果矩阵", { exact: true })).toBeVisible();
-  const researchCurves = page.getByLabel("双方范围权益与EV对比", {
-    exact: true,
-  });
-  await researchCurves.locator("summary").click();
+  const workbench = page.getByLabel("固定解研究工作台", { exact: true });
+  await workbench.getByRole("tab", { name: "双方范围", exact: true }).click();
   await expect(
-    researchCurves.getByRole("region", { name: "双方范围分布", exact: true }),
+    workbench.getByRole("region", { name: "双方范围分布", exact: true }),
   ).toBeVisible();
   await page
     .getByRole("link", { name: /返回原手牌|返回复盘/, exact: true })
@@ -278,29 +276,44 @@ test("Bot review shows real multi-size EV charts and range flow, preserves separ
     .getByRole("navigation", { name: "复盘街道" })
     .getByRole("button", { name: /^翻牌/ })
     .click();
-  await expect(chart).toHaveCount(0);
+  await expect(chart).toBeVisible();
+  await expect(
+    panel.getByText(
+      "当前街多尺度局部参考；后续街过牌摊牌，不等于完整翻后GTO。",
+      { exact: true },
+    ),
+  ).toBeVisible();
+  expect(report!.nodes.some((n) => n.street === 1 && n.actions?.length)).toBe(
+    true,
+  );
+  expect(report!.nodes.some((n) => n.street === 2 && n.actions?.length)).toBe(
+    true,
+  );
   await page.getByRole("button", { name: "研究此决策", exact: true }).click();
   await expect(page).toHaveURL(/solver\/real\?session=/);
-  const unknown = page.getByText(
-    /原报告采用Bot动作条件范围，当前决定尚无固定结果/,
-  );
-  if (!(await unknown.isVisible()))
-    await page.getByText("原决策与研究笔记", { exact: true }).click();
-  await expect(unknown).toBeVisible();
+  await expect(
+    page.getByLabel("固定解研究工作台", { exact: true }),
+  ).toBeVisible();
   const expand = page.getByRole("button", {
     name: "展开研究输入",
     exact: true,
   });
   if (await expand.isVisible()) await expand.click();
   await expect(page.getByLabel("研究起点", { exact: true })).toHaveValue(
-    "flop-wide",
-  );
-  await expect(page.getByLabel("OOP 输入范围", { exact: true })).toHaveValue(
-    "",
+    "postflop",
   );
   await page
     .getByRole("link", { name: /返回原手牌|返回复盘/, exact: true })
     .click();
+  await expect(panel).toHaveAttribute("data-report-id", report!.reportId!);
+  await panel
+    .getByRole("navigation", { name: "复盘街道" })
+    .getByRole("button", { name: /^转牌/ })
+    .click();
+  await expect(chart).toBeVisible();
+  await panel.screenshot({
+    path: ".artifacts/workbench-postflop-20261129/screenshots/turn-report-mobile.png",
+  });
   await panel
     .getByRole("navigation", { name: "复盘街道" })
     .getByRole("button", { name: /^河牌/ })

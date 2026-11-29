@@ -75,6 +75,7 @@ export function ResultMatrix({
   metric,
   selected,
   onSelect,
+  label = "真实结果矩阵",
 }: {
   rows: ResultRow[];
   classes: { hand: string; probability: number | null }[];
@@ -82,11 +83,12 @@ export function ResultMatrix({
   metric: "strategy" | "weight" | "equity" | "ev";
   selected: string;
   onSelect: (hand: string) => void;
+  label?: string;
 }) {
   const maxEv = Math.max(0.001, ...rows.map((r) => Math.abs(r.evBb ?? 0)));
   return (
     <>
-      <div className={s.matrix} aria-label="真实结果矩阵">
+      <div className={s.matrix} aria-label={label}>
         {handClasses.map((h) => {
           const probability =
               classes.find((c) => c.hand === h.label)?.probability ?? null,

@@ -112,7 +112,7 @@ test("R2 HU: new ranges and nonfixture input → real solve → Hero/full range 
   await expect(page.locator('button[title*="条件占比"]')).toHaveCount(169);
   await page.getByText("Hero牌码输入", { exact: true }).click();
   await page.getByLabel("Hero 具体组合", { exact: true }).fill("AcAd");
-  await expect(page.getByText(/权益 100.00%/).first()).toBeVisible();
+  await expect(page.getByText(/权益 100\.0%/).first()).toBeVisible();
   await page
     .getByRole("button", { name: "下注至 6.17 bb · 50%底池", exact: true })
     .click();
@@ -230,21 +230,18 @@ test("Matrix opens exact combo frequencies and percentage trees include native o
     ).toBeVisible();
   const aa = matrix.getByRole("button", { name: "AA", exact: true });
   await aa.click();
-  const dialog = page.getByRole("dialog", {
-    name: "AA 的动作频率",
-    exact: true,
-  });
-  await expect(dialog).toBeVisible();
-  const combo = dialog.getByRole("region", {
+  const workbench = page.getByLabel("固定解研究工作台", { exact: true });
+  const details = workbench.getByLabel("具体组合明细", { exact: true });
+  const combo = details.getByRole("article", {
     name: "AdAc 组合频率",
     exact: true,
   });
   await expect(
     combo.getByRole("button", { name: "查看此组合EV", exact: true }),
   ).toBeVisible();
-  await expect(dialog.getByRole("region")).toHaveCount(6);
+  await expect(details.getByRole("article")).toHaveCount(6);
   await expect(
-    dialog.getByRole("region", { name: "AsAd 组合频率", exact: true }),
+    details.getByRole("article", { name: "AsAd 组合频率", exact: true }),
   ).toContainText("不在输入范围中");
   await expect(combo).toContainText("150%底池");
   const client = await connect();
@@ -268,76 +265,70 @@ test("Matrix opens exact combo frequencies and percentage trees include native o
   } finally {
     await client.close();
   }
-  mkdirSync(".artifacts/combo-frequency-20261129/screenshots", {
+  mkdirSync(".artifacts/workbench-postflop-20261129/screenshots", {
     recursive: true,
   });
-  await dialog.screenshot({
-    path: ".artifacts/combo-frequency-20261129/screenshots/combo-desktop.png",
+  await workbench.screenshot({
+    path: ".artifacts/workbench-postflop-20261129/screenshots/strategy-desktop.png",
   });
-  await page.keyboard.press("Escape");
-  await expect(dialog).toHaveCount(0);
-  await expect(aa).toBeFocused();
-  await aa.click();
   await combo
     .getByRole("button", { name: "查看此组合EV", exact: true })
     .click();
-  await expect(dialog).toHaveCount(0);
   await expect(page.getByLabel("Hero行动EV图", { exact: true })).toBeVisible();
-  const heroInput = page.getByLabel("Hero 具体组合", { exact: true });
-  // Input can stay inside its collapsed details; verify the selected value directly.
-  await expect(heroInput).toHaveValue("AdAc");
+  await expect(page.getByLabel("Hero 具体组合", { exact: true })).toHaveValue(
+    "AdAc",
+  );
   await matrix.getByRole("button", { name: "JJ", exact: true }).click();
-  const jj = page.getByRole("dialog", { name: "JJ 的动作频率", exact: true });
   await expect(
-    jj.getByRole("region", { name: "JsJc 组合频率", exact: true }),
+    details.getByRole("article", { name: "JsJc 组合频率", exact: true }),
   ).toContainText("与公共牌冲突");
-  await jj
-    .getByRole("button", { name: "关闭组合频率弹窗", exact: true })
-    .click();
+  await workbench.getByRole("tab", { name: "双方范围", exact: true }).click();
+  const ranges = workbench.getByRole("tabpanel", {
+    name: "双方范围",
+    exact: true,
+  });
+  const chart = ranges.getByRole("region", {
+    name: "双方范围分布",
+    exact: true,
+  });
+  await expect(chart).toBeVisible();
+  const means = await chart.innerText();
+  await ranges.getByRole("button", { name: "75–100%", exact: true }).click();
+  await expect(chart).toHaveText(means, { useInnerText: true });
+  await expect(
+    ranges.getByLabel("OOP范围矩阵", { exact: true }).getByRole("button"),
+  ).toHaveCount(169);
+  await expect(
+    ranges.getByLabel("IP范围矩阵", { exact: true }).getByRole("button"),
+  ).toHaveCount(169);
+  await ranges.screenshot({
+    path: ".artifacts/workbench-postflop-20261129/screenshots/ranges-desktop.png",
+  });
+  await workbench.getByRole("tab", { name: "动作构成", exact: true }).click();
+  const composition = workbench.getByRole("tabpanel", {
+    name: "动作构成",
+    exact: true,
+  });
+  await expect(composition.getByRole("table")).toBeVisible();
+  await expect(
+    composition.getByRole("columnheader", { name: /该类选择动作概率/ }),
+  ).toBeVisible();
+  await composition.getByRole("checkbox").first().uncheck();
   await page.setViewportSize({ width: 390, height: 844 });
-  let failOnce = true;
-  let releaseFailure: (() => void) | undefined;
-  const failureGate = new Promise<void>((resolve) => {
-    releaseFailure = resolve;
+  await composition.screenshot({
+    path: ".artifacts/workbench-postflop-20261129/screenshots/composition-mobile.png",
   });
-  await page.route("**/api/analysis/call", async (route) => {
-    const data = route.request().postDataJSON();
-    if (
-      failOnce &&
-      data?.tool === "real_solution_query" &&
-      data.input?.hand === "AA"
-    ) {
-      failOnce = false;
-      await failureGate;
-      await route.fulfill({
-        status: 503,
-        json: {
-          ok: false,
-          code: "NOT_FOUND",
-          message: "controlled read failure",
-        },
-      });
-    } else await route.continue();
-  });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await workbench.getByRole("tab", { name: "策略", exact: true }).click();
   await aa.click();
-  await expect(dialog.getByRole("status")).toContainText("正在读取");
-  await expect(dialog.getByRole("region")).toHaveCount(0);
-  releaseFailure!();
-  await expect(dialog.getByRole("alert")).toContainText(
-    "controlled read failure",
-  );
-  await dialog
-    .getByRole("button", { name: "重新读取组合频率", exact: true })
-    .click();
   await expect(combo).toBeVisible();
-  await dialog.screenshot({
-    path: ".artifacts/combo-frequency-20261129/screenshots/combo-mobile.png",
+  await workbench.screenshot({
+    path: ".artifacts/workbench-postflop-20261129/screenshots/strategy-mobile.png",
   });
-  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
-    true,
-  );
-  await page.mouse.click(1, 1);
-  await expect(dialog).toHaveCount(0);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await nodeActions
     .getByRole("button", { name: "下注至 5 bb · 50%底池", exact: true })

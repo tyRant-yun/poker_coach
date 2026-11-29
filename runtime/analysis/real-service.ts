@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { researchSessionSchema } from "../../src/modules/analysis/research-context.ts";
+import { widePostflopInputSchema } from "../../contracts/solver/wide-postflop.ts";
 import type {
   ResearchOrigin,
   ResearchSession,
@@ -81,6 +82,25 @@ const normalizeCombo = (c: string) => {
   if (!value) throw new RealFault("VALIDATION_ERROR", `非法组合 ${c}`);
   return value;
 };
+function validCaseStreet(c: {
+  board: string[];
+  tree?: unknown;
+  turn?: import("../../src/modules/analysis/real-domain.ts").AnalysisTurnProfile;
+}) {
+  if (!c.turn) return c.board.length === 5;
+  if (c.tree) return false;
+  if (c.turn.kind === "hu-wide-postflop/7")
+    return (
+      [3, 4].includes(c.board.length) &&
+      !!c.turn.treeLines &&
+      (c.board.length === 3 || c.turn.turnBets.every((n) => n === 0))
+    );
+  return (
+    c.board.length ===
+      (["hu-flop/5", "hu-flop/6"].includes(c.turn.kind) ? 3 : 4) &&
+    (!["hu-flop/5", "hu-flop/6"].includes(c.turn.kind) || !!c.turn.flopBets)
+  );
+}
 const unique = <T extends { ref: Ref }>(record: Record<string, T>) =>
   Object.entries(record)
     .filter(([k]) => !k.includes("@"))
@@ -289,6 +309,10 @@ export class RealAnalysisService {
         wideFlopPositiveCombosPerPlayer: solverPositiveComboLimits.wideFlop,
         wideFlopMemoryBytes: 2147483648,
         wideFlopMaxSeconds: 600,
+        widePostflopFlopPositiveCombosPerPlayer: 1176,
+        widePostflopTurnPositiveCombosPerPlayer: 1128,
+        widePostflopMemoryBytes: 2147483648,
+        widePostflopMaxSeconds: 600,
         legacyTurnPositiveCombosPerPlayer: solverPositiveComboLimits.legacyTurn,
         explicitTreeLines: 32,
         treeLineDepth: 12,
@@ -378,17 +402,19 @@ export class RealAnalysisService {
     const result = spawnSync(
       binary,
       [
-        input.schemaVersion === 6
-          ? "preflight-flop-wide-page"
-          : input.schemaVersion === 5
-            ? "preflight-flop-page"
-            : input.schemaVersion === 4
-              ? "preflight-turn-page"
-              : input.schemaVersion === 3
-                ? "preflight-turn"
-                : input.schemaVersion === 2
-                  ? "preflight-river-tree"
-                  : "preflight-river",
+        input.schemaVersion === 7
+          ? "preflight-wide-postflop-page"
+          : input.schemaVersion === 6
+            ? "preflight-flop-wide-page"
+            : input.schemaVersion === 5
+              ? "preflight-flop-page"
+              : input.schemaVersion === 4
+                ? "preflight-turn-page"
+                : input.schemaVersion === 3
+                  ? "preflight-turn"
+                  : input.schemaVersion === 2
+                    ? "preflight-river-tree"
+                    : "preflight-river",
         path,
       ],
       {
@@ -457,7 +483,8 @@ export class RealAnalysisService {
           solution.queryModel === "native-turn/3" ||
             solution.queryModel === "native-turn-paged/4" ||
             solution.queryModel === "native-flop-paged/5" ||
-            solution.queryModel === "native-flop-paged/6",
+            solution.queryModel === "native-flop-paged/6" ||
+            solution.queryModel === "native-postflop-paged/7",
           "UNSUPPORTED_INPUT",
           "此工具只读取转牌版本化路径",
         );
@@ -468,7 +495,8 @@ export class RealAnalysisService {
             solution.summary,
           );
         const context = {
-          ...(solution.queryModel === "native-flop-paged/6"
+          ...(solution.queryModel === "native-flop-paged/6" ||
+          solution.queryModel === "native-postflop-paged/7"
             ? { nativeFile: join(this.store.directory, "blobs", native.hash) }
             : { bytes: this.store.getBytes(native.hash) }),
           nativeHash: native.hash,
@@ -477,19 +505,23 @@ export class RealAnalysisService {
           cards: summary.privateCards,
           board: this.input(this.store.state, spec).board,
           ...(solution.queryModel === "native-flop-paged/5" ||
-          solution.queryModel === "native-flop-paged/6"
+          solution.queryModel === "native-flop-paged/6" ||
+          solution.queryModel === "native-postflop-paged/7"
             ? {
                 version:
-                  solution.queryModel === "native-flop-paged/6"
-                    ? (6 as const)
-                    : (5 as const),
+                  solution.queryModel === "native-postflop-paged/7"
+                    ? (7 as const)
+                    : solution.queryModel === "native-flop-paged/6"
+                      ? (6 as const)
+                      : (5 as const),
               }
             : {}),
         };
         if (
           solution.queryModel === "native-turn-paged/4" ||
           solution.queryModel === "native-flop-paged/5" ||
-          solution.queryModel === "native-flop-paged/6"
+          solution.queryModel === "native-flop-paged/6" ||
+          solution.queryModel === "native-postflop-paged/7"
         ) {
           const input = this.input(this.store.state, spec);
           await this.turnPages.prepare(
@@ -760,7 +792,8 @@ export class RealAnalysisService {
             solution.queryModel === "native-turn/3" ||
             solution.queryModel === "native-turn-paged/4" ||
             solution.queryModel === "native-flop-paged/5" ||
-            solution.queryModel === "native-flop-paged/6";
+            solution.queryModel === "native-flop-paged/6" ||
+            solution.queryModel === "native-postflop-paged/7";
         demand(
           turn ? a.view.path.length === 0 : a.view.turnPath.length === 0,
           "VALIDATION_ERROR",
@@ -876,17 +909,9 @@ export class RealAnalysisService {
           ranges,
         };
         demand(
-          a.turn
-            ? a.board.length ===
-                (a.turn.kind === "hu-flop/5" || a.turn.kind === "hu-flop/6"
-                  ? 3
-                  : 4) &&
-                !a.tree &&
-                ((a.turn.kind !== "hu-flop/5" && a.turn.kind !== "hu-flop/6") ||
-                  !!a.turn.flopBets)
-            : a.board.length === 5,
+          validCaseStreet(a),
           "UNSUPPORTED_INPUT",
-          "翻牌/转牌/河牌模型分别需要三/四/五张公共牌及相应下注配置",
+          "公共牌数量与下注模型不匹配",
         );
         const c = { ...payload, ref: ref("real-case", payload) };
         state.cases[c.ref.id] = c;
@@ -916,17 +941,7 @@ export class RealAnalysisService {
         if (a.turn === null) delete next.turn;
         else if (a.turn) next.turn = a.turn;
         demand(
-          next.turn
-            ? next.board.length ===
-                (next.turn.kind === "hu-flop/5" ||
-                next.turn.kind === "hu-flop/6"
-                  ? 3
-                  : 4) &&
-                !next.tree &&
-                ((next.turn.kind !== "hu-flop/5" &&
-                  next.turn.kind !== "hu-flop/6") ||
-                  !!next.turn.flopBets)
-            : next.board.length === 5,
+          validCaseStreet(next),
           "UNSUPPORTED_INPUT",
           "公共牌数量与模型不匹配",
         );
@@ -994,14 +1009,16 @@ export class RealAnalysisService {
           c = this.find(s, "cases", a.caseId),
           ranges = c.ranges.map((r) => getFixed(s.ranges, r));
         demand(
-          c.turn?.kind === "hu-flop/6" || a.maxSeconds <= 120,
+          c.turn?.kind === "hu-flop/6" ||
+            c.turn?.kind === "hu-wide-postflop/7" ||
+            a.maxSeconds <= 120,
           "UNSUPPORTED_INPUT",
           "旧模型时间上限为 120 秒",
         );
         const publicBetLock = a.publicBetLock;
         if (publicBetLock) {
           demand(
-            !c.turn && !!c.tree,
+            (!c.turn && !!c.tree) || c.turn?.kind === "hu-wide-postflop/7",
             "UNSUPPORTED_INPUT",
             "固定公开下注只支持显式河牌树",
           );
@@ -1018,7 +1035,10 @@ export class RealAnalysisService {
           );
           const prefix = publicBetLock.path.length === 0 ? [] : ["check"];
           demand(
-            c.tree!.lines.some(
+            (c.turn?.kind === "hu-wide-postflop/7"
+              ? c.turn.treeLines!
+              : c.tree!.lines
+            ).some(
               (line) =>
                 line.length > prefix.length &&
                 prefix.every((kind, i) => line[i].kind === kind) &&
@@ -1055,47 +1075,59 @@ export class RealAnalysisService {
             maxIterations: a.maxIterations,
             targetExploitability: (c.pot * a.targetNashConvPotFraction) / 2,
             maxMemoryBytes:
-              c.turn?.kind === "hu-flop/6" ? 2147483648 : 268435456,
+              c.turn?.kind === "hu-flop/6" ||
+              c.turn?.kind === "hu-wide-postflop/7"
+                ? 2147483648
+                : 268435456,
             maxSeconds: a.maxSeconds,
           },
           locks,
         };
-        const input = c.turn
-          ? (c.turn.kind === "hu-flop/6"
-              ? wideFlopInputSchema
-              : c.turn.kind === "hu-flop/5"
-                ? flopInputSchema
-                : turnInputSchema
-            ).parse({
-              ...commonInput,
-              schemaVersion:
-                c.turn.kind === "hu-flop/6"
-                  ? 6
-                  : c.turn.kind === "hu-flop/5"
-                    ? 5
-                    : c.turn.kind === "hu-turn/4"
-                      ? 4
-                      : 3,
-              ...(c.turn.kind === "hu-flop/5" || c.turn.kind === "hu-flop/6"
-                ? { flopBets: c.turn.flopBets }
-                : {}),
-              turnBets: c.turn.turnBets,
-              riverBets: c.turn.riverBets,
-            })
-          : c.tree
-            ? explicitRiverSchema.parse({
+        const input =
+          c.turn?.kind === "hu-wide-postflop/7"
+            ? widePostflopInputSchema.parse({
                 ...commonInput,
-                schemaVersion: 2,
-                treeLines: c.tree.lines,
+                schemaVersion: 7,
+                treeLines: c.turn.treeLines,
+                turnBets: c.turn.turnBets,
+                riverBets: c.turn.riverBets,
               })
-            : riverInputSchema.parse({
-                ...commonInput,
-                schemaVersion: 1,
-                sizes: [
-                  [`${c.betPercent}%`, ""],
-                  ["", ""],
-                ],
-              });
+            : c.turn
+              ? (c.turn.kind === "hu-flop/6"
+                  ? wideFlopInputSchema
+                  : c.turn.kind === "hu-flop/5"
+                    ? flopInputSchema
+                    : turnInputSchema
+                ).parse({
+                  ...commonInput,
+                  schemaVersion:
+                    c.turn.kind === "hu-flop/6"
+                      ? 6
+                      : c.turn.kind === "hu-flop/5"
+                        ? 5
+                        : c.turn.kind === "hu-turn/4"
+                          ? 4
+                          : 3,
+                  ...(c.board.length === 3
+                    ? { flopBets: c.turn.flopBets }
+                    : {}),
+                  turnBets: c.turn.turnBets,
+                  riverBets: c.turn.riverBets,
+                })
+              : c.tree
+                ? explicitRiverSchema.parse({
+                    ...commonInput,
+                    schemaVersion: 2,
+                    treeLines: c.tree.lines,
+                  })
+                : riverInputSchema.parse({
+                    ...commonInput,
+                    schemaVersion: 1,
+                    sizes: [
+                      [`${c.betPercent}%`, ""],
+                      ["", ""],
+                    ],
+                  });
         const bytes = Buffer.from(JSON.stringify(input)),
           inputRef = this.put(s, bytes),
           payload = {
@@ -1108,13 +1140,13 @@ export class RealAnalysisService {
             engineCommit,
             algorithm: "upstream-dcfr-gamma3-v1",
             scope: c.turn
-              ? c.turn.kind === "hu-flop/5" || c.turn.kind === "hu-flop/6"
+              ? c.board.length === 3
                 ? ("given-range-flop-subgame" as const)
                 : ("given-range-turn-subgame" as const)
               : ("given-range-river-subgame" as const),
             operation: "solve-equilibrium" as const,
             valueModel: c.turn
-              ? c.turn.kind === "hu-flop/5" || c.turn.kind === "hu-flop/6"
+              ? c.board.length === 3
                 ? ("exact-flop-turn-river-runouts" as const)
                 : ("exact-turn-river-runouts" as const)
               : ("exact-river-terminal" as const),
@@ -1171,7 +1203,8 @@ export class RealAnalysisService {
         ]) {
           const a = getFixed(s.artifacts, r);
           if (
-            solution.queryModel === "native-flop-paged/6" &&
+            (solution.queryModel === "native-flop-paged/6" ||
+              solution.queryModel === "native-postflop-paged/7") &&
             r.id === solution.native.id
           ) {
             const file = fingerprintFile(
@@ -1218,7 +1251,8 @@ export class RealAnalysisService {
         if (
           solution.queryModel === "native-turn-paged/4" ||
           solution.queryModel === "native-flop-paged/5" ||
-          solution.queryModel === "native-flop-paged/6"
+          solution.queryModel === "native-flop-paged/6" ||
+          solution.queryModel === "native-postflop-paged/7"
         ) {
           const spec = getFixed(s.real!.specs, solution.spec),
             input = this.input(s, spec),
@@ -1575,7 +1609,7 @@ export class RealAnalysisService {
                 "不支持的锁定或算法结果",
               );
               const nativeArtifact =
-                input.schemaVersion === 6
+                input.schemaVersion === 6 || input.schemaVersion === 7
                   ? this.store.artifactFile(
                       result.native!,
                       "application/x-riverline-native",
@@ -1620,17 +1654,19 @@ export class RealAnalysisService {
                 native,
                 summary,
                 nodes,
-                ...(report.input.schemaVersion === 6
-                  ? { queryModel: "native-flop-paged/6" as const }
-                  : report.input.schemaVersion === 5
-                    ? { queryModel: "native-flop-paged/5" as const }
-                    : report.input.schemaVersion === 4
-                      ? { queryModel: "native-turn-paged/4" as const }
-                      : report.input.schemaVersion === 3
-                        ? { queryModel: "native-turn/3" as const }
-                        : report.input.schemaVersion === 2
-                          ? { queryModel: "native-paged/2" as const }
-                          : {}),
+                ...(report.input.schemaVersion === 7
+                  ? { queryModel: "native-postflop-paged/7" as const }
+                  : report.input.schemaVersion === 6
+                    ? { queryModel: "native-flop-paged/6" as const }
+                    : report.input.schemaVersion === 5
+                      ? { queryModel: "native-flop-paged/5" as const }
+                      : report.input.schemaVersion === 4
+                        ? { queryModel: "native-turn-paged/4" as const }
+                        : report.input.schemaVersion === 3
+                          ? { queryModel: "native-turn/3" as const }
+                          : report.input.schemaVersion === 2
+                            ? { queryModel: "native-paged/2" as const }
+                            : {}),
                 handCounts: report.privateCards.map((c) => c.length) as [
                   number,
                   number,

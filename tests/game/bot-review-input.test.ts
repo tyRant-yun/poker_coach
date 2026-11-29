@@ -8,6 +8,7 @@ import { AnalysisService } from "../../runtime/service.ts";
 import { DiskStore, hash } from "../../runtime/store.ts";
 import {
   botRiverConfiguration,
+  botPostflopConfiguration,
   localHeroPlayer,
   uniformPublicRange,
 } from "../../runtime/game/bot-review-input.ts";
@@ -140,6 +141,31 @@ test("Bot river candidates preserve exact raise-to, prior investments and indepe
     () => botRiverConfiguration(invalid, { AcAd: 1 }),
     /仅支持河牌/,
   );
+});
+
+test("Bot flop and turn retain full public ranges, exact raises and the fixed pending bet", () => {
+  for (const street of [1, 2])
+    for (const hero of [0, 1] as const) {
+      const input = fixture(hero, 500);
+      input.snapshot.street = street;
+      input.snapshot.board = input.snapshot.board.slice(0, street + 2);
+      input.chosen = { actor: hero, kind: "raise", amount: 1234 };
+      const c = botPostflopConfiguration(input, { AcAd: 1 });
+      assert("turn" in c.config);
+      assert.equal(c.config.turn.kind, "hu-wide-postflop/7");
+      assert.deepEqual(c.config.turn.turnBets, [0, 0]);
+      assert.deepEqual(c.config.turn.riverBets, [0, 0]);
+      assert.equal(
+        Object.keys(c.config.ranges[c.hero]).length,
+        street === 1 ? 1176 : 1128,
+      );
+      assert(
+        c.config.turn.treeLines.some((l) =>
+          l.some((a) => "amount" in a && a.amount === 1234),
+        ),
+      );
+      assert.deepEqual(c.publicBetLock?.path, hero === 0 ? [0] : []);
+    }
 });
 
 test(

@@ -34,15 +34,13 @@ export function uniformPublicRange(board: readonly string[]) {
 /** Decision-local river game: matched investments are sunk into the starting pot.
  * A pending public wager is fixed, so its already-conditioned range is not conditioned twice.
  */
-export function botRiverConfiguration(
+function decisionConfiguration(
   input: ReviewInput,
   weights: Record<string, number>,
 ) {
   const s = input.snapshot;
-  if (s.street !== 3 || s.board.length !== 5)
-    throw Error(
-      "Bot条件范围已重建；多尺度真实参考当前仅支持河牌，其他街尚需扩展引擎，未用标准范围代替",
-    );
+  if (![1, 2, 3].includes(s.street) || s.board.length !== s.street + 2)
+    throw Error("需要已到达的翻牌、转牌或河牌节点");
   if (s.active.filter(Boolean).length !== 2)
     throw Error("多人联合Bot范围与求解尚未支持");
   const other = s.active.findIndex((a, i) => a && i !== s.hero),
@@ -108,7 +106,9 @@ export function botRiverConfiguration(
         { kind: amount === stack ? "all-in" : "bet", amount },
       ]);
   }
-  for (const amount of [...sizes].sort((a, b) => a - b)) {
+  // Earlier streets deliberately bound the continuation to call/fold after the
+  // current candidate; exact current raises remain in the candidate menu.
+  for (const amount of s.street === 3 ? [...sizes].sort((a, b) => a - b) : []) {
     if (amount >= stack) continue;
     const target = Math.min(
       stack,
@@ -150,6 +150,35 @@ export function botRiverConfiguration(
         Record<string, number>,
         Record<string, number>,
       ],
+    },
+  };
+}
+
+export function botRiverConfiguration(
+  input: ReviewInput,
+  weights: Record<string, number>,
+) {
+  if (input.snapshot.street !== 3) throw Error("此入口仅支持河牌");
+  return decisionConfiguration(input, weights);
+}
+
+export function botPostflopConfiguration(
+  input: ReviewInput,
+  weights: Record<string, number>,
+) {
+  const local = decisionConfiguration(input, weights);
+  if (input.snapshot.street === 3) return local;
+  const { tree, ...base } = local.config;
+  return {
+    ...local,
+    config: {
+      ...base,
+      turn: {
+        kind: "hu-wide-postflop/7" as const,
+        treeLines: tree.lines,
+        turnBets: [0, 0] as [number, number],
+        riverBets: [0, 0] as [number, number],
+      },
     },
   };
 }

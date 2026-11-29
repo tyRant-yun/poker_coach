@@ -41,6 +41,7 @@ export type ReviewInput = {
   chosen: GameAction;
 };
 export type ReviewNode = {
+  postflopModel?: "current-street-with-checkdown";
   heroInvestedBb?: number;
   botRange?: BotRangeEvidence;
   actionAmountOffset?: number;

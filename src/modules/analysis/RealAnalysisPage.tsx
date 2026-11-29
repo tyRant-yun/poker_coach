@@ -7,20 +7,14 @@ import { connectAnalysis } from "./client";
 import { Board, ComboCards } from "../../shared/ui";
 import { CardSlots } from "../../shared/CardSlots";
 import { RangeInput } from "./RangeInput";
-import { ComboFrequencyDialog } from "./ComboFrequencyDialog";
-import { SolvedRangeComparison } from "./SolvedRangeComparison";
+import { ResearchWorkbench } from "./ResearchWorkbench";
+
 import {
   centibb,
   parseRiverTree,
   percentageRiverDraft,
 } from "./river-tree-draft";
-import {
-  ActionDistribution,
-  ResultMatrix,
-  HeroEvChart,
-  NodePath,
-  actionLabel as label,
-} from "./ResultViews";
+import { NodePath, actionLabel as label } from "./ResultViews";
 import type { TurnPath } from "../../../contracts/solver/turn";
 import { researchExamples } from "./research-examples";
 
@@ -313,14 +307,14 @@ function ResearchPage() {
     [path, setPath] = useState<number[]>([]),
     [turnPath, setTurnPath] = useState<TurnPath>([]),
     [hand, setHand] = useState(""),
-    [comboHand, setComboHand] = useState(""),
     [offset, setOffset] = useState(0),
     [showAll, setShowAll] = useState(false),
     [queryTick, setQueryTick] = useState(0),
     [hero, setHero] = useState("AdAc");
   const activePath =
     solution?.queryModel?.startsWith("native-turn") ||
-    solution?.queryModel?.startsWith("native-flop")
+    solution?.queryModel?.startsWith("native-flop") ||
+    solution?.queryModel === "native-postflop-paged/7"
       ? turnPath
       : path;
   const query =
@@ -374,11 +368,13 @@ function ResearchPage() {
         stack: String(c.stack / 100),
         betPercent: c.betPercent,
         model: c.turn
-          ? c.turn.kind === "hu-flop/6"
-            ? "flop-wide"
-            : c.turn.kind === "hu-flop/5"
-              ? "flop"
-              : "turn"
+          ? c.turn.kind === "hu-wide-postflop/7"
+            ? "postflop"
+            : c.turn.kind === "hu-flop/6"
+              ? "flop-wide"
+              : c.turn.kind === "hu-flop/5"
+                ? "flop"
+                : "turn"
           : c.tree
             ? "explicit"
             : "simple",
@@ -388,7 +384,12 @@ function ResearchPage() {
         turnIp: String((c.turn?.turnBets[1] ?? 500) / 100),
         riverOop: String((c.turn?.riverBets[0] ?? 500) / 100),
         riverIp: String((c.turn?.riverBets[1] ?? 500) / 100),
-        treeText: c.tree ? formatTree(c.tree) : initial.treeText,
+        treeText:
+          c.turn?.kind === "hu-wide-postflop/7"
+            ? formatTree({ kind: "explicit-river/v2", lines: c.turn.treeLines })
+            : c.tree
+              ? formatTree(c.tree)
+              : initial.treeText,
         oop,
         ip,
       };
@@ -944,25 +945,39 @@ function ResearchPage() {
       pot,
       stack,
       betPercent: draft.betPercent,
-      ...(["turn", "flop", "flop-wide"].includes(draft.model)
+      ...(draft.model === "postflop"
         ? {
             turn: {
-              kind:
-                draft.model === "flop-wide"
-                  ? "hu-flop/6"
-                  : draft.model === "flop"
-                    ? "hu-flop/5"
-                    : "hu-turn/4",
-              ...(["flop", "flop-wide"].includes(draft.model)
-                ? { flopBets: [centibb(draft.flopOop), centibb(draft.flopIp)] }
-                : {}),
-              turnBets: [centibb(draft.turnOop), centibb(draft.turnIp)],
+              kind: "hu-wide-postflop/7",
+              treeLines: parseRiverTree(draft.treeText, pot, stack).lines,
+              turnBets:
+                draft.board.trim().split(/\s+/).length === 3
+                  ? [centibb(draft.turnOop), centibb(draft.turnIp)]
+                  : [0, 0],
               riverBets: [centibb(draft.riverOop), centibb(draft.riverIp)],
             },
           }
-        : selected && !routeSession.current
-          ? { turn: null }
-          : {}),
+        : ["turn", "flop", "flop-wide", "postflop"].includes(draft.model)
+          ? {
+              turn: {
+                kind:
+                  draft.model === "flop-wide"
+                    ? "hu-flop/6"
+                    : draft.model === "flop"
+                      ? "hu-flop/5"
+                      : "hu-turn/4",
+                ...(["flop", "flop-wide"].includes(draft.model)
+                  ? {
+                      flopBets: [centibb(draft.flopOop), centibb(draft.flopIp)],
+                    }
+                  : {}),
+                turnBets: [centibb(draft.turnOop), centibb(draft.turnIp)],
+                riverBets: [centibb(draft.riverOop), centibb(draft.riverIp)],
+              },
+            }
+          : selected && !routeSession.current
+            ? { turn: null }
+            : {}),
       ...(draft.model === "explicit"
         ? {
             tree: parseRiverTree(
@@ -1012,7 +1027,10 @@ function ResearchPage() {
       throw Error("请先保存草稿，避免把未保存输入当成求解规格");
     const fixed = await invoke<RealSpec>("real_spec_create", {
       caseId: `${current.ref.id}@${current.ref.version}`,
-      ...(current.turn?.kind === "hu-flop/6" ? { maxSeconds: 600 } : {}),
+      ...(current.turn?.kind === "hu-flop/6" ||
+      current.turn?.kind === "hu-wide-postflop/7"
+        ? { maxSeconds: 600 }
+        : {}),
     });
     setSpec(fixed);
     const check = await invoke<{ supported: boolean; reason?: string }>(
@@ -1113,7 +1131,8 @@ function ResearchPage() {
         solution.queryModel === "native-turn/3" ||
         solution.queryModel === "native-turn-paged/4" ||
         solution.queryModel === "native-flop-paged/5" ||
-        solution.queryModel === "native-flop-paged/6",
+        solution.queryModel === "native-flop-paged/6" ||
+        solution.queryModel === "native-postflop-paged/7",
       tool = turn ? "real_turn_solution_query" : "real_solution_query",
       nodePath = turn ? turnPath : path;
     const read = async () => {
@@ -1138,7 +1157,8 @@ function ResearchPage() {
       // A wide solution's first page already contains the global aggregate.
       // Show its decision and Hero query before fetching the remaining matrix.
       if (
-        solution.queryModel === "native-flop-paged/6" &&
+        (solution.queryModel === "native-flop-paged/6" ||
+          solution.queryModel === "native-postflop-paged/7") &&
         active &&
         !restricted.current
       ) {
@@ -1236,7 +1256,8 @@ function ResearchPage() {
       solution.queryModel === "native-turn/3" ||
       solution.queryModel === "native-turn-paged/4" ||
       solution.queryModel === "native-flop-paged/5" ||
-      solution.queryModel === "native-flop-paged/6";
+      solution.queryModel === "native-flop-paged/6" ||
+      solution.queryModel === "native-postflop-paged/7";
     if (
       JSON.stringify(query.node.path) !== JSON.stringify(turn ? turnPath : path)
     )
@@ -1303,7 +1324,8 @@ function ResearchPage() {
       solution.queryModel === "native-turn/3" ||
       solution.queryModel === "native-turn-paged/4" ||
       solution.queryModel === "native-flop-paged/5" ||
-      solution.queryModel === "native-flop-paged/6"
+      solution.queryModel === "native-flop-paged/6" ||
+      solution.queryModel === "native-postflop-paged/7"
         ? turnPath
         : path;
     if (
@@ -1318,7 +1340,8 @@ function ResearchPage() {
       solution.queryModel === "native-turn/3" ||
         solution.queryModel === "native-turn-paged/4" ||
         solution.queryModel === "native-flop-paged/5" ||
-        solution.queryModel === "native-flop-paged/6"
+        solution.queryModel === "native-flop-paged/6" ||
+        solution.queryModel === "native-postflop-paged/7"
         ? "real_turn_solution_query"
         : "real_solution_query",
       {
@@ -1327,7 +1350,8 @@ function ResearchPage() {
           solution.queryModel === "native-turn/3" ||
           solution.queryModel === "native-turn-paged/4" ||
           solution.queryModel === "native-flop-paged/5" ||
-          solution.queryModel === "native-flop-paged/6"
+          solution.queryModel === "native-flop-paged/6" ||
+          solution.queryModel === "native-postflop-paged/7"
             ? turnPath
             : path,
         inRangeOnly: false,
@@ -1441,15 +1465,20 @@ function ResearchPage() {
         ].join(" ");
   const currentPath =
     solution?.queryModel?.startsWith("native-turn") ||
-    solution?.queryModel?.startsWith("native-flop")
+    solution?.queryModel?.startsWith("native-flop") ||
+    solution?.queryModel === "native-postflop-paged/7"
       ? turnPath
       : path;
   // Multi-street profiles have no reraises. Matched earlier-street investments
   // are sunk in potBb; their action amounts start again at zero each street.
   const multiStreet =
     solution?.queryModel?.startsWith("native-turn") ||
-    solution?.queryModel?.startsWith("native-flop");
-  const sunkBb = multiStreet && query ? Math.min(...query.node.investedBb) : 0;
+    solution?.queryModel?.startsWith("native-flop") ||
+    solution?.queryModel === "native-postflop-paged/7";
+  const sunkBb =
+    multiStreet && solution?.queryModel !== "native-postflop-paged/7" && query
+      ? Math.min(...query.node.investedBb)
+      : 0;
   const sizeContext = query
     ? {
         ...query.node,
@@ -1457,10 +1486,7 @@ function ResearchPage() {
       }
     : undefined;
   const nodeLabel = (action: string) => label(action, sizeContext);
-  useEffect(
-    () => setComboHand(""),
-    [solution?.ref.contentHash, JSON.stringify(currentPath), player],
-  );
+
   const originalPath = origin?.original
     ? origin.original.turnPath.length
       ? origin.original.turnPath
@@ -1970,12 +1996,18 @@ function ResearchPage() {
               <select
                 aria-label="研究起点"
                 value={
-                  ["turn", "flop", "flop-wide"].includes(draft.model)
+                  ["turn", "flop", "flop-wide", "postflop"].includes(
+                    draft.model,
+                  )
                     ? draft.model
                     : "river"
                 }
                 onChange={(e) => {
-                  if (["turn", "flop", "flop-wide"].includes(e.target.value)) {
+                  if (
+                    ["turn", "flop", "flop-wide", "postflop"].includes(
+                      e.target.value,
+                    )
+                  ) {
                     update("model", e.target.value);
                     update(
                       "board",
@@ -1984,7 +2016,9 @@ function ResearchPage() {
                         .split(/\s+/)
                         .slice(
                           0,
-                          ["flop", "flop-wide"].includes(e.target.value)
+                          ["flop", "flop-wide", "postflop"].includes(
+                            e.target.value,
+                          )
                             ? 3
                             : 4,
                         )
@@ -1994,6 +2028,7 @@ function ResearchPage() {
                   setPendingBoard(undefined);
                 }}
               >
+                <option value="postflop">翻后当前街多尺度（完整范围）</option>
                 <option value="river">河牌</option>
                 <option value="turn">转牌 → 河牌</option>
                 <option value="flop">翻牌 → 转牌 → 河牌（16 组合）</option>
@@ -2021,11 +2056,16 @@ function ResearchPage() {
               label="公共牌"
               cards={draft.board.trim().split(/\s+/).filter(Boolean)}
               count={
-                ["flop", "flop-wide"].includes(draft.model)
-                  ? 3
-                  : draft.model === "turn"
-                    ? 4
-                    : 5
+                draft.model === "postflop"
+                  ? Math.max(
+                      3,
+                      Math.min(4, draft.board.trim().split(/\s+/).length),
+                    )
+                  : ["flop", "flop-wide"].includes(draft.model)
+                    ? 3
+                    : draft.model === "turn"
+                      ? 4
+                      : 5
               }
               onChange={changeBoard}
             />
@@ -2090,7 +2130,24 @@ function ResearchPage() {
                 />
               </label>
             </div>
-            {["turn", "flop", "flop-wide"].includes(draft.model) ? (
+            {draft.model === "postflop" && (
+              <details open>
+                <summary>当前街多尺度行动树</summary>
+                <label>
+                  当前街下注与加注路径
+                  <textarea
+                    aria-label="当前街下注与加注路径"
+                    rows={6}
+                    value={draft.treeText}
+                    onChange={(e) => update("treeText", e.target.value)}
+                  />
+                </label>
+                <p className={s.muted}>
+                  当前街按精确金额建树，支持底池百分比与超池；后续街使用下方固定尺寸，0表示过牌摊牌。完整范围需要原生内存预检，预算不足不缩树或剪组合。
+                </p>
+              </details>
+            )}
+            {["turn", "flop", "flop-wide", "postflop"].includes(draft.model) ? (
               <details open>
                 <summary>
                   {["flop", "flop-wide"].includes(draft.model)
@@ -2098,6 +2155,9 @@ function ResearchPage() {
                     : "转牌与河牌下注"}
                 </summary>
                 <p className={s.muted}>
+                  {draft.model === "postflop"
+                    ? "以下仅配置后续街；当前街由上方显式路径定义。"
+                    : ""}
                   尺寸以 bb 计，0
                   表示只过牌。河牌尺寸适用于每条路径，必须不超过跟注转牌后的剩余筹码。
                 </p>
@@ -2139,7 +2199,7 @@ function ResearchPage() {
                     <option value="explicit">自定义行动树</option>
                   </select>
                 </label>
-                {draft.model === "explicit" ? (
+                {["explicit", "postflop"].includes(draft.model) ? (
                   <>
                     <label>
                       下注与加注路径
@@ -2190,7 +2250,7 @@ function ResearchPage() {
               return (
                 <RangeInput
                   maxCombos={
-                    draft.model === "flop-wide"
+                    ["flop-wide", "postflop"].includes(draft.model)
                       ? 1176
                       : draft.model === "flop"
                         ? 16
@@ -2606,7 +2666,8 @@ function ResearchPage() {
                               solution.queryModel === "native-turn/3" ||
                               solution.queryModel === "native-turn-paged/4" ||
                               solution.queryModel === "native-flop-paged/5" ||
-                              solution.queryModel === "native-flop-paged/6"
+                              solution.queryModel === "native-flop-paged/6" ||
+                              solution.queryModel === "native-postflop-paged/7"
                             )
                               setTurnPath([
                                 ...turnPath,
@@ -2626,105 +2687,31 @@ function ResearchPage() {
                 <button onClick={() => setQueryTick((t) => t + 1)}>
                   重新读取节点
                 </button>
-                <div className={s.actions} aria-label="矩阵视图">
-                  {(
-                    [
-                      ["strategy", "策略"],
-                      ["weight", "范围占比"],
-                      ["equity", "权益"],
-                      ["ev", "EV"],
-                    ] as const
-                  ).map(([key, name]) => (
-                    <button
-                      key={key}
-                      aria-pressed={matrixMetric === key}
-                      onClick={() => setMatrixMetric(key)}
-                    >
-                      {name}
-                    </button>
-                  ))}
-                </div>
-                {aggregate && (
-                  <ActionDistribution
-                    values={aggregate.frequencies}
-                    sizeContext={sizeContext}
-                    emptyMessage={
-                      query?.node.kind === "chance"
-                        ? "选择下一张公共牌后继续研究行动。"
-                        : query?.node.terminal
-                          ? "已到终局，无后续行动。"
-                          : aggregate.denominator === 0
-                            ? "当前路径不可达，没有可用的策略分布。"
-                            : undefined
-                    }
-                  />
-                )}
-                {!queryLoading && query && heroRow?.allocation && (
-                  <HeroEvChart
-                    row={heroRow}
-                    actions={query?.node.actions ?? []}
-                    sizeContext={sizeContext}
-                  />
-                )}
-                {!queryLoading && query && heroRow && (
-                  <div className={s.hero}>
-                    <ComboCards combo={heroRow.combo} />
-                    <span>
-                      {heroRow.availability === "available"
-                        ? `权益 ${pct(heroRow.equity)} · EV ${bb(heroRow.evBb)}`
-                        : heroRow.availability === "dead"
-                          ? "与公共牌冲突"
-                          : heroRow.availability === "unreachable"
-                            ? "当前路径不可达"
-                            : "不在输入范围中"}
-                    </span>
-                    {heroRow.allocation && (
-                      <span>
-                        {heroRow.allocation
-                          .map(
-                            (v, i) =>
-                              `${nodeLabel(query?.node.actions[i] ?? "")} ${pct(v)}`,
-                          )
-                          .join(" / ")}
-                      </span>
-                    )}
-                  </div>
-                )}
-                <ResultMatrix
+                <ResearchWorkbench
                   rows={matrixRows}
                   classes={aggregate?.classes ?? []}
                   actions={query?.node.actions ?? []}
-                  metric={matrixMetric}
-                  selected={hand}
-                  onSelect={(value) => {
-                    setHand(value);
-                    setComboHand(value);
-                    setOffset(0);
-                  }}
-                />
-                <SolvedRangeComparison
+                  sizeContext={sizeContext}
+                  heroRow={heroRow}
+                  hero={hero}
+                  player={player}
                   solutionId={solution.ref.id}
                   path={path}
                   turnPath={turnPath}
-                  hero={{ player, combo: hero }}
+                  board={
+                    query?.node.board ?? [
+                      ...(selected?.board ?? origin?.facts.rootBoard ?? []),
+                      ...turnPath.flatMap((step) =>
+                        step.kind === "deal" ? [step.card] : [],
+                      ),
+                    ]
+                  }
+                  loading={queryLoading || matrixLoading}
+                  error={nodeError}
+                  metric={matrixMetric}
+                  onMetric={setMatrixMetric}
+                  onInspect={setHero}
                 />
-                {comboHand && (
-                  <ComboFrequencyDialog
-                    hand={comboHand}
-                    rows={matrixRows}
-                    actions={query?.node.actions ?? []}
-                    actionNames={(query?.node.actions ?? []).map(nodeLabel)}
-                    board={query?.node.board ?? []}
-                    loading={queryLoading || matrixLoading}
-                    error={nodeError}
-                    onRetry={() => setQueryTick((t) => t + 1)}
-                    onClose={() => setComboHand("")}
-                    onInspect={(combo) => {
-                      setHero(combo);
-                      setComboHand("");
-                    }}
-                  />
-                )}
                 <CardSlots
                   label="Hero观察组合"
                   cards={hero.match(/.{2}/g) ?? []}
@@ -2862,7 +2849,7 @@ function ResearchPage() {
                       下一页
                     </button>
                     {query &&
-                      solution.queryModel !== "native-turn/3" &&
+                      !multiStreet &&
                       !query.node.terminal &&
                       query.node.actions.map((action, index) => (
                         <button

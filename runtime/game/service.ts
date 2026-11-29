@@ -848,6 +848,8 @@ export class GameService {
         demand(
           source.eligible &&
             (source.root?.board.join() === c!.board.join() ||
+              (c!.turn?.kind === "hu-wide-postflop/7" &&
+                source.snapshot.board.join() === c!.board.join()) ||
               (c!.turn?.kind === "hu-flop/6" &&
                 source.snapshot.players === 2 &&
                 source.snapshot.board.slice(0, 3).join() === c!.board.join())),

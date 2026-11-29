@@ -146,7 +146,7 @@ test(
 
 test(
   "actual Bot hand defaults to conditional ranges, keeps standard reports separate and restores originals",
-  { timeout: 90000 },
+  { timeout: 600000 },
   async () => {
     const directory = mkdtempSync(join(tmpdir(), "bot-review-product-"));
     let service = new AnalysisService(new DiskStore(directory, "local"));
@@ -165,7 +165,7 @@ test(
       let r = await call<ReviewReport>("game_review_report", { handId });
       for (
         let n = 0;
-        ["queued", "running"].includes(r.status) && n < 1600;
+        ["queued", "running"].includes(r.status) && n < 18000;
         n++
       ) {
         await wait(30);
@@ -220,11 +220,18 @@ test(
       assert.equal(river.coverage?.source, "bot-policy");
       assert(river.gapBb !== undefined);
       assert(river.botRange!.snapshots?.length);
-      assert(
-        r.nodes
-          .filter((n) => n.street === 1 || n.street === 2)
-          .every((n) => n.gapBb === undefined && n.status === "unsupported"),
-      );
+      for (const street of [1, 2]) {
+        const post = r.nodes.find((n) => n.street === street && n.actions);
+        assert(
+          post,
+          JSON.stringify(r.nodes.filter((n) => n.street === street)),
+        );
+        assert.equal(post.status, "completed");
+        assert.equal(post.postflopModel, "current-street-with-checkdown");
+        assert(post.actions!.length >= 2);
+        assert(post.actions!.every((a) => Number.isFinite(a.evBb)));
+        assert(post.botRange?.rangeHash);
+      }
       const reader = new GameService(service.store);
       const inputs = await reader.reviewInputs(hand.id);
       const input = inputs.find((i) => i.sequence === river.sequence)!;

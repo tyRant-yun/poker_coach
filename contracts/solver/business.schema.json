@@ -833,78 +833,190 @@
           "additionalProperties": false
         },
         "turn": {
-          "type": "object",
-          "properties": {
-            "kind": {
-              "type": "string",
-              "enum": [
-                "hu-turn/3",
-                "hu-turn/4",
-                "hu-flop/5",
-                "hu-flop/6"
-              ]
-            },
-            "flopBets": {
-              "type": "array",
-              "prefixItems": [
-                {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 1000000
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "hu-turn/3",
+                    "hu-turn/4",
+                    "hu-flop/5",
+                    "hu-flop/6"
+                  ]
                 },
-                {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 1000000
-                }
-              ],
-              "items": false,
-              "minItems": 2,
-              "maxItems": 2
-            },
-            "turnBets": {
-              "type": "array",
-              "prefixItems": [
-                {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 1000000
+                "flopBets": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000000
+                    },
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000000
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 2,
+                  "maxItems": 2
                 },
-                {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 1000000
-                }
-              ],
-              "items": false,
-              "minItems": 2,
-              "maxItems": 2
-            },
-            "riverBets": {
-              "type": "array",
-              "prefixItems": [
-                {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 1000000
+                "turnBets": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000000
+                    },
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000000
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 2,
+                  "maxItems": 2
                 },
-                {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 1000000
+                "riverBets": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000000
+                    },
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000000
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 2,
+                  "maxItems": 2
                 }
+              },
+              "required": [
+                "kind",
+                "turnBets",
+                "riverBets"
               ],
-              "items": false,
-              "minItems": 2,
-              "maxItems": 2
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "hu-wide-postflop/7"
+                },
+                "flopBets": {
+                  "not": {}
+                },
+                "turnBets": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000000
+                    },
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000000
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "riverBets": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000000
+                    },
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000000
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "treeLines": {
+                  "maxItems": 128,
+                  "type": "array",
+                  "items": {
+                    "minItems": 1,
+                    "maxItems": 16,
+                    "type": "array",
+                    "items": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "check",
+                                "fold",
+                                "call"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "bet",
+                                "raise",
+                                "all-in"
+                              ]
+                            },
+                            "amount": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 1000000
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "amount"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              "required": [
+                "kind",
+                "turnBets",
+                "riverBets",
+                "treeLines"
+              ],
+              "additionalProperties": false
             }
-          },
-          "required": [
-            "kind",
-            "turnBets",
-            "riverBets"
-          ],
-          "additionalProperties": false
+          ]
         },
         "ranges": {
           "type": "array",
@@ -1081,78 +1193,190 @@
         "turn": {
           "anyOf": [
             {
-              "type": "object",
-              "properties": {
-                "kind": {
-                  "type": "string",
-                  "enum": [
-                    "hu-turn/3",
-                    "hu-turn/4",
-                    "hu-flop/5",
-                    "hu-flop/6"
-                  ]
-                },
-                "flopBets": {
-                  "type": "array",
-                  "prefixItems": [
-                    {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 1000000
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "hu-turn/3",
+                        "hu-turn/4",
+                        "hu-flop/5",
+                        "hu-flop/6"
+                      ]
                     },
-                    {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 1000000
-                    }
-                  ],
-                  "items": false,
-                  "minItems": 2,
-                  "maxItems": 2
-                },
-                "turnBets": {
-                  "type": "array",
-                  "prefixItems": [
-                    {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 1000000
+                    "flopBets": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 1000000
+                        },
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 1000000
+                        }
+                      ],
+                      "items": false,
+                      "minItems": 2,
+                      "maxItems": 2
                     },
-                    {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 1000000
-                    }
-                  ],
-                  "items": false,
-                  "minItems": 2,
-                  "maxItems": 2
-                },
-                "riverBets": {
-                  "type": "array",
-                  "prefixItems": [
-                    {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 1000000
+                    "turnBets": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 1000000
+                        },
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 1000000
+                        }
+                      ],
+                      "items": false,
+                      "minItems": 2,
+                      "maxItems": 2
                     },
-                    {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 1000000
+                    "riverBets": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 1000000
+                        },
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 1000000
+                        }
+                      ],
+                      "items": false,
+                      "minItems": 2,
+                      "maxItems": 2
                     }
+                  },
+                  "required": [
+                    "kind",
+                    "turnBets",
+                    "riverBets"
                   ],
-                  "items": false,
-                  "minItems": 2,
-                  "maxItems": 2
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "hu-wide-postflop/7"
+                    },
+                    "flopBets": {
+                      "not": {}
+                    },
+                    "turnBets": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 1000000
+                        },
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 1000000
+                        }
+                      ],
+                      "items": false,
+                      "minItems": 2,
+                      "maxItems": 2
+                    },
+                    "riverBets": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 1000000
+                        },
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 1000000
+                        }
+                      ],
+                      "items": false,
+                      "minItems": 2,
+                      "maxItems": 2
+                    },
+                    "treeLines": {
+                      "maxItems": 128,
+                      "type": "array",
+                      "items": {
+                        "minItems": 1,
+                        "maxItems": 16,
+                        "type": "array",
+                        "items": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "check",
+                                    "fold",
+                                    "call"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "kind"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "bet",
+                                    "raise",
+                                    "all-in"
+                                  ]
+                                },
+                                "amount": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 1000000
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "amount"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "turnBets",
+                    "riverBets",
+                    "treeLines"
+                  ],
+                  "additionalProperties": false
                 }
-              },
-              "required": [
-                "kind",
-                "turnBets",
-                "riverBets"
-              ],
-              "additionalProperties": false
+              ]
             },
             {
               "type": "null"
@@ -1254,6 +1478,33 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 600
+        },
+        "publicBetLock": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "maxItems": 1,
+              "type": "array",
+              "items": {
+                "type": "number",
+                "const": 0
+              }
+            },
+            "combos": {
+              "minItems": 1,
+              "maxItems": 1176,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^(?:[2-9TJQKA][cdhs]){2}$"
+              }
+            }
+          },
+          "required": [
+            "path",
+            "combos"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [

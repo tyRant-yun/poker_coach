@@ -41,7 +41,7 @@ import { canonicalCombo } from "../../src/modules/play/strategy.ts";
 import { handByCombo, presets } from "../../src/modules/analysis/content.ts";
 import { replayBotRange } from "../bots/review-ranges.ts";
 import {
-  botRiverConfiguration,
+  botPostflopConfiguration,
   uniformPublicRange,
   localHeroPlayer,
 } from "./bot-review-input.ts";
@@ -888,11 +888,11 @@ export class AutoReviewService {
         "已重建对手截至此决定的动作条件范围；翻前未接入该Bot的行动价值计算，不使用标准范围评分";
       return;
     }
-    const config = botRiverConfiguration(input, weights);
+    const config = botPostflopConfiguration(input, weights);
     const solved = await this.obtainSolution(
       config,
       token,
-      { maxIterations: 100000, maxSeconds: 30 },
+      { maxIterations: 100000, maxSeconds: node.street === 3 ? 30 : 180 },
       hash([context.provider, result.sourceHash, result.rangeHash]),
       config.publicBetLock,
     );
@@ -907,13 +907,20 @@ export class AutoReviewService {
     node.quality = solution.quality;
     node.path = [];
     node.turnPath = [];
-    let q = await this.invoke<Query>("real_solution_query", {
-      solutionId: solution.ref.id,
-      path: [],
-      player: config.hero,
-      combos: [input.snapshot.heroCards.join("")],
-      inRangeOnly: false,
-    });
+    const multiStreet = solution.queryModel === "native-postflop-paged/7";
+    if (multiStreet) node.postflopModel = "current-street-with-checkdown";
+    const query = () =>
+      this.invoke<Query>(
+        multiStreet ? "real_turn_solution_query" : "real_solution_query",
+        {
+          solutionId: solution.ref.id,
+          path: multiStreet ? node.turnPath : node.path,
+          player: config.hero,
+          combos: [input.snapshot.heroCards.join("")],
+          inRangeOnly: false,
+        },
+      );
+    let q = await query();
     for (const step of config.prefix) {
       const index = actionIndex(q.node.actions, {
         actor: 0,
@@ -921,14 +928,9 @@ export class AutoReviewService {
         ...(step.amount ? { amount: step.amount } : {}),
       });
       if (index < 0) throw Error("固定公共前缀与求解树不一致");
-      node.path.push(index);
-      q = await this.invoke<Query>("real_solution_query", {
-        solutionId: solution.ref.id,
-        path: node.path,
-        player: config.hero,
-        combos: [input.snapshot.heroCards.join("")],
-        inRangeOnly: false,
-      });
+      if (multiStreet) node.turnPath.push({ kind: "action", index });
+      else node.path.push(index);
+      q = await query();
     }
     const row = q.items[0],
       chosenIndex = actionIndex(q.node.actions, config.chosen);
@@ -961,7 +963,10 @@ export class AutoReviewService {
       source: "bot-policy",
       actions: "partial",
       continuation: "bounded-tree",
-      missingActions: ["其他合法下注/加注尺寸；Bot后续策略未锁定为原Bot策略"],
+      missingActions: [
+        "其他合法下注/加注尺寸；Bot后续策略未锁定为原Bot策略",
+        ...(multiStreet ? ["当前候选后的再加注；后续街下注"] : []),
+      ],
       evidence: [
         result.sourceHash!,
         result.rangeHash!,
@@ -977,6 +982,9 @@ export class AutoReviewService {
     node.elapsedMs = performance.now() - started;
     node.reason =
       "对手采用当手固定Bot版本及其此前公开行动的条件范围；Hero策略未知，采用公共牌可用全组合等权先验，查询实际手牌时按联合兼容组合处理阻断。历史投入沉入局部底池，已发生下注固定为公共前缀，短码跟注不能赢取的超额部分按未跟注退款处理，避免再次筛选范围。后续按本树参考策略延续，属于Bot条件范围下的参考EV，不是锁定Bot全策略的剥削收益。" +
+      (multiStreet
+        ? " 当前街多尺度，后续街只过牌摊牌；这是该声明模型内的局部参考EV，不是完整翻后GTO。"
+        : "") +
       (input.snapshot.players === 6
         ? " 六人剩两人仅重建在池Bot的自有动作似然，未纳入其他弃牌者联合持牌相关性。"
         : "");

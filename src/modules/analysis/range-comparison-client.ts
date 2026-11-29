@@ -49,7 +49,8 @@ export async function readRangeComparison({
   });
   const multiStreet =
     solution.queryModel?.startsWith("native-turn") ||
-    solution.queryModel?.startsWith("native-flop");
+    solution.queryModel?.startsWith("native-flop") ||
+    solution.queryModel === "native-postflop-paged/7";
   const nodePath = multiStreet ? (turnPath ?? []) : path;
   const tool = multiStreet ? "real_turn_solution_query" : "real_solution_query";
   const series: RangeDistributionSeries[] = [];

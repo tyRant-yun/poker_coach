@@ -5,7 +5,20 @@ import {
   turnProfileSchema,
   turnPathSchema,
 } from "../../../contracts/solver/turn.ts";
-import type { TurnProfile } from "../../../contracts/solver/turn.ts";
+import { riverActionSchema } from "../../../contracts/solver/river-tree.ts";
+const widePostflopProfileSchema = turnProfileSchema
+  .extend({
+    kind: z.literal("hu-wide-postflop/7"),
+    flopBets: z.never().optional(),
+    treeLines: z.array(z.array(riverActionSchema).min(1).max(16)).max(128),
+  })
+  .strict();
+export const analysisTurnProfileSchema = z.union([
+  turnProfileSchema,
+  widePostflopProfileSchema,
+]);
+export type AnalysisTurnProfile = z.infer<typeof analysisTurnProfileSchema>;
+type TurnProfile = AnalysisTurnProfile;
 
 import {
   researchViewSchema,
@@ -95,7 +108,7 @@ export const realSchemas = {
     .extend({
       ...configuration,
       tree: caseTreeSchema.optional(),
-      turn: turnProfileSchema.optional(),
+      turn: analysisTurnProfileSchema.optional(),
       ranges: z.tuple([weights, weights]),
     })
     .strict(),
@@ -108,7 +121,7 @@ export const realSchemas = {
       stack: configuration.stack.optional(),
       betPercent: configuration.betPercent.optional(),
       tree: caseTreeSchema.nullable().optional(),
-      turn: turnProfileSchema.nullable().optional(),
+      turn: analysisTurnProfileSchema.nullable().optional(),
       rangeIds: z.tuple([id, id]).optional(),
       ranges: z.tuple([weights, weights]).optional(),
     })
@@ -303,7 +316,8 @@ export type RealSolution = {
     | "native-turn/3"
     | "native-turn-paged/4"
     | "native-flop-paged/5"
-    | "native-flop-paged/6";
+    | "native-flop-paged/6"
+    | "native-postflop-paged/7";
   handCounts: [number, number];
   metricDefinition: {
     unit: "bb";

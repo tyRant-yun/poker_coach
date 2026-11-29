@@ -593,6 +593,11 @@ export function AutoReviewPanel({
               </p>
             )}
           </details>
+          {node.postflopModel && (
+            <p className={s.boundary}>
+              当前街多尺度局部参考；后续街过牌摊牌，不等于完整翻后GTO。
+            </p>
+          )}
           {node.actions && <ReviewActionChart node={node} />}
           {node.solutionId && (
             <SolvedRangeComparison
