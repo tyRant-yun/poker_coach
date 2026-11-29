@@ -259,6 +259,17 @@ test("AF FJ02: native flop three-street preset → turn deal → same-solution r
   await actions.getByRole("button", { name: "跟注", exact: true }).click();
   await expect(page.getByLabel("合法转牌", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "转牌 3s", exact: true }).click();
+  const rangeComparison = page.getByLabel("双方范围权益与EV对比", {
+    exact: true,
+  });
+  await rangeComparison.locator("summary").click();
+  await expect(
+    rangeComparison.getByRole("region", { name: "双方范围分布", exact: true }),
+  ).toBeVisible();
+  await expect(
+    rangeComparison.getByText("平均范围 EV", { exact: true }),
+  ).toHaveCount(2);
+  await rangeComparison.locator("summary").click();
   await expect(
     actions.getByRole("button", { name: "下注至 1 bb · 25%底池", exact: true }),
   ).toBeVisible();

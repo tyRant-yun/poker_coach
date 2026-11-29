@@ -176,6 +176,7 @@ export type HandView = Omit<RuleView, "holes" | "shown"> & {
   hero: number;
   heroCards: string[];
   revealed: string[][];
+  trainingRevealed?: string[][];
   marks: number[];
   decisions: {
     sequence: number;

@@ -3,7 +3,7 @@
   "components": {
     "bot": {
       "repository": "https://github.com/tyRant-yun/riverline-bot",
-      "commit": "c6585b0af7ccd1c7d9c65c0ca4db8b0086956b39",
+      "commit": "452d624b56d149c0e402e38c5f10a42f678c849b",
       "ownership": "canonical-source-with-pinned-product-snapshot",
       "files": [
         {
@@ -24,7 +24,7 @@
         {
           "sourcePath": "adapters/riverline/review_ranges.py",
           "productPath": "engines/bot/review_ranges.py",
-          "sha256": "fb83fefdb2dad88b70852aa85b79fc4bb460a1437511cadc8901029555dc9bab"
+          "sha256": "8254a2a2bcf49d822139331d7884f3932b37d6ab1b568449a0f519c656bda808"
         }
       ]
     },
@@ -377,7 +377,7 @@
     },
     "sixmax": {
       "repository": "https://github.com/tyRant-yun/riverline-bot",
-      "commit": "c6585b0af7ccd1c7d9c65c0ca4db8b0086956b39",
+      "commit": "452d624b56d149c0e402e38c5f10a42f678c849b",
       "ownership": "canonical-source-with-pinned-product-snapshot",
       "files": [
         {

@@ -989,3 +989,26 @@
     min-width: 80px;
   }
 }
+.trainingReveal {
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  background: #eef5f1;
+  border: 1px solid #ccdfd2;
+  border-radius: 10px;
+}
+.trainingReveal > strong {
+  font-size: 13px;
+}
+.trainingReveal > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+  margin-top: 10px;
+}
+.trainingReveal > div > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}

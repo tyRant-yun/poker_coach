@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { ComboCards } from "../../shared/ui";
+import { Board, ComboCards } from "../../shared/ui";
 import { handClasses } from "../study/domain";
 import s from "./BotRangeDetails.module.css";
 
@@ -22,9 +22,13 @@ function percent(value: number) {
 export function BotRangeDetails({
   weights,
   board,
+  title = "展开筛选后的实际范围",
+  defaultOpen = false,
 }: {
   weights?: Record<string, number>;
   board: string[];
+  title?: string;
+  defaultOpen?: boolean;
 }) {
   const [selected, setSelected] = useState("");
   const [page, setPage] = useState(0);
@@ -73,17 +77,20 @@ export function BotRangeDetails({
   }
 
   return (
-    <details className={s.details}>
+    <details className={s.details} open={defaultOpen}>
       <summary>
-        展开筛选后的实际范围（
-        {weights === undefined ? "未保存" : `${allKept.length}组合`}）
+        {title}（{weights === undefined ? "未保存" : `${allKept.length}组合`}）
       </summary>
       {weights === undefined ? (
         <p className={s.notice}>旧报告未保存具体范围；重新分析后可查看</p>
       ) : (
         <div className={s.content}>
           <p className={s.explanation}>
-            这是最终条件范围的相对似然权重，不是 Solver
+            此时公共牌：
+            {board.length ? <Board cards={board} small /> : "尚未发牌"}
+          </p>
+          <p className={s.explanation}>
+            这是所选时点条件范围的相对似然权重，不是 Solver
             动作混合频率，也不是已知的对手私牌。保留权重以本范围最大权重为
             100%；本范围占比为该组合权重占总权重的比例。
           </p>
@@ -135,8 +142,8 @@ export function BotRangeDetails({
             )}
           </div>
           <p className={s.legend}>
-            默认只列正权重组合；点击牌类查看全部花色组合。0 表示不在最终范围中；
-            与公共牌冲突的组合不能保留。
+            默认只列正权重组合；点击牌类查看全部花色组合。0
+            表示不在所选时点范围中； 与公共牌冲突的组合不能保留。
           </p>
           <div id={listId} className={s.list}>
             {visible.length ? (
@@ -161,7 +168,9 @@ export function BotRangeDetails({
                     </span>
                     {(blocked || weight === 0) && (
                       <small className={s.comboStatus}>
-                        {blocked ? "与公共牌冲突" : "0 权重 · 不在最终范围中"}
+                        {blocked
+                          ? "与当时公共牌冲突"
+                          : "0 权重 · 不在所选时点范围中"}
                       </small>
                     )}
                   </div>

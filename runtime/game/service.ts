@@ -297,6 +297,13 @@ export class GameService {
       heroCards: holes[hand.hero],
       revealed:
         state.complete && state.board.length === 5 ? reorder(shown) : [],
+      ...(state.complete
+        ? {
+            trainingRevealed: reorder(
+              holes.map((cards, i) => (i === hand.hero ? [] : cards)),
+            ),
+          }
+        : {}),
       marks: hand.marks.filter((n) => n <= actions.length),
       decisions: state.events.flatMap((action, sequence) =>
         action.actor === hand.hero
@@ -678,6 +685,9 @@ export class GameService {
                   (d) => d.sequence < f.actionCount,
                 ),
                 legal: [],
+                trainingRevealed: f.snapshot.complete
+                  ? base.trainingRevealed
+                  : undefined,
                 revealed: hand.seating
                   ? physicalArray(shown, hand.seating)
                   : shown,

@@ -11,6 +11,8 @@ import { decisionAdvice, reportSummary } from "./feedback";
 import { StrategyLibrary } from "./StrategyLibrary";
 import { ReviewActionChart } from "./ReviewActionChart";
 import { BotRangeDetails } from "./BotRangeDetails";
+import { SolvedRangeComparison } from "../analysis/SolvedRangeComparison";
+import type { BotRangeSnapshot } from "./review";
 
 const actionName = (name: string) =>
   name === "raise"
@@ -54,6 +56,11 @@ export function AutoReviewPanel({
     [rangePlayer, setRangePlayer] = useState<0 | 1>(0);
   const [useLatestReference, setUseLatestReference] = useState(false);
   const [target, setTarget] = useState<ReviewTarget>("bot");
+  const [rangeStep, setRangeStep] = useState<number>();
+  useEffect(
+    () => setRangeStep(undefined),
+    [hand.id, decision, report?.reportId],
+  );
   const archivedId = reportId;
   const historicalReport =
     !!archivedId &&
@@ -148,6 +155,15 @@ export function AutoReviewPanel({
       node?.botRange?.candidateCount ??
       0,
   );
+  const snapshots = node?.botRange?.snapshots;
+  const selectedSnapshot =
+    rangeStep === undefined ? undefined : snapshots?.[rangeStep];
+  const snapshotLabel = (snapshot: BotRangeSnapshot) =>
+    snapshot.kind === "prior"
+      ? "初始先验"
+      : snapshot.kind === "board"
+        ? `${streetNames[snapshot.street]} · 公共牌过滤`
+        : `${streetNames[snapshot.street]} · 行动 ${snapshot.sequence! + 1}`;
   return (
     <section
       className={s.panel}
@@ -418,39 +434,81 @@ export function AutoReviewPanel({
                     公共行动条件范围
                   </span>
                   <div className={s.rangeFlow} aria-label="对手范围筛选路径">
-                    {[
-                      {
-                        sequence: -1,
-                        street: node.street,
-                        candidateCount: rangeStart,
-                      },
-                      ...(node.botRange.steps ?? []),
-                    ].map((step, i, all) => {
-                      if (all.length > 5 && i > 0 && i < all.length - 3)
-                        return null;
-                      const count = Number(
-                          step.candidateCount ?? step.remaining ?? 0,
-                        ),
-                        max = rangeStart || 1;
-                      return (
-                        <div key={`${step.sequence}:${i}`}>
-                          <span>
-                            {i === 0
-                              ? "公共牌过滤"
-                              : `${streetNames[step.street]} · 行动 ${step.sequence + 1}`}
-                          </span>
+                    {snapshots ? (
+                      snapshots.map((snapshot, i) => (
+                        <button
+                          type="button"
+                          key={i}
+                          aria-pressed={rangeStep === i}
+                          onClick={() => setRangeStep(i)}
+                          aria-label={`查看${snapshotLabel(snapshot)}后的范围`}
+                        >
+                          <span>{snapshotLabel(snapshot)}</span>
                           <i
                             style={
                               {
-                                "--range-width": `${Math.max(1, (100 * count) / max)}%`,
+                                "--range-width": `${Math.max(1, (snapshot.combos.length / 1326) * 100)}%`,
                               } as React.CSSProperties
                             }
                           />
-                          <b>{count}</b>
-                        </div>
-                      );
-                    })}
+                          <b>{snapshot.combos.length}</b>
+                        </button>
+                      ))
+                    ) : (
+                      <>
+                        {[
+                          {
+                            sequence: -1,
+                            street: node.street,
+                            candidateCount: rangeStart,
+                          },
+                          ...(node.botRange.steps ?? []),
+                        ].map((step, i, all) => {
+                          if (all.length > 5 && i > 0 && i < all.length - 3)
+                            return null;
+                          const count = Number(
+                              step.candidateCount ?? step.remaining ?? 0,
+                            ),
+                            max = rangeStart || 1;
+                          return (
+                            <div key={`${step.sequence}:${i}`}>
+                              <span>
+                                {i === 0
+                                  ? "公共牌过滤"
+                                  : `${streetNames[step.street]} · 行动 ${step.sequence + 1}`}
+                              </span>
+                              <i
+                                style={
+                                  {
+                                    "--range-width": `${Math.max(1, (100 * count) / max)}%`,
+                                  } as React.CSSProperties
+                                }
+                              />
+                              <b>{count}</b>
+                            </div>
+                          );
+                        })}
+                      </>
+                    )}
                   </div>
+                  {snapshots && rangeStep !== undefined && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setRangeStep(undefined)}
+                      >
+                        查看当前决定的最终范围
+                      </button>
+                      <small>
+                        此处切换历史范围；下方曲线与EV仍属于当前决定的固定解。
+                      </small>
+                    </>
+                  )}
+                  {!snapshots && (
+                    <small>
+                      此旧报告只有各步计数，重新分析后可逐步查看当时的具体组合。
+                    </small>
+                  )}
                   <small>
                     {node.botRange.steps?.length
                       ? hand.players === 6
@@ -459,9 +517,21 @@ export function AutoReviewPanel({
                       : "尚无该Bot的自有动作，当前仍是全组合先验。"}
                   </small>
                   <BotRangeDetails
-                    key={`${report?.reportId}:${node.sequence}`}
-                    weights={node.botRange.weights}
-                    board={node.board}
+                    key={`${report?.reportId}:${node.sequence}:${rangeStep ?? "final"}`}
+                    weights={
+                      selectedSnapshot
+                        ? Object.fromEntries(
+                            selectedSnapshot.combos.map((c) => [c, 1]),
+                          )
+                        : node.botRange.weights
+                    }
+                    board={selectedSnapshot?.board ?? node.board}
+                    title={
+                      selectedSnapshot
+                        ? `${snapshotLabel(selectedSnapshot)}后的实际范围`
+                        : undefined
+                    }
+                    defaultOpen={selectedSnapshot !== undefined}
                   />
                 </>
               )}
@@ -524,6 +594,26 @@ export function AutoReviewPanel({
             )}
           </details>
           {node.actions && <ReviewActionChart node={node} />}
+          {node.solutionId && (
+            <SolvedRangeComparison
+              key={`${report?.reportId}:${node.sequence}`}
+              solutionId={node.solutionId}
+              labels={
+                node.player === undefined
+                  ? undefined
+                  : node.player === 0
+                    ? ["Hero · OOP", "Bot · IP"]
+                    : ["Bot · OOP", "Hero · IP"]
+              }
+              path={node.path ?? []}
+              turnPath={node.turnPath}
+              hero={
+                node.player === undefined
+                  ? undefined
+                  : { player: node.player, combo: hand.heroCards.join("") }
+              }
+            />
+          )}
           {node.gapBb !== undefined && (
             <p className={s.gap}>
               假设内 EV 差 <strong>{node.gapBb.toFixed(3)} bb</strong> ·{" "}

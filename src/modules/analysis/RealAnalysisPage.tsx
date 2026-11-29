@@ -8,6 +8,7 @@ import { Board, ComboCards } from "../../shared/ui";
 import { CardSlots } from "../../shared/CardSlots";
 import { RangeInput } from "./RangeInput";
 import { ComboFrequencyDialog } from "./ComboFrequencyDialog";
+import { SolvedRangeComparison } from "./SolvedRangeComparison";
 import {
   centibb,
   parseRiverTree,
@@ -2700,6 +2701,12 @@ function ResearchPage() {
                     setComboHand(value);
                     setOffset(0);
                   }}
+                />
+                <SolvedRangeComparison
+                  solutionId={solution.ref.id}
+                  path={path}
+                  turnPath={turnPath}
+                  hero={{ player, combo: hero }}
                 />
                 {comboHand && (
                   <ComboFrequencyDialog

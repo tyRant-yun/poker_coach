@@ -35,12 +35,32 @@
   gap: 6px;
   margin: 8px 0;
 }
-.rangeFlow > div {
+.rangeFlow > div,
+.rangeFlow > button {
   display: grid;
   grid-template-columns: 125px minmax(40px, 1fr) 46px;
   gap: 8px;
   align-items: center;
   font-size: 11px;
+}
+.rangeFlow > button {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  padding: 5px;
+  cursor: pointer;
+  color: inherit;
+}
+.rangeFlow > button:hover,
+.rangeFlow > button[aria-pressed="true"] {
+  background: #dbece2;
+  border-color: #70a38a;
+}
+.rangeFlow {
+  max-height: 340px;
+  overflow-y: auto;
 }
 .rangeFlow i {
   display: block;

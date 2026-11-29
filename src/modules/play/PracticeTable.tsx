@@ -90,6 +90,10 @@ export function PracticeTable({
               <div className={s.holeCards}>
                 {hero ? (
                   <Board cards={view.heroCards} />
+                ) : view.complete && view.trainingRevealed?.[i]?.length ? (
+                  <span aria-label="Bot手后训练秀牌">
+                    <Board cards={view.trainingRevealed[i]} />
+                  </span>
                 ) : view.revealed[i]?.length ? (
                   <Board cards={view.revealed[i]} />
                 ) : (

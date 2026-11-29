@@ -5,7 +5,15 @@ import type { EvaluationCoverage } from "./feedback";
 
 export type RangeProfile = "tight" | "standard" | "wide";
 export type ReviewTarget = "bot" | "reference";
+export type BotRangeSnapshot = {
+  kind: "prior" | "board" | "action";
+  sequence?: number;
+  street: number;
+  board: string[];
+  combos: string[];
+};
 export type BotRangeEvidence = {
+  snapshots?: BotRangeSnapshot[];
   weights?: Record<string, number>;
   weightsSource?: "policy-replay" | "fixed-solution";
   provider: string;

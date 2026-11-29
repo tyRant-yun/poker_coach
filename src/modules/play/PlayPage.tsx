@@ -640,6 +640,31 @@ export function PlayPage() {
                 </button>
               </div>
             )}
+            {(reviewMode || feedbackMode) &&
+              hand?.complete &&
+              !playback.playing &&
+              hand.trainingRevealed && (
+                <section
+                  className={s.trainingReveal}
+                  aria-label="Bot手后实际底牌"
+                >
+                  <strong>训练秀牌 · 本手Bot实际底牌（含弃牌者）</strong>
+                  <div>
+                    {hand.trainingRevealed.map((cards, i) =>
+                      cards.length === 2 ? (
+                        <span key={i}>
+                          对手 {i + 1} ·{" "}
+                          {
+                            (hand.session?.positions ??
+                              positions(hand.players))[i]
+                          }{" "}
+                          <Board cards={cards} small />
+                        </span>
+                      ) : null,
+                    )}
+                  </div>
+                </section>
+              )}
             {(reviewMode || feedbackMode) && hand?.complete && (
               <AutoReviewPanel
                 key={hand.id}
@@ -782,6 +807,12 @@ export function PlayPage() {
                       </span>
                       {i === view.hero ? (
                         <Board cards={view.heroCards} />
+                      ) : view.complete &&
+                        view.trainingRevealed?.[i]?.length ? (
+                        <span aria-label="Bot手后训练秀牌">
+                          <Board cards={view.trainingRevealed[i]} small />
+                          训练秀牌
+                        </span>
                       ) : view.revealed[i]?.length ? (
                         <Board cards={view.revealed[i]} small />
                       ) : (

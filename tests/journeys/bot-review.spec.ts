@@ -84,9 +84,117 @@ test("Bot review shows real multi-size EV charts and range flow, preserves separ
     { exact: true },
   );
   await rangeToggle.click();
+  const snapshots = river.botRange!.snapshots!;
+  await expect(
+    rangePanel.getByLabel("对手范围筛选路径").getByRole("button"),
+  ).toHaveCount(snapshots.length);
+  await rangePanel
+    .getByRole("button", { name: "查看初始先验后的范围", exact: true })
+    .click();
+  await expect(
+    rangePanel.getByText("初始先验后的实际范围（1326组合）", { exact: true }),
+  ).toBeVisible();
+  const early = snapshots.find((s) => s.kind === "action")!;
+  await rangePanel
+    .getByRole("button", {
+      name: `查看${["翻前", "翻牌", "转牌", "河牌"][early.street]} · 行动 ${early.sequence! + 1}后的范围`,
+      exact: true,
+    })
+    .click();
+  const futureCombo = early.combos.find(
+    (c) =>
+      river.board.some((card) => c.includes(card)) &&
+      !early.board.some((card) => c.includes(card)),
+  )!;
+  expect(futureCombo).toBeTruthy();
+  const futureClass = handClasses.find((h) =>
+    h.combos.some((c) => canonicalCombo(c) === canonicalCombo(futureCombo)),
+  )!;
+  const futureShown = futureClass.combos.find(
+    (c) => canonicalCombo(c) === canonicalCombo(futureCombo),
+  )!;
+  await rangePanel
+    .getByLabel("筛选后的13×13牌类范围")
+    .getByRole("button", { name: new RegExp(`^${futureClass.label}：保留`) })
+    .click();
+  await expect(
+    rangePanel.getByLabel(`${futureShown} 保留权重`, { exact: true }),
+  ).toHaveText("100.0%");
+  mkdirSync(".artifacts/range-timeline-20261129/screenshots", {
+    recursive: true,
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await rangePanel.screenshot({
+    path: ".artifacts/range-timeline-20261129/screenshots/timeline-mobile.png",
+  });
+  const comparison = panel.getByLabel("双方范围权益与EV对比", { exact: true });
+  await comparison.locator("summary").click();
+  const rangeChart = comparison.getByRole("region", {
+    name: "双方范围分布",
+    exact: true,
+  });
+  await expect(rangeChart).toBeVisible();
+  await expect(
+    rangeChart.getByText("平均范围 EV", { exact: true }),
+  ).toHaveCount(2);
+  const expected = [];
+  for (const player of [0, 1]) {
+    let offset: number | null = 0;
+    const rows: {
+      conditionalProbability: number | null;
+      equity: number | null;
+      evBb: number | null;
+    }[] = [];
+    while (offset !== null) {
+      const q: { items: typeof rows; nextOffset: number | null } = await call(
+        request,
+        "real_solution_query",
+        {
+          solutionId: river.solutionId,
+          path: river.path,
+          player,
+          offset,
+          limit: 200,
+          inRangeOnly: true,
+        },
+      );
+      rows.push(...q.items);
+      offset = q.nextOffset;
+    }
+    const mass = rows.reduce((n, r) => n + (r.conditionalProbability ?? 0), 0);
+    expected.push(
+      rows.reduce(
+        (n, r) => n + (r.conditionalProbability ?? 0) * (r.evBb ?? 0),
+        0,
+      ) / mass,
+    );
+  }
+  for (const value of expected)
+    await expect(
+      rangeChart.getByText(`${value.toFixed(2)} bb`, { exact: true }).first(),
+    ).toBeVisible();
+  await rangeChart.getByRole("radio", { name: "EV 分布", exact: true }).check();
+  const quantile = rangeChart.getByRole("slider");
+  await quantile.fill("75");
+  await quantile.press("ArrowRight");
+  await expect(quantile).toHaveValue("75.1");
+  await rangeChart.screenshot({
+    path: ".artifacts/range-timeline-20261129/screenshots/curves-mobile.png",
+  });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await comparison.locator("summary").click();
+  await page.setViewportSize({ width: 1440, height: 1000 });
   const rangeMatrix = rangePanel.getByLabel("筛选后的13×13牌类范围", {
     exact: true,
   });
+  await rangePanel
+    .getByRole("button", { name: "查看当前决定的最终范围", exact: true })
+    .click();
+  await rangeToggle.click();
   await expect(rangeMatrix.getByRole("button")).toHaveCount(169);
   const [firstCombo, firstWeight] = Object.entries(river.botRange!.weights!)[0];
   const h = handClasses.find((h) =>
@@ -154,6 +262,13 @@ test("Bot review shows real multi-size EV charts and range flow, preserves separ
     .click();
   await expect(page).toHaveURL(/solver\/real\?session=/);
   await expect(page.getByLabel("真实结果矩阵", { exact: true })).toBeVisible();
+  const researchCurves = page.getByLabel("双方范围权益与EV对比", {
+    exact: true,
+  });
+  await researchCurves.locator("summary").click();
+  await expect(
+    researchCurves.getByRole("region", { name: "双方范围分布", exact: true }),
+  ).toBeVisible();
   await page
     .getByRole("link", { name: /返回原手牌|返回复盘/, exact: true })
     .click();
@@ -212,4 +327,49 @@ test("Bot review shows real multi-size EV charts and range flow, preserves separ
     "bot",
   );
   await expect(chart.getByRole("listitem")).toHaveCount(river.actions!.length);
+});
+
+test("Training reveal appears only after the hand ends and hides again on next hand", async ({
+  page,
+  request,
+}) => {
+  let hand = await call<HandView>(request, "game_create", {
+    players: 2,
+    botId: "baseline-heuristic/1",
+    positionMode: "fixed",
+    fixedPosition: 1,
+  });
+  expect(hand.complete).toBe(false);
+  expect(hand.trainingRevealed).toBeUndefined();
+  hand = await call<HandView>(request, "game_act", {
+    handId: hand.id,
+    handRevision: hand.revision,
+    kind: "fold",
+  });
+  expect(hand.complete).toBe(true);
+  expect(hand.trainingRevealed!.filter((c) => c.length === 2)).toHaveLength(1);
+  await page.goto(`/play?hand=${hand.id}`);
+  await expect(
+    page.getByLabel("Bot手后实际底牌", { exact: true }),
+  ).toBeVisible();
+  mkdirSync(".artifacts/range-timeline-20261129/screenshots", {
+    recursive: true,
+  });
+  await page.getByLabel("Bot手后实际底牌", { exact: true }).screenshot({
+    path: ".artifacts/range-timeline-20261129/screenshots/training-reveal.png",
+  });
+  await page.getByRole("button", { name: "查看本手牌桌", exact: true }).click();
+  const table = page.getByLabel("当前牌桌", { exact: true });
+  await expect(
+    table.getByLabel("Bot手后训练秀牌", { exact: true }),
+  ).toBeVisible();
+  const next = await call<HandView>(request, "game_next", { handId: hand.id });
+  expect(next.trainingRevealed).toBeUndefined();
+  await page.goto(`/play?hand=${next.id}`);
+  await expect(page.getByLabel("Bot手后实际底牌", { exact: true })).toHaveCount(
+    0,
+  );
+  await expect(
+    table.getByLabel("Bot手后训练秀牌", { exact: true }),
+  ).toHaveCount(0);
 });

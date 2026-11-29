@@ -15,6 +15,8 @@ import { GameService } from "../../runtime/game/service.ts";
 import { HuWorker } from "../../runtime/bots/registry.ts";
 import type { HandView } from "../../src/modules/play/domain.ts";
 import { canonicalCombo } from "../../src/modules/play/strategy.ts";
+import { baselineAction } from "../../runtime/bots/baseline.ts";
+import { validateRangeSnapshots } from "../../runtime/bots/range-snapshots.ts";
 import type { ReviewReport } from "../../src/modules/play/review.ts";
 
 function context(provider: string): BotRangeContext {
@@ -84,6 +86,48 @@ test(
     assert(result.weights!.AdAs === 1);
     assert(Object.keys(result.weights!).length < 1326);
     assert.equal(result.steps?.length, 1);
+    assert.equal(result.snapshots?.[0].combos.length, 1326);
+    assert(result.snapshots?.find((s) => s.kind === "action"));
+    const laterBoard = ["As", "Kd", "Qh"];
+    const baseline = {
+      ...hu,
+      provider: "baseline-heuristic/1",
+      deadCards: laterBoard,
+      observations: hu.observations.map((o) => ({
+        ...o,
+        executed: "baseline-heuristic/1",
+      })),
+    };
+    baseline.observations[0].action = baselineAction({
+      ...baseline.observations[0].request,
+      ownCards: ["Ac", "Ad"],
+    });
+    const chronological = await replayBotRange(baseline);
+    assert.equal(chronological.status, "available");
+    const early = chronological.snapshots!.find((s) => s.kind === "action")!;
+    assert(
+      early.combos.some((c) => c.includes("As")),
+      "早期动作后仍允许后来才成为公共牌的As",
+    );
+    assert(!Object.keys(chronological.weights!).some((c) => c.includes("As")));
+    validateRangeSnapshots(
+      chronological.snapshots,
+      laterBoard,
+      baseline.observations,
+      chronological.weights!,
+    );
+    const corrupt = structuredClone(chronological.snapshots!);
+    corrupt.at(-1)!.combos.pop();
+    assert.throws(
+      () =>
+        validateRangeSnapshots(
+          corrupt,
+          laterBoard,
+          baseline.observations,
+          chronological.weights!,
+        ),
+      /快照/,
+    );
     const cancelled = await replayBotRange(hu, () => true);
     assert.equal(cancelled.status, "unavailable");
     assert.equal(cancelled.weights, undefined);
@@ -175,6 +219,7 @@ test(
       );
       assert.equal(river.coverage?.source, "bot-policy");
       assert(river.gapBb !== undefined);
+      assert(river.botRange!.snapshots?.length);
       assert(
         r.nodes
           .filter((n) => n.street === 1 || n.street === 2)
@@ -277,6 +322,11 @@ test(
         restored.nodes.find((n) => n.sequence === river.sequence)!.botRange!
           .weights,
         recoveredRange.weights,
+      );
+      assert.deepEqual(
+        restored.nodes.find((n) => n.sequence === river.sequence)!.botRange!
+          .snapshots,
+        river.botRange!.snapshots,
       );
     } finally {
       legacyDb?.close();
