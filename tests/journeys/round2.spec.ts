@@ -295,7 +295,7 @@ test("NJ04/05/06: graphical board/ranges → one operation → actual solver →
   await page.getByRole("button", { name: /^Hero观察组合 第1张/ }).click();
   await page.getByRole("button", { name: "取消", exact: true }).click();
   await page
-    .getByRole("button", { name: "下注至 5 bb", exact: true })
+    .getByRole("button", { name: "下注至 5 bb · 50%底池", exact: true })
     .first()
     .click();
   await expect(
@@ -373,7 +373,7 @@ test("NJ09: genuine turn solve → conditional river choice → strategy branch 
     .click();
   await page.getByRole("button", { name: "IP", exact: true }).click();
   await expect(
-    page.getByRole("button", { name: "下注至 7 bb", exact: true }),
+    page.getByRole("button", { name: "下注至 7 bb · 70%底池", exact: true }),
   ).toBeVisible();
   // Hero remains fixed when changing branches/players; choose an explicit live IP observation.
   await page.getByText("Hero牌码输入", { exact: true }).click();

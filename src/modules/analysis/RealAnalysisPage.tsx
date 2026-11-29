@@ -7,6 +7,12 @@ import { connectAnalysis } from "./client";
 import { Board, ComboCards } from "../../shared/ui";
 import { CardSlots } from "../../shared/CardSlots";
 import { RangeInput } from "./RangeInput";
+import { ComboFrequencyDialog } from "./ComboFrequencyDialog";
+import {
+  centibb,
+  parseRiverTree,
+  percentageRiverDraft,
+} from "./river-tree-draft";
 import {
   ActionDistribution,
   ResultMatrix,
@@ -95,7 +101,7 @@ const initial = {
   turnIp: "5",
   riverOop: "5",
   riverIp: "5",
-  treeText: "下注至 5\n下注至 10\n过牌 > 下注至 5",
+  treeText: "下注 50%\n下注 100%\n过牌 > 下注 50%",
   oop: "AcAd:100\n5c4c:100",
   ip: "KhKd:100\n8c8d:100",
 };
@@ -112,47 +118,6 @@ const statuses: Record<RealJob["status"], string> = {
 const pct = (n: number | null) =>
   n === null ? "—" : `${(n * 100).toFixed(2)}%`;
 const bb = (n: number | null) => (n === null ? "—" : `${n.toFixed(4)} bb`);
-function centibb(text: string) {
-  if (!/^\d+(?:\.\d{1,2})?$/.test(text))
-    throw Error("金额最多支持小数点后两位 bb，不会自动舍入");
-  const [whole, fraction = ""] = text.split(".");
-  const value = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
-  if (!Number.isSafeInteger(value)) throw Error("金额超出支持范围");
-  return value;
-}
-function parseTree(text: string): CaseTree {
-  return {
-    kind: "explicit-river/v2",
-    lines: text
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter(Boolean)
-      .map((line) =>
-        line.split(">").map((token) => {
-          token = token.trim();
-          if (token === "过牌") return { kind: "check" as const };
-          if (token === "跟注") return { kind: "call" as const };
-          if (token === "弃牌") return { kind: "fold" as const };
-          const match = /^(下注至|加注至|全下至)\s*(\d+(?:\.\d{1,2})?)$/.exec(
-            token,
-          );
-          if (!match)
-            throw Error(
-              `行动路径格式不正确：${token}；可用「过牌 > 下注至 5」`,
-            );
-          return {
-            kind:
-              match[1] === "下注至"
-                ? ("bet" as const)
-                : match[1] === "加注至"
-                  ? ("raise" as const)
-                  : ("all-in" as const),
-            amount: centibb(match[2]),
-          };
-        }),
-      ),
-  };
-}
 function formatTree(tree: CaseTree) {
   return tree.lines
     .map((line) =>
@@ -295,6 +260,7 @@ function ResearchPage() {
   const [pendingBoard, setPendingBoard] = useState<string[]>(),
     [browseStatus, setBrowseStatus] = useState(""),
     [queryLoading, setQueryLoading] = useState(false),
+    [matrixLoading, setMatrixLoading] = useState(false),
     [nodeError, setNodeError] = useState(""),
     [pathLabels, setPathLabels] = useState<string[]>([]),
     [inputsCollapsed, setInputsCollapsed] = useState(
@@ -346,6 +312,7 @@ function ResearchPage() {
     [path, setPath] = useState<number[]>([]),
     [turnPath, setTurnPath] = useState<TurnPath>([]),
     [hand, setHand] = useState(""),
+    [comboHand, setComboHand] = useState(""),
     [offset, setOffset] = useState(0),
     [showAll, setShowAll] = useState(false),
     [queryTick, setQueryTick] = useState(0),
@@ -996,7 +963,13 @@ function ResearchPage() {
           ? { turn: null }
           : {}),
       ...(draft.model === "explicit"
-        ? { tree: parseTree(draft.treeText) }
+        ? {
+            tree: parseRiverTree(
+              draft.treeText,
+              centibb(draft.pot),
+              centibb(draft.stack),
+            ),
+          }
         : selected && !routeSession.current
           ? { tree: null }
           : {}),
@@ -1132,6 +1105,7 @@ function ResearchPage() {
     setQuery(undefined);
     setAggregate(undefined);
     setMatrixRows([]);
+    setMatrixLoading(true);
     setHeroRow(undefined);
     setQueryLoading(true);
     const turn =
@@ -1211,6 +1185,7 @@ function ResearchPage() {
           setQueryLoading(false);
           setAggregate(a);
           setMatrixRows(m.items);
+          setMatrixLoading(false);
           if (!heroChosen.current) {
             heroChosen.current = true;
             setHero(
@@ -1224,6 +1199,7 @@ function ResearchPage() {
       .catch((e) => {
         if (active) {
           setQueryLoading(false);
+          setMatrixLoading(false);
           setNodeError(
             String(e).includes("RESOURCE_LIMIT")
               ? "查询暂时繁忙，已保留当前路径，可重新读取。"
@@ -1467,6 +1443,23 @@ function ResearchPage() {
     solution?.queryModel?.startsWith("native-flop")
       ? turnPath
       : path;
+  // Multi-street profiles have no reraises. Matched earlier-street investments
+  // are sunk in potBb; their action amounts start again at zero each street.
+  const multiStreet =
+    solution?.queryModel?.startsWith("native-turn") ||
+    solution?.queryModel?.startsWith("native-flop");
+  const sunkBb = multiStreet && query ? Math.min(...query.node.investedBb) : 0;
+  const sizeContext = query
+    ? {
+        ...query.node,
+        investedBb: query.node.investedBb.map((v) => v - sunkBb),
+      }
+    : undefined;
+  const nodeLabel = (action: string) => label(action, sizeContext);
+  useEffect(
+    () => setComboHand(""),
+    [solution?.ref.contentHash, JSON.stringify(currentPath), player],
+  );
   const originalPath = origin?.original
     ? origin.original.turnPath.length
       ? origin.original.turnPath
@@ -2157,12 +2150,21 @@ function ResearchPage() {
                       />
                     </label>
                     <p className={s.muted}>
-                      每行新增一个进攻路径，父路径在前。例：下注至
-                      5；下一行可写「下注至 5 &gt; 加注至
-                      10」。金额为本街累计投入
-                      bb；全下需写「全下至」。过牌、弃牌、跟注由引擎保留。最多
+                      支持「下注 50%」「下注 150%」和「下注 50% &gt; 加注
+                      75%」。
+                      下注按行动前底池，加注按跟注后底池计算，金额四舍五入到
+                      0.01
+                      bb；恰好达到有效筹码会标为全下，超过时需改用「全下」。
+                      也可写「下注至 5」「加注至 10」，表示本街累计投入 bb。
+                      每行新增一个路径，父路径在前。过牌、弃牌、跟注由引擎保留。最多
                       32 行、每行 12 个行动，不自动合并或缩树。
                     </p>
+                    <button
+                      type="button"
+                      onClick={() => update("treeText", percentageRiverDraft)}
+                    >
+                      填入底池多尺度（含125% / 150% / 200%）
+                    </button>
                   </>
                 ) : (
                   <label>
@@ -2610,11 +2612,11 @@ function ResearchPage() {
                                 { kind: "action", index: i },
                               ]);
                             else setPath([...path, i]);
-                            setPathLabels([...pathLabels, label(a)]);
+                            setPathLabels([...pathLabels, nodeLabel(a)]);
                             setOffset(0);
                           }}
                         >
-                          {label(a)}
+                          {nodeLabel(a)}
                         </button>
                       ))}
                     </div>
@@ -2644,6 +2646,7 @@ function ResearchPage() {
                 {aggregate && (
                   <ActionDistribution
                     values={aggregate.frequencies}
+                    sizeContext={sizeContext}
                     emptyMessage={
                       query?.node.kind === "chance"
                         ? "选择下一张公共牌后继续研究行动。"
@@ -2659,6 +2662,7 @@ function ResearchPage() {
                   <HeroEvChart
                     row={heroRow}
                     actions={query?.node.actions ?? []}
+                    sizeContext={sizeContext}
                   />
                 )}
                 {!queryLoading && query && heroRow && (
@@ -2678,7 +2682,7 @@ function ResearchPage() {
                         {heroRow.allocation
                           .map(
                             (v, i) =>
-                              `${label(query?.node.actions[i] ?? "")} ${pct(v)}`,
+                              `${nodeLabel(query?.node.actions[i] ?? "")} ${pct(v)}`,
                           )
                           .join(" / ")}
                       </span>
@@ -2693,9 +2697,27 @@ function ResearchPage() {
                   selected={hand}
                   onSelect={(value) => {
                     setHand(value);
+                    setComboHand(value);
                     setOffset(0);
                   }}
                 />
+                {comboHand && (
+                  <ComboFrequencyDialog
+                    hand={comboHand}
+                    rows={matrixRows}
+                    actions={query?.node.actions ?? []}
+                    actionNames={(query?.node.actions ?? []).map(nodeLabel)}
+                    board={query?.node.board ?? []}
+                    loading={queryLoading || matrixLoading}
+                    error={nodeError}
+                    onRetry={() => setQueryTick((t) => t + 1)}
+                    onClose={() => setComboHand("")}
+                    onInspect={(combo) => {
+                      setHero(combo);
+                      setComboHand("");
+                    }}
+                  />
+                )}
                 <CardSlots
                   label="Hero观察组合"
                   cards={hero.match(/.{2}/g) ?? []}
@@ -2732,7 +2754,7 @@ function ResearchPage() {
                       <tbody>
                         {heroRow.allocation.map((f, i) => (
                           <tr key={i}>
-                            <td>{label(query?.node.actions[i] ?? "")}</td>
+                            <td>{nodeLabel(query?.node.actions[i] ?? "")}</td>
                             <td>{pct(f)}</td>
                             <td>{bb(heroRow.actionEvBb?.[i] ?? null)}</td>
                           </tr>
@@ -2762,7 +2784,7 @@ function ResearchPage() {
                     </button>
                     {aggregate?.frequencies.map((a) => (
                       <span className={s.stat} key={a.action}>
-                        {label(a.action)} {pct(a.frequency)}
+                        {nodeLabel(a.action)} {pct(a.frequency)}
                       </span>
                     ))}
                   </div>
@@ -2799,7 +2821,7 @@ function ResearchPage() {
                                 ? r.allocation
                                     .map(
                                       (n, i) =>
-                                        `${label(query.node.actions[i])} ${pct(n)}`,
+                                        `${nodeLabel(query.node.actions[i])} ${pct(n)}`,
                                     )
                                     .join(" / ")
                                 : r.availability === "dead"
@@ -2854,7 +2876,7 @@ function ResearchPage() {
                             })
                           }
                         >
-                          保存{label(action)}后的范围
+                          保存{nodeLabel(action)}后的范围
                         </button>
                       ))}
                   </div>

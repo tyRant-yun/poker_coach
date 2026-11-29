@@ -10,6 +10,7 @@ import { handClasses } from "../study/domain";
 import { decisionAdvice, reportSummary } from "./feedback";
 import { StrategyLibrary } from "./StrategyLibrary";
 import { ReviewActionChart } from "./ReviewActionChart";
+import { BotRangeDetails } from "./BotRangeDetails";
 
 const actionName = (name: string) =>
   name === "raise"
@@ -457,6 +458,11 @@ export function AutoReviewPanel({
                         : "按当手Bot策略回放筛选；私牌阻断在联合组合中处理。"
                       : "尚无该Bot的自有动作，当前仍是全组合先验。"}
                   </small>
+                  <BotRangeDetails
+                    key={`${report?.reportId}:${node.sequence}`}
+                    weights={node.botRange.weights}
+                    board={node.board}
+                  />
                 </>
               )}
             </div>

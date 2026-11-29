@@ -311,6 +311,37 @@ export class AutoReviewService {
         ];
         this.store.commit(next);
       }
+      // Legacy reports kept counts only. Read the opponent's exact immutable
+      // input range from their own fixed solution, never from a newer model.
+      for (const node of report.nodes) {
+        if (
+          node.botRange?.status !== "available" ||
+          node.botRange.weights ||
+          !node.solutionId ||
+          node.player === undefined
+        )
+          continue;
+        try {
+          const real = this.store.state.real!;
+          const solution = real.solutions[node.solutionId];
+          const spec = getFixed(real.specs, solution.spec);
+          const range = getFixed(
+            this.store.state.ranges,
+            spec.ranges[1 - node.player],
+          );
+          const weights = Object.fromEntries(
+            Object.entries(range.weights)
+              .filter(([, w]) => w > 0)
+              .map(([c, w]) => [c, w / 10000]),
+          );
+          if (Object.keys(weights).length === node.botRange.positiveCombos) {
+            node.botRange.weights = weights;
+            node.botRange.weightsSource = "fixed-solution";
+          }
+        } catch {
+          /* Missing legacy artifacts remain explicitly unavailable. */
+        }
+      }
       return report;
     }
     const key = `${name}:${input.requestId}`,
@@ -820,7 +851,10 @@ export class AutoReviewService {
     const result = await replayBotRange(context, () => this.cancelled(token));
     if (this.cancelled(token)) return;
     const { weights, ...evidence } = result;
-    node.botRange = evidence;
+    node.botRange =
+      weights && result.status === "available"
+        ? { ...evidence, weights, weightsSource: "policy-replay" }
+        : evidence;
     if (!weights || result.status !== "available")
       throw Error(result.reason ?? "固定Bot条件范围不可用");
     const hero = localHeroPlayer(input);

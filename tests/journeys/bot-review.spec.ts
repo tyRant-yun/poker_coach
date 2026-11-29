@@ -2,6 +2,8 @@ import { test, expect, type APIRequestContext } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import type { HandView } from "../../src/modules/play/domain";
 import type { ReviewReport } from "../../src/modules/play/review";
+import { handClasses } from "../../src/modules/study/domain";
+import { canonicalCombo } from "../../src/modules/play/strategy";
 async function call<T>(
   request: APIRequestContext,
   tool: string,
@@ -76,6 +78,37 @@ test("Bot review shows real multi-size EV charts and range flow, preserves separ
   await expect(panel.getByLabel("Bot范围匹配与筛选")).toContainText(
     "baseline-heuristic/1",
   );
+  const rangePanel = panel.getByLabel("Bot范围匹配与筛选");
+  const rangeToggle = rangePanel.getByText(
+    `展开筛选后的实际范围（${river.botRange!.positiveCombos}组合）`,
+    { exact: true },
+  );
+  await rangeToggle.click();
+  const rangeMatrix = rangePanel.getByLabel("筛选后的13×13牌类范围", {
+    exact: true,
+  });
+  await expect(rangeMatrix.getByRole("button")).toHaveCount(169);
+  const [firstCombo, firstWeight] = Object.entries(river.botRange!.weights!)[0];
+  const h = handClasses.find((h) =>
+    h.combos.some((c) => canonicalCombo(c) === canonicalCombo(firstCombo)),
+  )!;
+  const shownCombo = h.combos.find(
+    (c) => canonicalCombo(c) === canonicalCombo(firstCombo),
+  )!;
+  await rangeMatrix
+    .getByRole("button", { name: new RegExp(`^${h.label}：保留`) })
+    .click();
+  const maxWeight = Math.max(...Object.values(river.botRange!.weights!));
+  const totalWeight = Object.values(river.botRange!.weights!).reduce(
+    (a, b) => a + b,
+    0,
+  );
+  await expect(
+    rangePanel.getByLabel(`${shownCombo} 保留权重`, { exact: true }),
+  ).toHaveText(`${((firstWeight / maxWeight) * 100).toFixed(1)}%`);
+  await expect(
+    rangePanel.getByLabel(`${shownCombo} 本范围占比`, { exact: true }),
+  ).toHaveText(`${((firstWeight / totalWeight) * 100).toFixed(1)}%`);
   await expect(chart.getByText("实际选择", { exact: true })).toBeVisible();
   await expect(chart.getByRole("listitem")).toHaveCount(river.actions!.length);
   await expect(
@@ -109,6 +142,13 @@ test("Bot review shows real multi-size EV charts and range flow, preserves separ
   await panel.getByLabel("Bot范围匹配与筛选").screenshot({
     path: ".artifacts/bot-review-20261129/screenshots/range-mobile.png",
   });
+  mkdirSync(".artifacts/combo-frequency-20261129/screenshots", {
+    recursive: true,
+  });
+  await rangePanel.screenshot({
+    path: ".artifacts/combo-frequency-20261129/screenshots/actual-bot-range-mobile.png",
+  });
+  await rangeToggle.click();
   await panel
     .getByRole("button", { name: "图形深入研究", exact: true })
     .click();

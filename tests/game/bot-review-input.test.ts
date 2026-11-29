@@ -74,7 +74,7 @@ test("Bot river candidates preserve exact raise-to, prior investments and indepe
   const sizes = config.config.tree.lines
     .filter((line) => line.length === 1)
     .map((line) => ("amount" in line[0] ? line[0].amount : 0));
-  assert.deepEqual(sizes, [667, 1000, 1234, 1500, 2000]);
+  assert.deepEqual(sizes, [667, 1000, 1234, 1500, 2000, 2500, 3000, 4000]);
   assert.equal(config.publicBetLock, undefined);
   assert.equal(Object.keys(config.config.ranges[0]).length, 1081);
   for (const [hero, path] of [
@@ -92,6 +92,16 @@ test("Bot river candidates preserve exact raise-to, prior investments and indepe
     assert.equal(c.offset, 700);
     assert.equal(c.chosen.amount, 1900);
     assert.equal(c.config.pot, 3400);
+    const targets = c.config.tree.lines
+      .filter((line) => line.length === c.prefix.length + 1)
+      .map((line) => line.at(-1))
+      .filter((a) => a && "amount" in a)
+      .map((a) => (a && "amount" in a ? a.amount : 0));
+    assert(targets.includes(6000), "125%加注：500待跟注 + 4400跟注后底池×125%");
+    assert(
+      targets.includes(9000),
+      "200%加注使用跟注后底池并裁到有效筹码，而非原底池",
+    );
     assert(
       c.config.tree.lines.some((line) =>
         line.some((a) => "amount" in a && a.amount === 1900),

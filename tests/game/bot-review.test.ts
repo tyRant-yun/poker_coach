@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { DatabaseSync } from "node:sqlite";
 import { setTimeout as wait } from "node:timers/promises";
 import {
   replayBotRange,
@@ -13,6 +14,7 @@ import { DiskStore } from "../../runtime/store.ts";
 import { GameService } from "../../runtime/game/service.ts";
 import { HuWorker } from "../../runtime/bots/registry.ts";
 import type { HandView } from "../../src/modules/play/domain.ts";
+import { canonicalCombo } from "../../src/modules/play/strategy.ts";
 import type { ReviewReport } from "../../src/modules/play/review.ts";
 
 function context(provider: string): BotRangeContext {
@@ -104,6 +106,7 @@ test(
   async () => {
     const directory = mkdtempSync(join(tmpdir(), "bot-review-product-"));
     let service = new AnalysisService(new DiskStore(directory, "local"));
+    let legacyDb: DatabaseSync | undefined;
     async function call<T>(tool: string, input: Record<string, unknown> = {}) {
       const reply = await service.executeAsync(tool, {
         workspaceId: "local",
@@ -162,6 +165,14 @@ test(
       const river = r.nodes.find((n) => n.street === 3 && n.actions);
       assert(river, JSON.stringify(r));
       assert(river.actions!.length >= 4);
+      assert(
+        r.nodes.every(
+          (n) =>
+            n.botRange?.weights &&
+            Object.keys(n.botRange.weights).length ===
+              n.botRange.positiveCombos,
+        ),
+      );
       assert.equal(river.coverage?.source, "bot-policy");
       assert(river.gapBb !== undefined);
       assert(
@@ -200,6 +211,57 @@ test(
         archived.nodes.find((n) => n.sequence === river.sequence)!.solutionId,
         originalSolution,
       );
+      // Represent a real legacy count-only report, while retaining its own fixed solution.
+      const legacy = structuredClone(archived);
+      for (const n of legacy.nodes) {
+        delete n.botRange!.weights;
+        delete n.botRange!.weightsSource;
+      }
+      legacyDb = new DatabaseSync(
+        join(service.store.directory, "hands.sqlite"),
+      );
+      legacyDb
+        .prepare("UPDATE auto_report_history SET document=? WHERE reportId=?")
+        .run(JSON.stringify(legacy), r.reportId!);
+      const recovered = await call<ReviewReport>("game_review_report", {
+        handId: hand.id,
+        reportId: r.reportId,
+      });
+      const recoveredRange = recovered.nodes.find(
+        (n) => n.sequence === river.sequence,
+      )!.botRange!;
+      assert.equal(recoveredRange.weightsSource, "fixed-solution");
+      assert.deepEqual(
+        Object.fromEntries(
+          Object.entries(recoveredRange.weights!).map(([c, w]) => [
+            canonicalCombo(c),
+            w,
+          ]),
+        ),
+        Object.fromEntries(
+          Object.entries(river.botRange!.weights!).map(([c, w]) => [
+            canonicalCombo(c),
+            w,
+          ]),
+        ),
+      );
+      const unchanged = JSON.parse(
+        (
+          legacyDb
+            .prepare(
+              "SELECT document FROM auto_report_history WHERE reportId=?",
+            )
+            .get(r.reportId!) as { document: string }
+        ).document,
+      ) as ReviewReport;
+      assert.equal(
+        unchanged.nodes.find((n) => n.sequence === river.sequence)!.botRange!
+          .weights,
+        undefined,
+        "旧报告仅读取固定范围，不改写历史文档",
+      );
+      legacyDb.close();
+      legacyDb = undefined;
       service.close();
       service = new AnalysisService(new DiskStore(directory, "local"));
       const restored = await call<ReviewReport>("game_review_report", {
@@ -211,7 +273,13 @@ test(
           .rangeHash,
         originalHash,
       );
+      assert.deepEqual(
+        restored.nodes.find((n) => n.sequence === river.sequence)!.botRange!
+          .weights,
+        recoveredRange.weights,
+      );
     } finally {
+      legacyDb?.close();
       service.close();
       assert(directory.startsWith(join(tmpdir(), "bot-review-product-")));
       rmSync(directory, { recursive: true, force: true });

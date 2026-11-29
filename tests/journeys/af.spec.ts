@@ -254,11 +254,14 @@ test("AF FJ02: native flop three-street preset → turn deal → same-solution r
   });
   const actions = page.getByRole("group", { name: "当前节点行动" });
   await actions
-    .getByRole("button", { name: "下注至 1 bb", exact: true })
+    .getByRole("button", { name: "下注至 1 bb · 50%底池", exact: true })
     .click();
   await actions.getByRole("button", { name: "跟注", exact: true }).click();
   await expect(page.getByLabel("合法转牌", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "转牌 3s", exact: true }).click();
+  await expect(
+    actions.getByRole("button", { name: "下注至 1 bb · 25%底池", exact: true }),
+  ).toBeVisible();
   const path = page.getByRole("navigation", { name: "研究行动路径" });
   await expect(path).toContainText("转牌 3s");
   const url = page.url();

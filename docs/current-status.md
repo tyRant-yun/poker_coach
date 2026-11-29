@@ -31,4 +31,6 @@ HU能力指原生两人规则与声明模型；六人剩两人不自动获得等
 
 ## 版本与记录
 
+复盘具体范围展开、花色频率弹窗与125%/150%/200%超池尺度已完成[本轮验收](task-packs/review-range-frequency-2026-11-29.md)；旧固定解保留，新增候选需重分析。
+
 产品通过[组件锁](../components.lock.json)固定Bot/Solver提交与文件指纹；文档提交不自动改变策略版本或求解算法。功能/数值实测见[验证证据](validation.md)，下一步见[开发计划](development-plan.md)。旧“仅Mock”“只河牌”“转牌16组合”等结论只属于其日期对应的[历史记录](archive/README.md)。

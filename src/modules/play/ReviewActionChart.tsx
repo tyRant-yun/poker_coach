@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import type { ReviewNode } from "./review";
 import s from "./ReviewActionChart.module.css";
+import { actionLabel } from "../analysis/action-label";
 
 function actionName(action: string) {
   const amount = /^(bet|raise|all-in|allin)\((\d+)\)$/i.exec(action);
@@ -89,6 +90,7 @@ export function ReviewActionChart({ node }: { node: ReviewNode }) {
       <p id={`${id}-help`} className={s.help}>
         默认把本模型最佳行动设为 0，其余显示相差多少
         bb；切换「行动EV」可看真实正负值。同解频率是该模型采用此行动的比例，并非对手频率或胜率。
+        尺度同时标注底池比例和精确金额；加注比例按跟注后底池计算，受最小加注与有效筹码限制。
       </p>
       {!ready && (
         <p className={s.notice} role="note">
@@ -135,7 +137,19 @@ export function ReviewActionChart({ node }: { node: ReviewNode }) {
               const gap = action.evBb - best;
               const value = values[index];
               const end = Number.isFinite(value) ? position(value) : zero;
-              const name = actionName(action.action);
+              const own =
+                node.heroInvestedBb ??
+                (node.actionAmountOffset !== undefined
+                  ? node.actionAmountOffset / 100
+                  : undefined);
+              const name =
+                own === undefined
+                  ? actionName(action.action)
+                  : actionLabel(action.action, {
+                      potBb: node.potBb,
+                      investedBb: [own, own + node.callBb],
+                      actor: 0,
+                    });
               return (
                 <li
                   key={`${index}-${action.action}`}

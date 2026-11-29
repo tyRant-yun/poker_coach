@@ -2,6 +2,15 @@ import type { ReviewInput } from "../../src/modules/play/review.ts";
 import type { CaseTree } from "../../src/modules/analysis/real-domain.ts";
 import { canonicalCombo } from "../../src/modules/play/strategy.ts";
 import { positions } from "../../src/modules/play/seating.ts";
+export const BOT_RIVER_POT_FRACTIONS = [
+  1 / 3,
+  1 / 2,
+  3 / 4,
+  1,
+  1.25,
+  1.5,
+  2,
+] as const;
 export function localHeroPlayer(input: ReviewInput): 0 | 1 {
   const s = input.snapshot,
     order = positions(s.players),
@@ -70,7 +79,7 @@ export function botRiverConfiguration(
     const min = raise.min! - offset,
       max = Math.min(stack, raise.max! - offset);
     if (min <= max)
-      for (const fraction of [1 / 3, 1 / 2, 3 / 4, 1]) {
+      for (const fraction of BOT_RIVER_POT_FRACTIONS) {
         const desired = pending + Math.round((s.pot + pending) * fraction);
         sizes.add(Math.min(max, Math.max(min, desired)));
       }
@@ -89,7 +98,7 @@ export function botRiverConfiguration(
   // a bounded reraise response. These are declared tree continuations, not Bot locks.
   if (hero === 0 && !pending) {
     const replies = new Set(
-      [1 / 3, 1 / 2, 3 / 4, 1].map((f) =>
+      BOT_RIVER_POT_FRACTIONS.map((f) =>
         Math.min(stack, Math.max(100, Math.round(pot * f))),
       ),
     );

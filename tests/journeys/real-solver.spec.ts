@@ -114,7 +114,7 @@ test("R2 HU: new ranges and nonfixture input → real solve → Hero/full range 
   await page.getByLabel("Hero 具体组合", { exact: true }).fill("AcAd");
   await expect(page.getByText(/权益 100.00%/).first()).toBeVisible();
   await page
-    .getByRole("button", { name: "下注至 6.17 bb", exact: true })
+    .getByRole("button", { name: "下注至 6.17 bb · 50%底池", exact: true })
     .click();
   await expect(page.getByText(/IP 行动/).first()).toBeVisible();
   await page.getByRole("button", { name: "IP", exact: true }).click();
@@ -177,6 +177,177 @@ test("R2 HU: new ranges and nonfixture input → real solve → Hero/full range 
   } finally {
     await client.close();
   }
+});
+
+test("Matrix opens exact combo frequencies and percentage trees include native overbets", async ({
+  page,
+}) => {
+  await page.goto("/solver/real");
+  await page.getByRole("button", { name: "多尺寸与加注", exact: true }).click();
+  await page
+    .getByLabel("作品名称", { exact: true })
+    .fill(`百分比与花色 ${Date.now()}`);
+  await page.getByLabel("有效后手 bb", { exact: true }).fill("50");
+  await page.getByText("范围文本输入", { exact: true }).click();
+  await page
+    .getByLabel("OOP 输入范围", { exact: true })
+    .fill("AcAd:100\nAhAs:50");
+  await page
+    .getByLabel("IP 输入范围", { exact: true })
+    .fill("KhKd:100\n8c8d:100");
+  await page.getByText("行动树设置", { exact: true }).click();
+  await page
+    .getByRole("button", {
+      name: "填入底池多尺度（含125% / 150% / 200%）",
+      exact: true,
+    })
+    .click();
+  await expect(page.getByLabel("下注与加注路径", { exact: true })).toHaveValue(
+    /下注 150%/,
+  );
+  await page
+    .getByLabel("下注与加注路径", { exact: true })
+    .fill(
+      "下注 50%\n下注 125%\n下注 150%\n下注 200%\n下注 50% > 加注 75%\n过牌 > 下注 150%",
+    );
+  await page.getByRole("button", { name: "开始分析", exact: true }).click();
+  const matrix = page.getByLabel("真实结果矩阵", { exact: true });
+  await expect(matrix).toBeVisible();
+  const nodeActions = page.getByRole("group", {
+    name: "当前节点行动",
+    exact: true,
+  });
+  for (const [amount, pct] of [
+    [12.5, 125],
+    [15, 150],
+    [20, 200],
+  ])
+    await expect(
+      nodeActions.getByRole("button", {
+        name: `下注至 ${amount} bb · ${pct}%底池`,
+        exact: true,
+      }),
+    ).toBeVisible();
+  const aa = matrix.getByRole("button", { name: "AA", exact: true });
+  await aa.click();
+  const dialog = page.getByRole("dialog", {
+    name: "AA 的动作频率",
+    exact: true,
+  });
+  await expect(dialog).toBeVisible();
+  const combo = dialog.getByRole("region", {
+    name: "AdAc 组合频率",
+    exact: true,
+  });
+  await expect(
+    combo.getByRole("button", { name: "查看此组合EV", exact: true }),
+  ).toBeVisible();
+  await expect(dialog.getByRole("region")).toHaveCount(6);
+  await expect(
+    dialog.getByRole("region", { name: "AsAd 组合频率", exact: true }),
+  ).toContainText("不在输入范围中");
+  await expect(combo).toContainText("150%底池");
+  const client = await connect();
+  try {
+    const state = await tool<{ solutions: { ref: { id: string } }[] }>(
+      client,
+      "real_workspace_get",
+    );
+    const q = await tool<{
+      node: { actions: string[] };
+      items: { allocation: number[] }[];
+    }>(client, "real_solution_query", {
+      solutionId: state.solutions.at(-1)!.ref.id,
+      player: 0,
+      combos: ["AcAd"],
+    });
+    for (const f of q.items[0].allocation)
+      await expect(
+        combo.getByText(`${(f * 100).toFixed(1)}%`, { exact: true }).first(),
+      ).toBeVisible();
+  } finally {
+    await client.close();
+  }
+  mkdirSync(".artifacts/combo-frequency-20261129/screenshots", {
+    recursive: true,
+  });
+  await dialog.screenshot({
+    path: ".artifacts/combo-frequency-20261129/screenshots/combo-desktop.png",
+  });
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(aa).toBeFocused();
+  await aa.click();
+  await combo
+    .getByRole("button", { name: "查看此组合EV", exact: true })
+    .click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByLabel("Hero行动EV图", { exact: true })).toBeVisible();
+  const heroInput = page.getByLabel("Hero 具体组合", { exact: true });
+  // Input can stay inside its collapsed details; verify the selected value directly.
+  await expect(heroInput).toHaveValue("AdAc");
+  await matrix.getByRole("button", { name: "JJ", exact: true }).click();
+  const jj = page.getByRole("dialog", { name: "JJ 的动作频率", exact: true });
+  await expect(
+    jj.getByRole("region", { name: "JsJc 组合频率", exact: true }),
+  ).toContainText("与公共牌冲突");
+  await jj
+    .getByRole("button", { name: "关闭组合频率弹窗", exact: true })
+    .click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  let failOnce = true;
+  let releaseFailure: (() => void) | undefined;
+  const failureGate = new Promise<void>((resolve) => {
+    releaseFailure = resolve;
+  });
+  await page.route("**/api/analysis/call", async (route) => {
+    const data = route.request().postDataJSON();
+    if (
+      failOnce &&
+      data?.tool === "real_solution_query" &&
+      data.input?.hand === "AA"
+    ) {
+      failOnce = false;
+      await failureGate;
+      await route.fulfill({
+        status: 503,
+        json: {
+          ok: false,
+          code: "NOT_FOUND",
+          message: "controlled read failure",
+        },
+      });
+    } else await route.continue();
+  });
+  await aa.click();
+  await expect(dialog.getByRole("status")).toContainText("正在读取");
+  await expect(dialog.getByRole("region")).toHaveCount(0);
+  releaseFailure!();
+  await expect(dialog.getByRole("alert")).toContainText(
+    "controlled read failure",
+  );
+  await dialog
+    .getByRole("button", { name: "重新读取组合频率", exact: true })
+    .click();
+  await expect(combo).toBeVisible();
+  await dialog.screenshot({
+    path: ".artifacts/combo-frequency-20261129/screenshots/combo-mobile.png",
+  });
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  );
+  await page.mouse.click(1, 1);
+  await expect(dialog).toHaveCount(0);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await nodeActions
+    .getByRole("button", { name: "下注至 5 bb · 50%底池", exact: true })
+    .click();
+  await expect(
+    nodeActions.getByRole("button", {
+      name: "加注至 20 bb · 75%跟注后底池",
+      exact: true,
+    }),
+  ).toBeVisible();
 });
 
 test("R2 dual entry: UI → MCP revision → UI takeover, and concurrent edits preserve draft", async ({

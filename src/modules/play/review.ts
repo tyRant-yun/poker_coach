@@ -6,6 +6,8 @@ import type { EvaluationCoverage } from "./feedback";
 export type RangeProfile = "tight" | "standard" | "wide";
 export type ReviewTarget = "bot" | "reference";
 export type BotRangeEvidence = {
+  weights?: Record<string, number>;
+  weightsSource?: "policy-replay" | "fixed-solution";
   provider: string;
   status: "available" | "unavailable";
   sourceHash?: string;
@@ -31,6 +33,7 @@ export type ReviewInput = {
   chosen: GameAction;
 };
 export type ReviewNode = {
+  heroInvestedBb?: number;
   botRange?: BotRangeEvidence;
   actionAmountOffset?: number;
   analysisLabels?: string[];
@@ -153,6 +156,7 @@ export function nodeFacts(input: ReviewInput): ReviewNode {
     marked: s.marks.includes(input.sequence),
     board: s.board,
     potBb: s.pot / 100,
+    heroInvestedBb: s.bets[s.hero] / 100,
     callBb: call / 100,
     requiredEquity: call > 0 ? call / (s.pot + call) : null,
     betPotFraction:
