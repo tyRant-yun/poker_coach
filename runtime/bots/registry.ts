@@ -6,6 +6,12 @@ import { botRequestSchema, botReplySchema } from "../../contracts/bot.ts";
 import type { BotRequest, BotReply } from "../../contracts/bot.ts";
 import { baselineAction } from "./baseline.ts";
 import { hash } from "../store.ts";
+import {
+  sixmaxId,
+  sixmaxAdapterDir,
+  sixmaxPackageDir,
+  verifySixmaxPackage,
+} from "./sixmax-package.ts";
 const packageDir = resolve(".data/bots/hu-v2.2.2-m1");
 const source = JSON.parse(
   readFileSync(resolve("engines/bot/source.json"), "utf8"),
@@ -36,6 +42,13 @@ export function botCatalog() {
           hash(readFileSync(join(packageDir, p))) === h,
       );
   } catch {}
+  let sixmaxAvailable = false;
+  try {
+    verifySixmaxPackage();
+    sixmaxAvailable = existsSync(python());
+  } catch {
+    /* A damaged bundle is unavailable before any strategy executes. */
+  }
   return [
     {
       id: "baseline-heuristic/1",
@@ -57,10 +70,26 @@ export function botCatalog() {
         ? "固定本地候选；局部行为有验证，整体强度未证明"
         : "运行 npm run bot:setup 安装固定本地候选",
     },
+    {
+      id: sixmaxId,
+      name: "六人 Bot 0.2",
+      version: "0.2.0",
+      tableSizes: [6],
+      available: sixmaxAvailable,
+      status: "experimental",
+      description: sixmaxAvailable
+        ? "100BB无抽水；固定基础对手门通过，整体强度未认证"
+        : "六人Bot包或Python运行环境未就绪",
+    },
   ];
 }
 export class HuWorker {
-  constructor(private command?: { binary: string; args: string[] }) {}
+  constructor(
+    private command?: { binary: string; args: string[] },
+    private provider:
+      | "hu-v2.2.2-experimental"
+      | typeof sixmaxId = "hu-v2.2.2-experimental",
+  ) {}
   private child?: ChildProcessWithoutNullStreams;
   private ready?: Promise<void>;
   private pending?: {
@@ -71,10 +100,14 @@ export class HuWorker {
   };
   async start() {
     if (this.ready) return this.ready;
-    if (!botCatalog()[1].available) throw Error("HU Bot发行包未安装或校验失败");
+    if (!botCatalog().find((b) => b.id === this.provider)?.available)
+      throw Error("Bot发行包未安装或校验失败");
     const child = spawn(
       this.command?.binary ?? python(),
-      this.command?.args ?? ["-u", "engines/bot/worker.py", packageDir],
+      this.command?.args ??
+        (this.provider === sixmaxId
+          ? ["-B", "-u", join(sixmaxAdapterDir, "worker.py"), sixmaxPackageDir]
+          : ["-u", "engines/bot/worker.py", packageDir]),
       {
         windowsHide: true,
         stdio: ["pipe", "pipe", "pipe"],
@@ -89,6 +122,7 @@ export class HuWorker {
       }, 5000);
       let frameBytes = 0;
       child.stdout.on("data", (bytes: Buffer) => {
+        if (this.child !== child) return;
         for (const byte of bytes) {
           frameBytes = byte === 10 ? 0 : frameBytes + 1;
           if (frameBytes > 16384) {
@@ -99,13 +133,15 @@ export class HuWorker {
         }
       });
       createInterface({ input: child.stdout }).on("line", (line) => {
+        if (this.child !== child) return;
         try {
           if (Buffer.byteLength(line) > 16384) throw Error("Bot响应超限");
           const r = JSON.parse(line);
           if (r.ready === true) {
             if (
-              r.contract !== "riverline-bot/1" ||
-              r.source !== "hu-v2.2.2-experimental"
+              !["riverline-bot/1", "riverline-bot/2"].includes(r.contract) ||
+              r.source !== this.provider ||
+              (this.provider === sixmaxId && r.contract !== "riverline-bot/2")
             )
               throw Error("Bot预热合同或来源不符");
             clearTimeout(timer);
@@ -122,7 +158,8 @@ export class HuWorker {
             return;
           }
           const result = botReplySchema.parse(r.reply);
-          if (result.requestId !== p.id) throw Error("Bot响应身份不匹配");
+          if (result.requestId !== p.id || result.source !== this.provider)
+            throw Error("Bot响应身份或来源不匹配");
           clearTimeout(p.timer);
           this.pending = undefined;
           p.resolve(result);
@@ -171,12 +208,22 @@ export class HuWorker {
     this.ready = undefined;
   }
 }
+export class SixmaxWorker extends HuWorker {
+  constructor(command?: { binary: string; args: string[] }) {
+    super(command, sixmaxId);
+  }
+}
 export class BotRegistry {
   constructor(
     private hu: Pick<HuWorker, "start" | "decide" | "close"> = new HuWorker(),
+    private sixmax: Pick<
+      HuWorker,
+      "start" | "decide" | "close"
+    > = new SixmaxWorker(),
   ) {}
   async warm(id: string) {
     if (id === "hu-v2.2.2-experimental") await this.hu.start();
+    if (id === sixmaxId) await this.sixmax.start();
   }
   async decide(id: string, raw: BotRequest) {
     const input = botRequestSchema.parse(raw),
@@ -188,10 +235,21 @@ export class BotRegistry {
         elapsedMs: performance.now() - start,
       };
     try {
-      if (id !== "hu-v2.2.2-experimental" || input.originPlayers !== 2)
-        throw Error("不支持的Bot桌型");
-      const result = await this.hu.decide(input);
       if (
+        (id === "hu-v2.2.2-experimental" && input.originPlayers !== 2) ||
+        (id === sixmaxId &&
+          (input.originPlayers !== 6 ||
+            input.contract !== "riverline-bot/2" ||
+            input.startingStacks?.some((s) => s !== 10000))) ||
+        !["hu-v2.2.2-experimental", sixmaxId].includes(id)
+      )
+        throw Error("不支持的Bot桌型或深度");
+      const result = await (id === sixmaxId ? this.sixmax : this.hu).decide(
+        input,
+      );
+      if (
+        result.requestId !== input.requestId ||
+        result.source !== id ||
         result.handId !== input.handId ||
         result.revision !== input.revision ||
         result.sequence !== input.sequence
@@ -231,5 +289,6 @@ export class BotRegistry {
   }
   close() {
     this.hu.close();
+    this.sixmax.close();
   }
 }

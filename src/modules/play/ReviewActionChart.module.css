@@ -1,0 +1,274 @@
+.chart {
+  --chart-ink: #172638;
+  --chart-muted: #526478;
+  --chart-accent: #17604e;
+  margin: 18px 0;
+  min-width: 0;
+  color: var(--chart-ink);
+}
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.heading h4 {
+  margin: 0;
+  font-size: 15px;
+}
+.switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 3px;
+  margin: 0;
+  min-width: 0;
+  border: 1px solid #cbd3dd;
+  border-radius: 8px;
+  background: #f2f5f7;
+}
+.switch label {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  padding: 6px 8px;
+  border-radius: 5px;
+  cursor: pointer;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--chart-muted);
+}
+.switch label.active {
+  background: #fff;
+  color: var(--chart-accent);
+  box-shadow: 0 1px 3px #1726381a;
+  font-weight: 600;
+}
+.switch input {
+  margin: 0;
+  accent-color: var(--chart-accent);
+}
+.switch label:focus-within {
+  outline: 2px solid #226cbb;
+  outline-offset: 2px;
+}
+.chart .help,
+.chart .scope {
+  color: var(--chart-muted);
+  font-size: 12px;
+  line-height: 1.65;
+  margin: 10px 0;
+}
+.chart .notice {
+  margin: 10px 0;
+  padding: 8px 10px;
+  background: #fff5df;
+  border-left: 3px solid #a56b10;
+  color: #78500d;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.columnHead,
+.axisRow,
+.row {
+  display: grid;
+  grid-template-columns: minmax(125px, 1fr) minmax(0, 2fr) minmax(74px, 0.65fr);
+  gap: 12px;
+}
+.columnHead {
+  padding: 12px 10px 0;
+  color: var(--chart-muted);
+  font-size: 12px;
+}
+.axisRow {
+  padding: 6px 10px 2px;
+}
+.axisLabel {
+  display: none;
+}
+.axis {
+  position: relative;
+  grid-column: 2;
+  width: 100%;
+  height: 25px;
+  color: var(--chart-muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.axis::after {
+  content: "";
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  bottom: 3px;
+  border-bottom: 1px solid #cbd3dd;
+}
+.axisMin,
+.axisMax,
+.axisZero {
+  position: absolute;
+  top: 0;
+}
+.axisMin {
+  left: 4%;
+}
+.axisMax {
+  right: 4%;
+}
+.axisZero {
+  transform: translateX(-50%);
+}
+.rows {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.row {
+  align-items: center;
+  padding: 12px 10px;
+  border: 1px solid transparent;
+  border-bottom-color: #e3e9ee;
+  border-radius: 7px;
+}
+.row.chosen {
+  background: #f0f8f5;
+  border-color: #a8cfc2;
+}
+.action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 7px;
+  min-width: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.badge {
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--chart-accent);
+  background: #dceee6;
+  border-radius: 4px;
+  padding: 2px 5px;
+}
+.ev {
+  min-width: 0;
+}
+.values {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 3px 8px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.6;
+}
+.values span {
+  color: var(--chart-muted);
+}
+.bar {
+  display: block;
+  width: 100%;
+  height: 22px;
+  overflow: visible;
+}
+.track {
+  fill: #e1e8ed;
+}
+.evFill,
+.endpoint {
+  fill: #3a7184;
+}
+.chosen .evFill,
+.chosen .endpoint {
+  fill: var(--chart-accent);
+}
+.zero {
+  stroke: #526478;
+  stroke-width: 0.6;
+  vector-effect: non-scaling-stroke;
+}
+.frequency {
+  display: grid;
+  gap: 7px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.frequencyLabel {
+  display: none;
+  color: var(--chart-muted);
+}
+.frequencyTrack {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #e1e8ed;
+}
+.frequencyTrack > span {
+  display: block;
+  height: 100%;
+  background: #728698;
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+@media (max-width: 620px) {
+  .heading {
+    align-items: stretch;
+  }
+  .switch {
+    width: 100%;
+  }
+  .switch label {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-height: 30px;
+  }
+  .columnHead {
+    display: none;
+  }
+  .axisRow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 82px;
+    gap: 4px 14px;
+    padding-top: 10px;
+  }
+  .axisLabel {
+    grid-column: 1 / -1;
+    display: block;
+    color: var(--chart-muted);
+    font-size: 12px;
+  }
+  .axis {
+    grid-column: 1;
+  }
+  .row {
+    grid-template-columns: minmax(0, 1fr) 82px;
+    gap: 9px 14px;
+  }
+  .action {
+    grid-column: 1 / -1;
+  }
+  .frequencyLabel {
+    display: inline;
+  }
+  .frequency {
+    align-self: end;
+    padding-bottom: 7px;
+    font-size: 11px;
+  }
+  .values {
+    display: grid;
+    gap: 0;
+  }
+}

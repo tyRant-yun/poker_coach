@@ -1,0 +1,955 @@
+{
+  "date": "2026-11-27",
+  "status": "initial-bounded-model-accepted",
+  "profile": "hu-flop/6",
+  "solverComponentCommit": "2080e4864ff4e69fd1b22e77a505bfa70189b49f",
+  "openCall": {
+    "inputHash": "7cbd4cd53de9576c441b1917b350f4c9b06e67a6f999b39bd814ead3e1f348f6",
+    "binaryHash": "52decb159a8dc8a9048bf10277db4b751d3788252168224c81c9e8c40e48cb61",
+    "nativeHash": "370992a52be1f13b5bcdd8cdf1ca3299390c4c9fdd76794a22c2cb4699993b61",
+    "nativeBytes": 807982598,
+    "handCounts": [
+      1176,
+      1176
+    ],
+    "iterations": 290,
+    "quality": "target-met",
+    "nashConvBb": 0.004808616638183594,
+    "elapsedMs": 397586,
+    "estimatedBytes": 1734630688
+  },
+  "journey": {
+    "sameSolution": true,
+    "originalDecisionRestored": true,
+    "restartAndSourceHistory": true,
+    "measurements": [
+      {
+        "street": 1,
+        "sequence": 2,
+        "turnPath": [],
+        "gapBb": 0,
+        "rangeHash": "0722548df2ff0f2b719eac56ab02964b009cd0b29c88fa529e89c14fb69bb818"
+      },
+      {
+        "street": 2,
+        "sequence": 4,
+        "turnPath": [
+          {
+            "kind": "action",
+            "index": 0
+          },
+          {
+            "kind": "action",
+            "index": 0
+          },
+          {
+            "kind": "deal",
+            "card": "3s"
+          }
+        ],
+        "gapBb": 0,
+        "rangeHash": "0722548df2ff0f2b719eac56ab02964b009cd0b29c88fa529e89c14fb69bb818"
+      },
+      {
+        "street": 3,
+        "sequence": 6,
+        "turnPath": [
+          {
+            "kind": "action",
+            "index": 0
+          },
+          {
+            "kind": "action",
+            "index": 0
+          },
+          {
+            "kind": "deal",
+            "card": "3s"
+          },
+          {
+            "kind": "action",
+            "index": 0
+          },
+          {
+            "kind": "action",
+            "index": 0
+          },
+          {
+            "kind": "deal",
+            "card": "4s"
+          }
+        ],
+        "gapBb": 0,
+        "rangeHash": "0722548df2ff0f2b719eac56ab02964b009cd0b29c88fa529e89c14fb69bb818"
+      }
+    ]
+  },
+  "sourceCoverage": [
+    {
+      "depth": 100,
+      "name": "limp",
+      "status": "full-range-native-preflight",
+      "packHash": "ae17bb975df86e5177f1fbedab36a92dddbc832dc26632c872a2f4998ab0a28c",
+      "rangeHash": "389f28fac4c91ec6bd9b4028820c0151b6d1eef98237af9766eb5c62f0d39281",
+      "counts": [
+        1176,
+        1176
+      ],
+      "estimatedBytes": 1734630688,
+      "pot": 200,
+      "stack": 9900
+    },
+    {
+      "depth": 100,
+      "name": "open-call",
+      "status": "full-range-native-preflight",
+      "packHash": "ae17bb975df86e5177f1fbedab36a92dddbc832dc26632c872a2f4998ab0a28c",
+      "rangeHash": "0722548df2ff0f2b719eac56ab02964b009cd0b29c88fa529e89c14fb69bb818",
+      "counts": [
+        1176,
+        1176
+      ],
+      "estimatedBytes": 1734630688,
+      "pot": 500,
+      "stack": 9750
+    },
+    {
+      "depth": 100,
+      "name": "3bet",
+      "status": "full-range-native-preflight",
+      "packHash": "ae17bb975df86e5177f1fbedab36a92dddbc832dc26632c872a2f4998ab0a28c",
+      "rangeHash": "3382c2c195b24f229158438a81854ab75db36652a88357a4f2a3cc1bc2c1df9f",
+      "counts": [
+        1176,
+        1176
+      ],
+      "estimatedBytes": 1734630688,
+      "pot": 2000,
+      "stack": 9000
+    },
+    {
+      "depth": 100,
+      "name": "4bet",
+      "status": "full-range-native-preflight",
+      "packHash": "ae17bb975df86e5177f1fbedab36a92dddbc832dc26632c872a2f4998ab0a28c",
+      "rangeHash": "0c76d43ad08e7592f9d3abfdb870b6930c6c5b1bec215c2bcc0a940039269ea4",
+      "counts": [
+        1176,
+        1176
+      ],
+      "estimatedBytes": 1734630688,
+      "pot": 4400,
+      "stack": 7800
+    },
+    {
+      "depth": 50,
+      "name": "limp",
+      "status": "full-range-native-preflight",
+      "packHash": "02d9d965369f020b9f59e31b6de26752474be84e830eaa6a0c5830c3450b7330",
+      "rangeHash": "6108f92f6637769736f63237533d08d30a31f2445ddc5c4f433095daaf9a1b62",
+      "counts": [
+        1176,
+        1176
+      ],
+      "estimatedBytes": 1734630688,
+      "pot": 200,
+      "stack": 4900
+    },
+    {
+      "depth": 50,
+      "name": "open-call",
+      "status": "full-range-native-preflight",
+      "packHash": "02d9d965369f020b9f59e31b6de26752474be84e830eaa6a0c5830c3450b7330",
+      "rangeHash": "128b2213214110af0e819617f84e8329839bc058b51377de9f1a2478a620a50c",
+      "counts": [
+        1176,
+        1176
+      ],
+      "estimatedBytes": 1734630688,
+      "pot": 500,
+      "stack": 4750
+    },
+    {
+      "depth": 50,
+      "name": "3bet",
+      "status": "full-range-native-preflight",
+      "packHash": "02d9d965369f020b9f59e31b6de26752474be84e830eaa6a0c5830c3450b7330",
+      "rangeHash": "6996ede68baf8e85c215c5f93f09cb56c130637c3ef97598c70a6ab8430db778",
+      "counts": [
+        1176,
+        1176
+      ],
+      "estimatedBytes": 1734630688,
+      "pot": 2000,
+      "stack": 4000
+    },
+    {
+      "depth": 50,
+      "name": "4bet",
+      "status": "quality-insufficient",
+      "packHash": "02d9d965369f020b9f59e31b6de26752474be84e830eaa6a0c5830c3450b7330"
+    },
+    {
+      "depth": 30,
+      "name": "limp",
+      "status": "full-range-native-preflight",
+      "packHash": "e96d776d16a358e9503414d6f4608f1c36a74547c0323c08c189863d04044fb5",
+      "rangeHash": "93e48c70d49c37bf9b59d14be215cee669e42b6090c16dd50e1b9a93618f53af",
+      "counts": [
+        1176,
+        1176
+      ],
+      "estimatedBytes": 1734630688,
+      "pot": 200,
+      "stack": 2900
+    },
+    {
+      "depth": 30,
+      "name": "open-call",
+      "status": "full-range-native-preflight",
+      "packHash": "e96d776d16a358e9503414d6f4608f1c36a74547c0323c08c189863d04044fb5",
+      "rangeHash": "8a4d3db3b19973beaef3c3a1f71000c99d8c96c64066a224b3cfa01174abb8c0",
+      "counts": [
+        1176,
+        1176
+      ],
+      "estimatedBytes": 1734630688,
+      "pot": 500,
+      "stack": 2750
+    },
+    {
+      "depth": 30,
+      "name": "3bet",
+      "status": "full-range-native-preflight",
+      "packHash": "e96d776d16a358e9503414d6f4608f1c36a74547c0323c08c189863d04044fb5",
+      "rangeHash": "b2a091fab56f7f6f94f11432a9b4ee130177c7691cbc4e868f1481de8893c9f9",
+      "counts": [
+        1176,
+        1176
+      ],
+      "estimatedBytes": 1734630688,
+      "pot": 2000,
+      "stack": 2000
+    },
+    {
+      "depth": 30,
+      "name": "4bet",
+      "status": "all-in-no-postflop-decision",
+      "packHash": "e96d776d16a358e9503414d6f4608f1c36a74547c0323c08c189863d04044fb5"
+    },
+    {
+      "depth": 20,
+      "name": "limp",
+      "status": "full-range-native-preflight",
+      "packHash": "0c4813119f7f69c4eb3fdfb2dcd56b63c1385185c1d05c17e65047c2e245aeaa",
+      "rangeHash": "15801b2b4be645902aaef80232f9ca14fe8ea1ffc7e45a5beda19a755a7fb735",
+      "counts": [
+        1176,
+        1176
+      ],
+      "estimatedBytes": 1734630688,
+      "pot": 200,
+      "stack": 1900
+    },
+    {
+      "depth": 20,
+      "name": "open-call",
+      "status": "full-range-native-preflight",
+      "packHash": "0c4813119f7f69c4eb3fdfb2dcd56b63c1385185c1d05c17e65047c2e245aeaa",
+      "rangeHash": "73982bd22da817d70649490d6ceac0c027d668109ae0d1d1ab7cf0e6fbc1106d",
+      "counts": [
+        1176,
+        1176
+      ],
+      "estimatedBytes": 1734630688,
+      "pot": 500,
+      "stack": 1750
+    },
+    {
+      "depth": 20,
+      "name": "3bet",
+      "status": "full-range-native-preflight",
+      "packHash": "0c4813119f7f69c4eb3fdfb2dcd56b63c1385185c1d05c17e65047c2e245aeaa",
+      "rangeHash": "db1e9d4262ee0431450fd3999f3d839bfe93c7e99b120b26c114c82c35aa11a5",
+      "counts": [
+        1176,
+        1176
+      ],
+      "estimatedBytes": 1734630688,
+      "pot": 2000,
+      "stack": 1000
+    },
+    {
+      "depth": 20,
+      "name": "4bet",
+      "status": "all-in-no-postflop-decision",
+      "packHash": "0c4813119f7f69c4eb3fdfb2dcd56b63c1385185c1d05c17e65047c2e245aeaa"
+    }
+  ],
+  "checks": {
+    "state": 105,
+    "gameAndNative": 77,
+    "mcp": 10,
+    "browser": 8,
+    "rust": 17,
+    "frozenSchemas": 15,
+    "components": 71
+  },
+  "limits": [
+    "Approximate Leafnet preflop source; not full poker GTO.",
+    "One fixed bet per player per street, no raises.",
+    "Preflop source EV and the re-solved flop game are different value models; do not sum their gaps.",
+    "Whole-workspace JSON export over its bounded size fails explicitly; keep the local data directory for large native artifacts."
+  ],
+  "verifiedOn": "2026-11-28",
+  "potRuns": [
+    {
+      "name": "3bet",
+      "stackBb": 100,
+      "packHash": "ae17bb975df86e5177f1fbedab36a92dddbc832dc26632c872a2f4998ab0a28c",
+      "rangeHash": "3382c2c195b24f229158438a81854ab75db36652a88357a4f2a3cc1bc2c1df9f",
+      "inputHash": "3490baf71af98cd021a3b0347adbfd9f3946e6584522e2ff73b975d8e9540dd1",
+      "binaryHash": "52decb159a8dc8a9048bf10277db4b751d3788252168224c81c9e8c40e48cb61",
+      "nativeHash": "5b15c177f6d13a0c971a2fb58cc246e384f59198d3bd014ed1ffa5f2d2543143",
+      "nativeBytes": 807982598,
+      "handCounts": [
+        1176,
+        1176
+      ],
+      "iterations": 200,
+      "quality": "target-met",
+      "nashConvBb": 0.019518661499023437,
+      "elapsedMs": 310041,
+      "estimatedBytes": 1734630688
+    },
+    {
+      "name": "4bet",
+      "stackBb": 100,
+      "packHash": "ae17bb975df86e5177f1fbedab36a92dddbc832dc26632c872a2f4998ab0a28c",
+      "rangeHash": "0c76d43ad08e7592f9d3abfdb870b6930c6c5b1bec215c2bcc0a940039269ea4",
+      "inputHash": "2292da10f43fb52e653cbbecf79b5831c9376bb8cb1095d1f120822c42306216",
+      "binaryHash": "52decb159a8dc8a9048bf10277db4b751d3788252168224c81c9e8c40e48cb61",
+      "nativeHash": "a80f7b121ca81f2bb725953e02f8f55d46d455f7e96376a8bd8e46967a81b681",
+      "nativeBytes": 807982598,
+      "handCounts": [
+        1176,
+        1176
+      ],
+      "iterations": 370,
+      "quality": "target-met",
+      "nashConvBb": 0.0437957763671875,
+      "elapsedMs": 513497,
+      "estimatedBytes": 1734630688
+    },
+    {
+      "name": "limp",
+      "stackBb": 100,
+      "packHash": "ae17bb975df86e5177f1fbedab36a92dddbc832dc26632c872a2f4998ab0a28c",
+      "rangeHash": "389f28fac4c91ec6bd9b4028820c0151b6d1eef98237af9766eb5c62f0d39281",
+      "inputHash": "527cee5309f265cce2c5354306f9c9979aedca9ee2ad06135af88c9b37953331",
+      "binaryHash": "52decb159a8dc8a9048bf10277db4b751d3788252168224c81c9e8c40e48cb61",
+      "nativeHash": "9911ca207e58121d1315678b03bfd5e355e3f08ca7355ec2fc349ccf89c4f0d6",
+      "nativeBytes": 807915294,
+      "handCounts": [
+        1176,
+        1176
+      ],
+      "iterations": 270,
+      "quality": "target-met",
+      "nashConvBb": 0.0019297599792480469,
+      "elapsedMs": 403365,
+      "estimatedBytes": 1734630688
+    }
+  ],
+  "potJourneys": [
+    {
+      "potName": "3bet",
+      "sourceHash": "ae17bb975df86e5177f1fbedab36a92dddbc832dc26632c872a2f4998ab0a28c",
+      "sameSolution": true,
+      "counts": [
+        1176,
+        1176
+      ],
+      "originalDecisionRestored": true,
+      "restart": true,
+      "decisions": [
+        {
+          "street": 1,
+          "sequence": 3,
+          "turnPath": [],
+          "gapBb": 0,
+          "rangeHash": "3382c2c195b24f229158438a81854ab75db36652a88357a4f2a3cc1bc2c1df9f"
+        },
+        {
+          "street": 2,
+          "sequence": 5,
+          "turnPath": [
+            {
+              "kind": "action",
+              "index": 0
+            },
+            {
+              "kind": "action",
+              "index": 0
+            },
+            {
+              "kind": "deal",
+              "card": "3s"
+            }
+          ],
+          "gapBb": 0,
+          "rangeHash": "3382c2c195b24f229158438a81854ab75db36652a88357a4f2a3cc1bc2c1df9f"
+        },
+        {
+          "street": 3,
+          "sequence": 7,
+          "turnPath": [
+            {
+              "kind": "action",
+              "index": 0
+            },
+            {
+              "kind": "action",
+              "index": 0
+            },
+            {
+              "kind": "deal",
+              "card": "3s"
+            },
+            {
+              "kind": "action",
+              "index": 0
+            },
+            {
+              "kind": "action",
+              "index": 0
+            },
+            {
+              "kind": "deal",
+              "card": "4s"
+            }
+          ],
+          "gapBb": 0,
+          "rangeHash": "3382c2c195b24f229158438a81854ab75db36652a88357a4f2a3cc1bc2c1df9f"
+        }
+      ]
+    },
+    {
+      "potName": "4bet",
+      "sourceHash": "ae17bb975df86e5177f1fbedab36a92dddbc832dc26632c872a2f4998ab0a28c",
+      "sameSolution": true,
+      "counts": [
+        1176,
+        1176
+      ],
+      "originalDecisionRestored": true,
+      "restart": true,
+      "decisions": [
+        {
+          "street": 1,
+          "sequence": 4,
+          "turnPath": [],
+          "gapBb": 0,
+          "rangeHash": "0c76d43ad08e7592f9d3abfdb870b6930c6c5b1bec215c2bcc0a940039269ea4"
+        },
+        {
+          "street": 2,
+          "sequence": 6,
+          "turnPath": [
+            {
+              "kind": "action",
+              "index": 0
+            },
+            {
+              "kind": "action",
+              "index": 0
+            },
+            {
+              "kind": "deal",
+              "card": "3s"
+            }
+          ],
+          "gapBb": 3.833476562499996,
+          "rangeHash": "0c76d43ad08e7592f9d3abfdb870b6930c6c5b1bec215c2bcc0a940039269ea4"
+        },
+        {
+          "street": 3,
+          "sequence": 8,
+          "turnPath": [
+            {
+              "kind": "action",
+              "index": 0
+            },
+            {
+              "kind": "action",
+              "index": 0
+            },
+            {
+              "kind": "deal",
+              "card": "3s"
+            },
+            {
+              "kind": "action",
+              "index": 0
+            },
+            {
+              "kind": "action",
+              "index": 0
+            },
+            {
+              "kind": "deal",
+              "card": "4s"
+            }
+          ],
+          "gapBb": 0,
+          "rangeHash": "0c76d43ad08e7592f9d3abfdb870b6930c6c5b1bec215c2bcc0a940039269ea4"
+        }
+      ]
+    },
+    {
+      "potName": "limp",
+      "sourceHash": "ae17bb975df86e5177f1fbedab36a92dddbc832dc26632c872a2f4998ab0a28c",
+      "sameSolution": true,
+      "counts": [
+        1176,
+        1176
+      ],
+      "originalDecisionRestored": true,
+      "restart": true,
+      "decisions": [
+        {
+          "street": 1,
+          "sequence": 2,
+          "turnPath": [],
+          "gapBb": 0,
+          "rangeHash": "389f28fac4c91ec6bd9b4028820c0151b6d1eef98237af9766eb5c62f0d39281"
+        },
+        {
+          "street": 2,
+          "sequence": 4,
+          "turnPath": [
+            {
+              "kind": "action",
+              "index": 0
+            },
+            {
+              "kind": "action",
+              "index": 0
+            },
+            {
+              "kind": "deal",
+              "card": "3s"
+            }
+          ],
+          "gapBb": 0,
+          "rangeHash": "389f28fac4c91ec6bd9b4028820c0151b6d1eef98237af9766eb5c62f0d39281"
+        },
+        {
+          "street": 3,
+          "sequence": 6,
+          "turnPath": [
+            {
+              "kind": "action",
+              "index": 0
+            },
+            {
+              "kind": "action",
+              "index": 0
+            },
+            {
+              "kind": "deal",
+              "card": "3s"
+            },
+            {
+              "kind": "action",
+              "index": 0
+            },
+            {
+              "kind": "action",
+              "index": 0
+            },
+            {
+              "kind": "deal",
+              "card": "4s"
+            }
+          ],
+          "gapBb": 0,
+          "rangeHash": "389f28fac4c91ec6bd9b4028820c0151b6d1eef98237af9766eb5c62f0d39281"
+        }
+      ]
+    }
+  ],
+  "shortDepthRuns": [
+    {
+      "stackBb": 50,
+      "name": "open-call",
+      "packHash": "02d9d965369f020b9f59e31b6de26752474be84e830eaa6a0c5830c3450b7330",
+      "rangeHash": "128b2213214110af0e819617f84e8329839bc058b51377de9f1a2478a620a50c",
+      "inputHash": "54aac73d51830623744a1d57f7bb09d57d5cc6b8641de01b11f0ec7b04b9a8cd",
+      "binaryHash": "52decb159a8dc8a9048bf10277db4b751d3788252168224c81c9e8c40e48cb61",
+      "nativeHash": "707db88d38c7ab0aba028e9d71eeec8adb5e7635fa49bca4db5b23a67ab80ed8",
+      "nativeBytes": 807982598,
+      "handCounts": [
+        1176,
+        1176
+      ],
+      "iterations": 240,
+      "quality": "target-met",
+      "nashConvBb": 0.004636154174804687,
+      "elapsedMs": 378295,
+      "estimatedBytes": 1734630688
+    },
+    {
+      "stackBb": 30,
+      "name": "open-call",
+      "packHash": "e96d776d16a358e9503414d6f4608f1c36a74547c0323c08c189863d04044fb5",
+      "rangeHash": "8a4d3db3b19973beaef3c3a1f71000c99d8c96c64066a224b3cfa01174abb8c0",
+      "inputHash": "0af73adeaac8325cd19429aee953a6b698dd4907a3544689eb0c705927ffd7f3",
+      "binaryHash": "52decb159a8dc8a9048bf10277db4b751d3788252168224c81c9e8c40e48cb61",
+      "nativeHash": "37ca6962c13bf9a896894f6725d307074384d8a28ba02bc75968d9bf17738dc4",
+      "nativeBytes": 807982598,
+      "handCounts": [
+        1176,
+        1176
+      ],
+      "iterations": 310,
+      "quality": "target-met",
+      "nashConvBb": 0.0049092483520507815,
+      "elapsedMs": 509187,
+      "estimatedBytes": 1734630688
+    },
+    {
+      "stackBb": 20,
+      "name": "open-call",
+      "packHash": "0c4813119f7f69c4eb3fdfb2dcd56b63c1385185c1d05c17e65047c2e245aeaa",
+      "rangeHash": "73982bd22da817d70649490d6ceac0c027d668109ae0d1d1ab7cf0e6fbc1106d",
+      "inputHash": "6096b2ed17cd6fd199dd5ea12584a7492deffef446678632e1939805cff695b7",
+      "binaryHash": "52decb159a8dc8a9048bf10277db4b751d3788252168224c81c9e8c40e48cb61",
+      "nativeHash": "3b0130b7ee2777b44aa35c0e5c28b47d2e63160e8c746780d0abda9449cc9b0a",
+      "nativeBytes": 807982598,
+      "handCounts": [
+        1176,
+        1176
+      ],
+      "iterations": 240,
+      "quality": "target-met",
+      "nashConvBb": 0.0048474884033203125,
+      "elapsedMs": 364112,
+      "estimatedBytes": 1734630688
+    }
+  ],
+  "shortDepthJourneys": [
+    {
+      "depth": 50,
+      "potName": "open-call",
+      "sourceHash": "02d9d965369f020b9f59e31b6de26752474be84e830eaa6a0c5830c3450b7330",
+      "sameSolution": true,
+      "counts": [
+        1176,
+        1176
+      ],
+      "originalDecisionRestored": true,
+      "restart": true,
+      "immutableCaseLink": true,
+      "decisions": [
+        {
+          "street": 1,
+          "sequence": 2,
+          "turnPath": [],
+          "gapBb": 0,
+          "rangeHash": "128b2213214110af0e819617f84e8329839bc058b51377de9f1a2478a620a50c"
+        },
+        {
+          "street": 2,
+          "sequence": 4,
+          "turnPath": [
+            {
+              "kind": "action",
+              "index": 0
+            },
+            {
+              "kind": "action",
+              "index": 0
+            },
+            {
+              "kind": "deal",
+              "card": "3s"
+            }
+          ],
+          "gapBb": 0,
+          "rangeHash": "128b2213214110af0e819617f84e8329839bc058b51377de9f1a2478a620a50c"
+        },
+        {
+          "street": 3,
+          "sequence": 6,
+          "turnPath": [
+            {
+              "kind": "action",
+              "index": 0
+            },
+            {
+              "kind": "action",
+              "index": 0
+            },
+            {
+              "kind": "deal",
+              "card": "3s"
+            },
+            {
+              "kind": "action",
+              "index": 0
+            },
+            {
+              "kind": "action",
+              "index": 0
+            },
+            {
+              "kind": "deal",
+              "card": "4s"
+            }
+          ],
+          "gapBb": 0,
+          "rangeHash": "128b2213214110af0e819617f84e8329839bc058b51377de9f1a2478a620a50c"
+        }
+      ]
+    },
+    {
+      "depth": 30,
+      "potName": "open-call",
+      "sourceHash": "e96d776d16a358e9503414d6f4608f1c36a74547c0323c08c189863d04044fb5",
+      "sameSolution": true,
+      "counts": [
+        1176,
+        1176
+      ],
+      "originalDecisionRestored": true,
+      "restart": true,
+      "immutableCaseLink": true,
+      "decisions": [
+        {
+          "street": 1,
+          "sequence": 2,
+          "turnPath": [],
+          "gapBb": 0,
+          "rangeHash": "8a4d3db3b19973beaef3c3a1f71000c99d8c96c64066a224b3cfa01174abb8c0"
+        },
+        {
+          "street": 2,
+          "sequence": 4,
+          "turnPath": [
+            {
+              "kind": "action",
+              "index": 0
+            },
+            {
+              "kind": "action",
+              "index": 0
+            },
+            {
+              "kind": "deal",
+              "card": "3s"
+            }
+          ],
+          "gapBb": 0,
+          "rangeHash": "8a4d3db3b19973beaef3c3a1f71000c99d8c96c64066a224b3cfa01174abb8c0"
+        },
+        {
+          "street": 3,
+          "sequence": 6,
+          "turnPath": [
+            {
+              "kind": "action",
+              "index": 0
+            },
+            {
+              "kind": "action",
+              "index": 0
+            },
+            {
+              "kind": "deal",
+              "card": "3s"
+            },
+            {
+              "kind": "action",
+              "index": 0
+            },
+            {
+              "kind": "action",
+              "index": 0
+            },
+            {
+              "kind": "deal",
+              "card": "4s"
+            }
+          ],
+          "gapBb": 0,
+          "rangeHash": "8a4d3db3b19973beaef3c3a1f71000c99d8c96c64066a224b3cfa01174abb8c0"
+        }
+      ]
+    },
+    {
+      "depth": 20,
+      "potName": "open-call",
+      "sourceHash": "0c4813119f7f69c4eb3fdfb2dcd56b63c1385185c1d05c17e65047c2e245aeaa",
+      "sameSolution": true,
+      "counts": [
+        1176,
+        1176
+      ],
+      "originalDecisionRestored": true,
+      "restart": true,
+      "immutableCaseLink": true,
+      "decisions": [
+        {
+          "street": 1,
+          "sequence": 2,
+          "turnPath": [],
+          "gapBb": 0,
+          "rangeHash": "73982bd22da817d70649490d6ceac0c027d668109ae0d1d1ab7cf0e6fbc1106d"
+        },
+        {
+          "street": 2,
+          "sequence": 4,
+          "turnPath": [
+            {
+              "kind": "action",
+              "index": 0
+            },
+            {
+              "kind": "action",
+              "index": 0
+            },
+            {
+              "kind": "deal",
+              "card": "3s"
+            }
+          ],
+          "gapBb": 0,
+          "rangeHash": "73982bd22da817d70649490d6ceac0c027d668109ae0d1d1ab7cf0e6fbc1106d"
+        },
+        {
+          "street": 3,
+          "sequence": 6,
+          "turnPath": [
+            {
+              "kind": "action",
+              "index": 0
+            },
+            {
+              "kind": "action",
+              "index": 0
+            },
+            {
+              "kind": "deal",
+              "card": "3s"
+            },
+            {
+              "kind": "action",
+              "index": 0
+            },
+            {
+              "kind": "action",
+              "index": 0
+            },
+            {
+              "kind": "deal",
+              "card": "4s"
+            }
+          ],
+          "gapBb": 0,
+          "rangeHash": "73982bd22da817d70649490d6ceac0c027d668109ae0d1d1ab7cf0e6fbc1106d"
+        }
+      ]
+    }
+  ],
+  "defaultLibraryHashes": [
+    "ae17bb975df86e5177f1fbedab36a92dddbc832dc26632c872a2f4998ab0a28c",
+    "02d9d965369f020b9f59e31b6de26752474be84e830eaa6a0c5830c3450b7330",
+    "e96d776d16a358e9503414d6f4608f1c36a74547c0323c08c189863d04044fb5",
+    "0c4813119f7f69c4eb3fdfb2dcd56b63c1385185c1d05c17e65047c2e245aeaa"
+  ],
+  "acceptedScope": {
+    "rules": "HU, no rake/ante, equal starting stacks reset each hand",
+    "depthsBb": [
+      100,
+      50,
+      30,
+      20
+    ],
+    "postflopModel": "one declared bet per player per street, no raises, all legal runouts",
+    "flopBoard": [
+      "2c",
+      "7d",
+      "Jh"
+    ],
+    "representativeJourneyRunout": [
+      "3s",
+      "4s"
+    ],
+    "nativeCases": 7,
+    "handSelection": "legal replay-generated test hands with positive Hero reach; not a representative playing distribution or strength benchmark"
+  },
+  "frozenInputQualityAudit": [
+    {
+      "depth": 100,
+      "potCentibb": 500,
+      "nashConvBb": 0.004808616638183594,
+      "targetBb": 0.005
+    },
+    {
+      "depth": 100,
+      "potCentibb": 2000,
+      "nashConvBb": 0.019518661499023437,
+      "targetBb": 0.02
+    },
+    {
+      "depth": 100,
+      "potCentibb": 4400,
+      "nashConvBb": 0.0437957763671875,
+      "targetBb": 0.044000000000000004
+    },
+    {
+      "depth": 100,
+      "potCentibb": 200,
+      "nashConvBb": 0.0019297599792480469,
+      "targetBb": 0.002
+    },
+    {
+      "depth": 50,
+      "potCentibb": 500,
+      "nashConvBb": 0.004636154174804687,
+      "targetBb": 0.005
+    },
+    {
+      "depth": 30,
+      "potCentibb": 500,
+      "nashConvBb": 0.0049092483520507815,
+      "targetBb": 0.005
+    },
+    {
+      "depth": 20,
+      "potCentibb": 500,
+      "nashConvBb": 0.0048474884033203125,
+      "targetBb": 0.005
+    }
+  ],
+  "completedOn": "2026-11-28",
+  "additionalChecks": [
+    "queued-source-freeze-and-atomic-queue-retry",
+    "fixed-original-case-link-after-hypothesis-edit",
+    "legacy-100bb-research-refresh-and-replay-import",
+    "hero-preserving-three-street-backward-and-forward-browser-navigation"
+  ],
+  "baselineAudit": {
+    "repositories": [
+      "poker_coach",
+      "riverline-bot",
+      "riverline-solver"
+    ],
+    "fullHistory": true,
+    "baselineCommitsPreserved": true,
+    "originalRound3StagedFiles": 18,
+    "originalStagedPatchByteIdentical": true,
+    "originalStagedPatchSha256": "e865170bb7f68b7aba3a5ffc8099c6ffc26f146d4b8e26af00bca50b913527a3"
+  }
+}

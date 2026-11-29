@@ -1,13 +1,18 @@
+import { openReviewResearch } from "./research-navigation";
 import { useEffect, useState } from "react";
 import type { HandView } from "./domain";
 import { streetNames } from "./domain";
 import { gameCall } from "./client";
 import { profileNames, rangeNotice, referenceRanges } from "./review";
-import type { ReviewReport, RangeProfile } from "./review";
+import type { ReviewReport, RangeProfile, ReviewTarget } from "./review";
 import s from "./AutoReviewPanel.module.css";
 import { handClasses } from "../study/domain";
 import { decisionAdvice, reportSummary } from "./feedback";
 import { StrategyLibrary } from "./StrategyLibrary";
+import { ReviewActionChart } from "./ReviewActionChart";
+import { BotRangeDetails } from "./BotRangeDetails";
+import { SolvedRangeComparison } from "../analysis/SolvedRangeComparison";
+import type { BotRangeSnapshot } from "./review";
 
 const actionName = (name: string) =>
   name === "raise"
@@ -31,7 +36,11 @@ export function AutoReviewPanel({
   onOpen,
   preview = false,
   selectionBusy = false,
+  reportId,
+  onReportChange,
 }: {
+  reportId?: string;
+  onReportChange?: (reportId?: string) => void;
   hand: HandView;
   decision?: number;
   onSelect: (n: number) => void;
@@ -45,6 +54,19 @@ export function AutoReviewPanel({
     [profile, setProfile] = useState<RangeProfile>("standard"),
     [busy, setBusy] = useState(false),
     [rangePlayer, setRangePlayer] = useState<0 | 1>(0);
+  const [useLatestReference, setUseLatestReference] = useState(false);
+  const [target, setTarget] = useState<ReviewTarget>("bot");
+  const [rangeStep, setRangeStep] = useState<number>();
+  useEffect(
+    () => setRangeStep(undefined),
+    [hand.id, decision, report?.reportId],
+  );
+  const archivedId = reportId;
+  const historicalReport =
+    !!archivedId &&
+    (!report ||
+      !!report.previousReports?.some((r) => r.reportId === archivedId));
+  const setArchivedId = (id?: string) => onReportChange?.(id);
   const [generation, setGeneration] = useState(0);
   const previewPriority = preview
     ? [...(report?.nodes ?? [])].sort(
@@ -60,13 +82,26 @@ export function AutoReviewPanel({
       timer: ReturnType<typeof setTimeout>;
     setReport(undefined);
     setError("");
+    let first = true;
     const read = async () => {
       try {
         const r = await gameCall<ReviewReport>("game_review_report", {
           handId: hand.id,
+          ...(archivedId ? { reportId: archivedId } : {}),
         });
         if (!alive) return;
         setReport(r);
+        if (first) {
+          setTarget(
+            r.target ??
+              (archivedId
+                ? "reference"
+                : hand.session?.botId
+                  ? "bot"
+                  : "reference"),
+          );
+          first = false;
+        }
         setProfile(r.profile);
         setError("");
         if (["queued", "running"].includes(r.status))
@@ -80,7 +115,7 @@ export function AutoReviewPanel({
       alive = false;
       clearTimeout(timer);
     };
-  }, [hand.id, generation]);
+  }, [hand.id, generation, archivedId]);
   useEffect(() => {
     const n = hand.decisions.find((n) => n.sequence === activeDecision);
     if (n) setStreet(n.street);
@@ -91,8 +126,11 @@ export function AutoReviewPanel({
     try {
       const r = await gameCall<ReviewReport>(tool, {
         handId: hand.id,
-        ...(tool === "game_review_retry" ? { profile } : {}),
+        ...(tool === "game_review_retry"
+          ? { profile, useLatestReference, target }
+          : {}),
       });
+      setArchivedId(undefined);
       setReport(r);
       if (tool === "game_review_retry") {
         setGeneration((n) => n + 1);
@@ -110,8 +148,28 @@ export function AutoReviewPanel({
   const busyReport = report && ["queued", "running"].includes(report.status);
   const summary = report?.nodes.length ? reportSummary(report) : undefined;
   const advice = node ? decisionAdvice(node) : undefined;
+  const botTarget = report?.target === "bot";
+  // The Python replay's candidateCount is terminal; its first step retains the prior count.
+  const rangeStart = Number(
+    node?.botRange?.steps?.[0]?.candidateCountBefore ??
+      node?.botRange?.candidateCount ??
+      0,
+  );
+  const snapshots = node?.botRange?.snapshots;
+  const selectedSnapshot =
+    rangeStep === undefined ? undefined : snapshots?.[rangeStep];
+  const snapshotLabel = (snapshot: BotRangeSnapshot) =>
+    snapshot.kind === "prior"
+      ? "初始先验"
+      : snapshot.kind === "board"
+        ? `${streetNames[snapshot.street]} · 公共牌过滤`
+        : `${streetNames[snapshot.street]} · 行动 ${snapshot.sequence! + 1}`;
   return (
-    <section className={s.panel} aria-label="自动复盘报告">
+    <section
+      className={s.panel}
+      aria-label="自动复盘报告"
+      data-report-id={report ? (report.reportId ?? "legacy") : ""}
+    >
       <div className={s.heading}>
         <div>
           <h2>手后分析</h2>
@@ -122,20 +180,68 @@ export function AutoReviewPanel({
         </div>
         {busyReport ? (
           <button
-            disabled={busy}
+            disabled={busy || historicalReport}
             onClick={() => void mutate("game_review_cancel")}
           >
             取消自动分析
           </button>
         ) : (
           <button
-            disabled={busy}
+            disabled={busy || historicalReport}
             onClick={() => void mutate("game_review_retry")}
           >
             重新分析
           </button>
         )}
       </div>
+      <div className={s.targetControl}>
+        <label>
+          复盘目标
+          <select
+            aria-label="复盘目标"
+            value={target}
+            disabled={historicalReport || busy || !!busyReport}
+            onChange={(e) => setTarget(e.target.value as ReviewTarget)}
+          >
+            <option value="bot">针对实际Bot · 动作条件范围</option>
+            <option value="reference">标准策略对照 · 独立参考</option>
+          </select>
+        </label>
+        <small>
+          {botTarget
+            ? "按本手实际执行版本重建范围"
+            : "当前为标准参考，不代表当手Bot范围"}
+          {target !== (report?.target ?? "reference")
+            ? "；点击重新分析生成新版本"
+            : ""}
+        </small>
+      </div>
+      {!!report?.previousReports?.length && (
+        <label className={s.versionControl}>
+          <span>报告版本</span>
+          <select
+            aria-label="报告版本"
+            value={archivedId ?? ""}
+            onChange={(e) => setArchivedId(e.target.value || undefined)}
+          >
+            <option value="">当前报告</option>
+            {archivedId &&
+              !report.previousReports.some(
+                (r) => r.reportId === archivedId,
+              ) && <option value={archivedId}>本次固定报告</option>}
+            {report.previousReports.map((r) => (
+              <option key={r.reportId} value={r.reportId}>
+                {r.updated} ·{" "}
+                {r.target === "bot"
+                  ? "Bot条件范围"
+                  : r.referenceHash
+                    ? "固定来源"
+                    : "假设参考"}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <div className={s.summary} aria-label="报告覆盖与本手结果">
         <span>
           本手结算
@@ -313,7 +419,127 @@ export function AutoReviewPanel({
               赔率未计后续下注、权益实现、抽水与多人边池，不能单独判断该跟注是否盈利。
             </small>
           )}
-          <p>{node.reason}</p>
+          {node.botRange && (
+            <div className={s.rangeOverview} aria-label="Bot范围匹配与筛选">
+              <strong>
+                {node.botRange.status === "available"
+                  ? "Bot范围已重建"
+                  : "Bot范围未匹配"}{" "}
+                · {node.botRange.provider}
+              </strong>
+              {node.botRange.status === "available" && (
+                <>
+                  <span>
+                    当前对手 {node.botRange.positiveCombos} 个组合 ·
+                    公共行动条件范围
+                  </span>
+                  <div className={s.rangeFlow} aria-label="对手范围筛选路径">
+                    {snapshots ? (
+                      snapshots.map((snapshot, i) => (
+                        <button
+                          type="button"
+                          key={i}
+                          aria-pressed={rangeStep === i}
+                          onClick={() => setRangeStep(i)}
+                          aria-label={`查看${snapshotLabel(snapshot)}后的范围`}
+                        >
+                          <span>{snapshotLabel(snapshot)}</span>
+                          <i
+                            style={
+                              {
+                                "--range-width": `${Math.max(1, (snapshot.combos.length / 1326) * 100)}%`,
+                              } as React.CSSProperties
+                            }
+                          />
+                          <b>{snapshot.combos.length}</b>
+                        </button>
+                      ))
+                    ) : (
+                      <>
+                        {[
+                          {
+                            sequence: -1,
+                            street: node.street,
+                            candidateCount: rangeStart,
+                          },
+                          ...(node.botRange.steps ?? []),
+                        ].map((step, i, all) => {
+                          if (all.length > 5 && i > 0 && i < all.length - 3)
+                            return null;
+                          const count = Number(
+                              step.candidateCount ?? step.remaining ?? 0,
+                            ),
+                            max = rangeStart || 1;
+                          return (
+                            <div key={`${step.sequence}:${i}`}>
+                              <span>
+                                {i === 0
+                                  ? "公共牌过滤"
+                                  : `${streetNames[step.street]} · 行动 ${step.sequence + 1}`}
+                              </span>
+                              <i
+                                style={
+                                  {
+                                    "--range-width": `${Math.max(1, (100 * count) / max)}%`,
+                                  } as React.CSSProperties
+                                }
+                              />
+                              <b>{count}</b>
+                            </div>
+                          );
+                        })}
+                      </>
+                    )}
+                  </div>
+                  {snapshots && rangeStep !== undefined && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setRangeStep(undefined)}
+                      >
+                        查看当前决定的最终范围
+                      </button>
+                      <small>
+                        此处切换历史范围；下方曲线与EV仍属于当前决定的固定解。
+                      </small>
+                    </>
+                  )}
+                  {!snapshots && (
+                    <small>
+                      此旧报告只有各步计数，重新分析后可逐步查看当时的具体组合。
+                    </small>
+                  )}
+                  <small>
+                    {node.botRange.steps?.length
+                      ? hand.players === 6
+                        ? "按当手Bot策略回放筛选，非多人联合后验或跨手混合范围。"
+                        : "按当手Bot策略回放筛选；私牌阻断在联合组合中处理。"
+                      : "尚无该Bot的自有动作，当前仍是全组合先验。"}
+                  </small>
+                  <BotRangeDetails
+                    key={`${report?.reportId}:${node.sequence}:${rangeStep ?? "final"}`}
+                    weights={
+                      selectedSnapshot
+                        ? Object.fromEntries(
+                            selectedSnapshot.combos.map((c) => [c, 1]),
+                          )
+                        : node.botRange.weights
+                    }
+                    board={selectedSnapshot?.board ?? node.board}
+                    title={
+                      selectedSnapshot
+                        ? `${snapshotLabel(selectedSnapshot)}后的实际范围`
+                        : undefined
+                    }
+                    defaultOpen={selectedSnapshot !== undefined}
+                  />
+                </>
+              )}
+            </div>
+          )}
+          {!node.actions && (
+            <p className={s.boundary}>{node.reason.split("。")[0]}。</p>
+          )}
           {node.referenceStrategy && (
             <div aria-label="来源策略频率（无EV评价）">
               {node.referenceStrategy.map((a) => (
@@ -324,71 +550,74 @@ export function AutoReviewPanel({
               <small>来源未包含行动EV，这些频率不用于计算损失或判错。</small>
             </div>
           )}
-          {node.actions && (
-            <div className={s.scope} aria-label="评价适用范围">
-              <strong>
-                {node.reference
-                  ? `来源：${node.reference.name}`
-                  : "范围来源：有限牌类假设，未按历史更新"}
-              </strong>
-              <span>
-                行动覆盖：
-                {node.coverage?.actions === "complete"
-                  ? "参考树内完整"
-                  : "有限候选，未覆盖全部合法尺度"}
-              </span>
-              {node.coverage?.missingActions.length ? (
+          <details className={s.modelDetails}>
+            <summary>模型与计算依据</summary>
+            <p>{node.reason}</p>
+            {node.actions && (
+              <div className={s.scope} aria-label="评价适用范围">
+                <strong>
+                  {node.botRange
+                    ? `Bot来源：${node.botRange.provider}`
+                    : node.reference
+                      ? `来源：${node.reference.name}`
+                      : "范围来源：有限牌类假设，未按历史更新"}
+                </strong>
                 <span>
-                  缺失：
-                  {node.coverage.missingActions.map(actionName).join("、")}
+                  行动覆盖：
+                  {node.coverage?.actions === "complete"
+                    ? "参考树内完整"
+                    : "有限候选，未覆盖全部合法尺度"}
                 </span>
-              ) : null}
-              <span>
-                后续：
-                {node.coverage?.continuation === "checkdown"
-                  ? "河牌过牌摊牌"
-                  : "按所示参考树延续"}
-              </span>
-            </div>
-          )}
-          {node.actions && (
-            <div className={s.chart} aria-label="真实行动EV比较">
-              <div className={s.action}>
-                <span>候选行动</span>
-                <span>相对零点</span>
-                <span>行动EV</span>
-                <span>频率</span>
+                {node.coverage?.missingActions.length ? (
+                  <span>
+                    缺失：
+                    {node.coverage.missingActions.map(actionName).join("、")}
+                  </span>
+                ) : null}
+                <span>
+                  后续：
+                  {node.coverage?.continuation === "checkdown"
+                    ? "河牌过牌摊牌"
+                    : "按所示参考树延续"}
+                </span>
               </div>
-              {node.actions.map((a, i) => {
-                const max = Math.max(
-                  ...node.actions!.map((a) => Math.abs(a.evBb)),
-                  0.01,
-                );
-                return (
-                  <div className={s.action} key={a.action}>
-                    <span>
-                      {actionName(a.action)}
-                      {i === node.chosenIndex ? <b>你的选择</b> : null}
-                    </span>
-                    <div className={s.track}>
-                      <i
-                        style={{
-                          width: `${(Math.abs(a.evBb) / max) * 50}%`,
-                          marginLeft: `${a.evBb < 0 ? 50 - (Math.abs(a.evBb) / max) * 50 : 50}%`,
-                        }}
-                        data-negative={a.evBb < 0}
-                      />
-                    </div>
-                    <strong>{a.evBb.toFixed(3)} bb</strong>
-                    <span>{(a.frequency * 100).toFixed(1)}%</span>
-                  </div>
-                );
-              })}
-              <small>
-                每行：行动 EV ·
-                同解参考频率；条形中央为零点，左侧负值、右侧正值。
-              </small>
-            </div>
+            )}
+            <p>
+              不同范围或行动树的EV不能直接相减；当前结果不等于锁定Bot后续策略的剥削收益。
+            </p>
+            {node.botRange && (
+              <p>
+                范围条件于当手Bot的固定版本和伪随机种子，不代表跨手混合频率。Hero未提供自身策略，采用公共牌可用全组合等权先验。范围原件：
+                {node.botRange.sourceHash}；条件范围：{node.botRange.rangeHash}
+                。
+              </p>
+            )}
+          </details>
+          {node.postflopModel && (
+            <p className={s.boundary}>
+              当前街多尺度局部参考；后续街过牌摊牌，不等于完整翻后GTO。
+            </p>
+          )}
+          {node.actions && <ReviewActionChart node={node} />}
+          {node.solutionId && (
+            <SolvedRangeComparison
+              key={`${report?.reportId}:${node.sequence}`}
+              solutionId={node.solutionId}
+              labels={
+                node.player === undefined
+                  ? undefined
+                  : node.player === 0
+                    ? ["Hero · OOP", "Bot · IP"]
+                    : ["Bot · OOP", "Hero · IP"]
+              }
+              path={node.path ?? []}
+              turnPath={node.turnPath}
+              hero={
+                node.player === undefined
+                  ? undefined
+                  : { player: node.player, combo: hand.heroCards.join("") }
+              }
+            />
           )}
           {node.gapBb !== undefined && (
             <p className={s.gap}>
@@ -400,35 +629,33 @@ export function AutoReviewPanel({
           )}
           {advice && (
             <div className={s.advice} aria-label="本决定建议">
-              <strong>{advice.title}</strong>
-              <p>{advice.detail}</p>
+              <strong>
+                {node.actions?.length && node.gapBb !== undefined
+                  ? node.gapBb < 0.01
+                    ? "当前模型下行动价值接近"
+                    : `优先比较 ${actionName(node.actions.reduce((a, b) => (a.evBb > b.evBb ? a : b)).action)}`
+                  : "此节点暂无可用EV比较"}
+              </strong>
+              {node.actions && (
+                <p>
+                  {node.botRange
+                    ? "比较同一Bot条件范围下的候选动作；其他街和未覆盖尺度不据此评分。"
+                    : advice.detail}
+                </p>
+              )}
             </div>
-          )}
-          {node.actions && (
-            <small>
-              {node.quality === "source-declared"
-                ? "外部来源质量按原声明与人工核验记录显示。"
-                : node.quality === "target-met"
-                  ? "求解达到规格质量目标。"
-                  : "求解尚未达到规格质量目标。"}
-              采用参考策略延续的节点行动价值，不是你实际后续操作的整手收益；局部
-              EV 差不累加为整手总损失。
-            </small>
           )}
           {node.solutionId && (
             <button
               disabled={busy || selectionBusy}
               onClick={() => {
                 setBusy(true);
-                void gameCall<{ sourceId: string; caseId: string }>(
-                  "game_review_open",
-                  { handId: hand.id, decision: node.sequence },
+                void openReviewResearch(
+                  hand.id,
+                  node.sequence,
+                  report?.reportId,
                 )
-                  .then((r) =>
-                    onOpen(
-                      `/solver/real?case=${encodeURIComponent(r.caseId)}&source=${encodeURIComponent(r.sourceId)}`,
-                    ),
-                  )
+                  .then(onOpen)
                   .catch((e) => setError(e.message))
                   .finally(() => setBusy(false));
               }}
@@ -440,10 +667,28 @@ export function AutoReviewPanel({
       )}
       <details>
         <summary>自动范围与计算条件</summary>
-        <p>{rangeNotice}</p>
+        <p>
+          {botTarget
+            ? "Bot范围由当手实际执行版本和此前公开行动重建；不会使用标准包或有限牌类替代。Hero自身策略未知，采用公开牌可用组合的等权先验。"
+            : report?.referenceHash
+              ? `范围来自已接纳翻前来源，按公开行动条件化；固定来源 ${report.referenceHash}。更换假设范围选项不会改变该来源范围。`
+              : rangeNotice}
+        </p>
+        {!botTarget && (
+          <label>
+            <input
+              type="checkbox"
+              checked={useLatestReference}
+              onChange={(e) => setUseLatestReference(e.target.checked)}
+              disabled={historicalReport}
+            />
+            使用最新已接纳来源重新分析（保留旧报告）
+          </label>
+        )}
         <label>
           参考范围{" "}
           <select
+            disabled={historicalReport || !!report?.referenceHash || botTarget}
             aria-label="自动分析参考范围"
             value={profile}
             onChange={(e) => setProfile(e.target.value as RangeProfile)}
@@ -456,14 +701,21 @@ export function AutoReviewPanel({
           </select>
         </label>
         <span>改变选择后点击“重新分析”生成新报告。</span>
-        <div className={s.rangeClasses}>
-          {
-            Object.keys(
-              referenceRanges(node?.board ?? [], hand.heroCards, 0, profile)[0],
-            ).length
-          }{" "}
-          个 Hero 参考组合（按当前公共牌排除死牌）
-        </div>
+        {!report?.referenceHash && !botTarget && (
+          <div className={s.rangeClasses}>
+            {
+              Object.keys(
+                referenceRanges(
+                  node?.board ?? [],
+                  hand.heroCards,
+                  0,
+                  profile,
+                )[0],
+              ).length
+            }{" "}
+            个 Hero 参考组合（按当前公共牌排除死牌）
+          </div>
+        )}
         {node?.rangeClasses && (
           <>
             <label>
@@ -499,7 +751,7 @@ export function AutoReviewPanel({
           </>
         )}
         <p>
-          新转牌报告包含后续河牌单尺寸下注，无再加注；旧报告按原说明解读。河牌保留有限尺寸与精确原行动路径。翻前需匹配已接纳数据；自动翻牌与多人评价仍待可靠来源/模型覆盖。
+          Bot目标当前支持双人局面的河牌多尺度参考；翻前、翻牌和转牌先展示真实Bot动作条件范围，未覆盖价值模型时不评分。标准参考的三街固定解与旧报告按各自声明模型保留。
         </p>
         <p>
           完整练习备份保留原手；自动报告可在导入后重建，真实案例与原生解随研究备份另存。

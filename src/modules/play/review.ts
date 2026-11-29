@@ -4,16 +4,57 @@ import type { CaseTree } from "../analysis/real-domain";
 import type { EvaluationCoverage } from "./feedback";
 
 export type RangeProfile = "tight" | "standard" | "wide";
+export type ReviewTarget = "bot" | "reference";
+export type BotRangeSnapshot = {
+  kind: "prior" | "board" | "action";
+  sequence?: number;
+  street: number;
+  board: string[];
+  combos: string[];
+};
+export type BotRangeEvidence = {
+  snapshots?: BotRangeSnapshot[];
+  weights?: Record<string, number>;
+  weightsSource?: "policy-replay" | "fixed-solution";
+  provider: string;
+  status: "available" | "unavailable";
+  sourceHash?: string;
+  rangeHash?: string;
+  positiveCombos?: number;
+  candidateCount?: number;
+  steps?: {
+    sequence: number;
+    street: number;
+    remaining?: number;
+    [key: string]: unknown;
+  }[];
+  method?: string;
+  reason?: string;
+};
 export type ReviewInput = {
   snapshot: HandView;
+  flopRoot?: HandView;
+  flopPrefix?: GameAction[];
   root: HandView;
   prefix: GameAction[];
   sequence: number;
   chosen: GameAction;
 };
 export type ReviewNode = {
+  postflopModel?: "current-street-with-checkdown";
+  heroInvestedBb?: number;
+  botRange?: BotRangeEvidence;
+  actionAmountOffset?: number;
+  analysisLabels?: string[];
   coverage?: EvaluationCoverage;
   reference?: { id: string; hash: string; name: string };
+  rangeLineage?: {
+    packHash: string;
+    originalSha256: string;
+    rangeHash: string;
+    inputHash: string;
+    path: unknown[];
+  };
   referenceStrategy?: { action: string; frequency: number }[];
   sequence: number;
   street: number;
@@ -34,6 +75,7 @@ export type ReviewNode = {
     | "cancelled";
   reason: string;
   caseId?: string;
+  caseRef?: import("../analysis/domain").Ref;
   jobId?: string;
   solutionId?: string;
   quality?: string;
@@ -47,12 +89,22 @@ export type ReviewNode = {
   rangeCounts?: [number, number];
   player?: 0 | 1;
   path?: number[];
-  turnPath?: { kind: "action"; index: number }[];
+  turnPath?: import("../../../contracts/solver/turn.ts").TurnPath;
 };
 export type ReviewReport = {
-  version: "auto-review/1" | "auto-review/2";
+  target?: ReviewTarget;
+  version: "auto-review/1" | "auto-review/2" | "auto-review/3";
   handId: string;
+  reportId?: string;
+  previousReports?: {
+    target?: ReviewTarget;
+    reportId: string;
+    updated: string;
+    referenceHash?: string | null;
+    status: string;
+  }[];
   handHash: string;
+  referenceHash?: string | null;
   profile: RangeProfile;
   status:
     | "queued"
@@ -113,6 +165,7 @@ export function nodeFacts(input: ReviewInput): ReviewNode {
     marked: s.marks.includes(input.sequence),
     board: s.board,
     potBb: s.pot / 100,
+    heroInvestedBb: s.bets[s.hero] / 100,
     callBb: call / 100,
     requiredEquity: call > 0 ? call / (s.pot + call) : null,
     betPotFraction:

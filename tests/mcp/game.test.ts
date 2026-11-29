@@ -59,8 +59,18 @@ test(
     const call = async <T>(
       name: string,
       input: Record<string, unknown> = {},
+      attempt = 0,
     ): Promise<T> => {
       const r = await raw(name, input);
+      if (
+        !r.ok &&
+        r.code === "REVISION_CONFLICT" &&
+        r.retryable &&
+        attempt < 3
+      ) {
+        await wait(20 * 2 ** attempt);
+        return call<T>(name, input, attempt + 1);
+      }
       assert.equal(r.ok, true, JSON.stringify(r));
       return (r as { data: T }).data;
     };
@@ -69,7 +79,7 @@ test(
       for (const name of Object.keys(gameTools))
         assert(list.tools.some((t) => t.name === name));
       assert.deepEqual(await call("game_list"), []);
-      assert.equal((await call<unknown[]>("game_bot_list")).length, 2);
+      assert.equal((await call<unknown[]>("game_bot_list")).length, 3);
       assert.deepEqual(await call("game_strategy_list"), []);
       const imported = await call<{ hash: string }>("game_strategy_import", {
         pack: strategyFixture(),
@@ -136,10 +146,15 @@ test(
       assert.equal(report.status, "completed", JSON.stringify(report));
       const analyzed = report.nodes.find((n) => n.solutionId);
       assert(analyzed, "actual automatic solver result");
-      await call("game_review_open", {
+      const opened = await call<{ sessionId: string }>("game_review_open", {
         handId: h.id,
         decision: analyzed.sequence,
       });
+      const research = await call<any>("real_research_get", {
+        sessionId: opened.sessionId,
+      });
+      assert.equal(research.origin.reportId, report.reportId);
+      assert.equal(research.origin.original.solution.id, analyzed.solutionId);
       await call("game_review_retry", { handId: h.id, profile: "wide" });
       await call("game_review_cancel", { handId: h.id });
       const sequence = h.decisions.find((d) => d.street === 3)!.sequence;

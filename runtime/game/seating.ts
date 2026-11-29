@@ -1,5 +1,8 @@
 import { randomInt, randomUUID } from "node:crypto";
-import { seatingSchema } from "../../src/modules/play/seating.ts";
+import {
+  botSupportsTable,
+  seatingSchema,
+} from "../../src/modules/play/seating.ts";
 import type { Seating } from "../../src/modules/play/seating.ts";
 export function makeSeating(
   players: 2 | 6,
@@ -56,7 +59,7 @@ export function validateSeating(value: unknown, players: number, hero: number) {
     s.ruleToPhysical[hero] !== s.heroSeat ||
     s.ruleToPhysical[players - 1] !== s.dealerSeat ||
     s.playerIds[s.heroSeat] !== "hero" ||
-    (players === 6 && s.botId !== "baseline-heuristic/1")
+    !botSupportsTable(s.botId, players)
   )
     throw Error("座位映射不一致");
   const expected = Array.from(

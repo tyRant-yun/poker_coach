@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { DiskStore, canonical, hash, ref, emptyState } from "./store.ts";
+import { isFilePageIndex, filePageBytes } from "./blob-file.ts";
 import { validateBackupState } from "./validation.ts";
 import { RealAnalysisService } from "./analysis/real-service.ts";
 import { GameService } from "./game/service.ts";
@@ -52,7 +53,11 @@ import type {
 
 class Fault extends Error {
   code: string;
-  constructor(code: string, message = code) {
+  constructor(
+    code: string,
+    message = code,
+    public retryable?: boolean,
+  ) {
     super(message);
     this.code = code;
   }
@@ -751,7 +756,7 @@ export class AnalysisService {
                 ? "REVISION_CONFLICT"
                 : "VALIDATION_ERROR",
             message,
-            retryable: false,
+            retryable: message.includes("REVISION_CONFLICT"),
           };
         }
       }
@@ -924,7 +929,8 @@ export class AnalysisService {
         currentRevision: this.state.revision,
         retryable:
           error instanceof Fault &&
-          ["REVISION_CONFLICT", "RESOURCE_LIMIT"].includes(error.code),
+          (error.retryable ??
+            ["REVISION_CONFLICT", "RESOURCE_LIMIT"].includes(error.code)),
       };
     }
   }
@@ -2256,6 +2262,22 @@ export class AnalysisService {
             ([, a]) => a.purpose !== "workspace-backup",
           ),
         );
+        const estimatedBytes =
+          Buffer.byteLength(JSON.stringify(clean)) +
+          Object.values(clean.artifacts).reduce(
+            (sum, a) => sum + a.bytes * 2,
+            0,
+          ) +
+          Object.values(clean.solutions).reduce(
+            (sum, s) => sum + s.nodes.reduce((n, a) => n + a.bytes, 0),
+            0,
+          );
+        if (estimatedBytes > 128 * 1024 * 1024)
+          throw new Fault(
+            "RESOURCE_LIMIT",
+            "此工作区包含超出完整备份容量的大型制品；请保留本机数据目录，大型制品仍可分页读取。",
+            false,
+          );
         const blobs: Record<string, string> = {};
         for (const m of Object.values(state.solutions))
           for (const n of m.nodes)
@@ -2266,9 +2288,18 @@ export class AnalysisService {
             blobs[a.indexHash] = this.store
               .getBytes(a.indexHash)
               .toString("base64");
-            for (const block of this.store.get<{ blocks: string[] }>(
-              a.indexHash,
-            ).blocks)
+            const index = this.store.get<{
+              blocks?: string[];
+              storage?: string;
+            }>(a.indexHash);
+            if (index.storage === "file-pages/1")
+              demand(isFilePageIndex(index, a.bytes), "制品文件分页索引无效");
+            else
+              demand(
+                index.storage === undefined && Array.isArray(index.blocks),
+                "不支持的制品分块索引",
+              );
+            for (const block of index.blocks ?? [])
               blobs[block] = this.store.getBytes(block).toString("base64");
           }
         }
@@ -2533,12 +2564,27 @@ export class AnalysisService {
           demand(payload.blobs[a.indexHash] !== undefined, "备份缺分块索引");
           const index = JSON.parse(
             Buffer.from(payload.blobs[a.indexHash], "base64").toString(),
-          ) as { blocks: string[]; bytes: number };
-          demand(
-            index.bytes === a.bytes &&
-              index.blocks.every((h) => payload.blobs[h] !== undefined),
-            "备份缺分块制品",
-          );
+          ) as { blocks?: string[]; bytes: number; storage?: string };
+          if (index.storage === "file-pages/1") {
+            demand(isFilePageIndex(index, a.bytes), "备份的文件分页索引无效");
+            const bytes = Buffer.from(payload.blobs[a.hash], "base64");
+            demand(bytes.length === a.bytes, "备份制品字节数不符");
+            if (isFilePageIndex(index, a.bytes))
+              for (let i = 0; i < index.pageHashes.length; i++)
+                demand(
+                  hash(
+                    bytes.subarray(i * filePageBytes, (i + 1) * filePageBytes),
+                  ) === index.pageHashes[i],
+                  "备份制品分页校验失败",
+                );
+          } else
+            demand(
+              index.storage === undefined &&
+                Array.isArray(index.blocks) &&
+                index.bytes === a.bytes &&
+                index.blocks.every((h) => payload.blobs[h] !== undefined),
+              "备份缺分块制品",
+            );
         }
       }
       validateRealArtifacts(incoming, (reference) => {

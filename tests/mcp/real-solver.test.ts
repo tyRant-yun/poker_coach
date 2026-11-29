@@ -15,9 +15,10 @@ import type {
   RealSolution,
 } from "../../src/modules/analysis/real-domain.ts";
 import type { Reply } from "../../src/modules/analysis/domain.ts";
+import type { ResearchSession } from "../../src/modules/analysis/research-context.ts";
 
 test(
-  "real solver MCP: all 17 actions, same HTTP workspace, turn chance query, versioned artifacts, queue and permissions",
+  "real solver MCP: all real tools, same HTTP workspace, research sessions, turn chance query, versioned artifacts, queue and permissions",
   { timeout: 30000 },
   async () => {
     const directory = mkdtempSync(join(tmpdir(), "riverline-real-mcp-")),
@@ -266,7 +267,65 @@ test(
         ).player,
         1,
       );
+      const view = await call<any>("real_browse_get", {
+        solutionId: turnDone.result!.id,
+      });
+      const research = runtime.service.real.createResearch({
+        workspaceId: "real-mcp",
+        handId: "mcp-origin-fixture",
+        decision: 0,
+        reportId: "mcp-report-fixture",
+        sourceId: "mcp-study-fixture",
+        handHash: "fixture",
+        caseRef: turnCase.ref,
+        specRef: turnSpec.ref,
+        original: view,
+        facts: {
+          number: 1,
+          hero: 0,
+          street: 2,
+          board: turnCase.board,
+          rootBoard: turnCase.board,
+          heroCards: ["Ad", "Ac"],
+          pot: turnCase.pot,
+          heroPosition: "BB",
+          heroDecisionOrdinal: 1,
+        },
+      });
+      const context = await call<ResearchSession>("real_research_get", {
+        sessionId: research.id,
+      });
+      assert.equal(context.origin.reportId, "mcp-report-fixture");
+      const branch = await call<ResearchSession>("real_research_fork", {
+        sessionId: research.id,
+      });
+      await call("real_research_save", {
+        sessionId: branch.id,
+        sessionVersion: branch.version,
+        mode: "hypothesis",
+        hypothesis: { draft: { name: "MCP 独立假设" } },
+      });
+      assert.equal(
+        (await call<any[]>("real_research_list", { sessionId: research.id }))[0]
+          .id,
+        branch.id,
+      );
+      assert.equal(
+        (
+          await call<ResearchSession>("real_research_get", {
+            sessionId: research.id,
+          })
+        ).mode,
+        "original",
+      );
       await call("teaching_begin");
+      const contextDenied = await raw("real_research_get", {
+        sessionId: research.id,
+      });
+      assert.equal(
+        !contextDenied.ok && contextDenied.code,
+        "INFORMATION_RESTRICTED",
+      );
       const denied = await raw("real_solution_query", {
         solutionId: solution.ref.id,
       });

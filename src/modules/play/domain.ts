@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { baseInput } from "../analysis/domain";
 import { botIdSchema } from "./seating";
+import { stackBbSchema } from "./stack-profile";
+import type { TrainingDepth } from "./stack-profile";
 import {
   comboSchema,
   strategyActionSchema,
@@ -34,16 +36,24 @@ export const gameSchemas = {
     })
     .strict(),
   game_bot_list: baseInput.strict(),
-  game_review_report: baseInput.extend(identity).strict(),
+  game_review_report: baseInput
+    .extend({ ...identity, reportId: z.string().min(1).optional() })
+    .strict(),
   game_review_retry: write
     .extend({
       ...identity,
       profile: z.enum(["tight", "standard", "wide"]).default("standard"),
+      useLatestReference: z.boolean().default(false),
+      target: z.enum(["bot", "reference"]).optional(),
     })
     .strict(),
   game_review_cancel: write.extend(identity).strict(),
   game_review_open: write
-    .extend({ ...identity, decision: z.number().int().nonnegative() })
+    .extend({
+      ...identity,
+      decision: z.number().int().nonnegative(),
+      reportId: z.string().min(1).optional(),
+    })
     .strict(),
   game_get: baseInput.extend(identity).strict(),
   game_transition_query: baseInput
@@ -61,6 +71,7 @@ export const gameSchemas = {
       positionMode: z.enum(["rotate", "fixed", "random"]).default("rotate"),
       fixedPosition: z.number().int().min(0).max(5).default(0),
       botId: botIdSchema.default("baseline-heuristic/1"),
+      stackBb: stackBbSchema.default(100),
     })
     .strict(),
   game_next: write.extend(identity).strict(),
@@ -105,7 +116,8 @@ export const gameTools: Record<GameTool, string> = {
     "按固定策略包哈希、精确路径和组合读取策略/行动EV及原口径",
   game_review_report:
     "手后读取自动参考报告，包含四街事实、真实局部行动EV及未覆盖原因",
-  game_review_retry: "按选定自动参考范围重新生成报告，不宣称推断真实对手范围",
+  game_review_retry:
+    "按实际Bot动作条件范围或独立标准参考重新分析，生成新报告并保留历史版本",
   game_review_cancel: "取消该手后台自动报告并停止其在途真实作业",
   game_review_open: "从报告打开同一固定真实研究案例与解，无需手动填写范围",
   game_bot_list: "读取本地对手发行版本、支持桌型与实际可用状态，不返回策略答案",
@@ -113,7 +125,7 @@ export const gameTools: Record<GameTool, string> = {
   game_get: "读取整手练习的当前安全视角及合法行动",
   game_transition_query:
     "按固定手牌版本分页读取规则产生的公共动作帧，不返回隐藏私牌",
-  game_create: "创建从翻前开始的100BB整手练习",
+  game_create: "创建从翻前开始的整手练习；HU支持100/50/30/20BB，六人桌100BB",
   game_next: "完成后开始下一手，保留上一手及全部原始决策",
   game_act: "按当前手牌版本提交合法行动并推进对手行动",
   game_mark: "在Hero行动前节点标记疑问",
@@ -154,6 +166,7 @@ export type RuleView = {
   events: (GameAction & { street: number })[];
 };
 export type HandView = Omit<RuleView, "holes" | "shown"> & {
+  stackBb?: TrainingDepth;
   session?: SeatContext;
   botDecisions?: BotDecisionRecord[];
   transition?: Transition;
@@ -163,6 +176,7 @@ export type HandView = Omit<RuleView, "holes" | "shown"> & {
   hero: number;
   heroCards: string[];
   revealed: string[][];
+  trainingRevealed?: string[][];
   marks: number[];
   decisions: {
     sequence: number;
@@ -220,6 +234,7 @@ export type RuleTrace = {
   nextOffset: number | null;
 };
 export type HandSummary = {
+  stackBb?: TrainingDepth;
   position?: string;
   sessionId?: string;
   botId?: string;

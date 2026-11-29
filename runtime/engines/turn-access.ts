@@ -16,7 +16,10 @@ import { hash } from "../store.ts";
 import { takeNativeQuerySlot } from "./query-budget.ts";
 import type { NativeContext } from "./native-access.ts";
 
-export type TurnContext = NativeContext & { board: string[]; version?: 4 | 5 };
+export type TurnContext = NativeContext & {
+  board: string[];
+  version?: 4 | 5 | 6 | 7;
+};
 const binary = fileURLToPath(
   new URL(
     `../../engines/postflop/target/release/riverline-solver${process.platform === "win32" ? ".exe" : ""}`,

@@ -177,3 +177,26 @@ test("AF: unavailable is not zero loss, marked questions rank first, equal-value
   });
   assert.match(a.title, /价值接近/);
 });
+
+test("AF: an individually unreachable Hero combo is never scored", () => {
+  const pack = strategyFixture();
+  pack.rootRanges = [{ AcQc: 1 }, { AcAd: 1, AhAs: 1 }];
+  pack.nodes[0].rows.AcAd = { frequencies: [0.5, 0.5], actionEvBb: [0.25, 0] };
+  const input = {
+    snapshot: {
+      players: 2,
+      street: 0,
+      hero: 1,
+      heroCards: ["Ac", "Ad"],
+      events: [],
+    },
+    root: { stacks: [9900, 9950], bets: [100, 50] },
+    chosen: { actor: 1, kind: "call" },
+  } as unknown as ReviewInput;
+  assert.throws(
+    () => evaluatePreflop(pack, "test-hash", input),
+    /没有兼容的对手组合/,
+  );
+  input.snapshot.heroCards = ["Ah", "As"];
+  assert.equal(evaluatePreflop(pack, "test-hash", input)?.status, "completed");
+});

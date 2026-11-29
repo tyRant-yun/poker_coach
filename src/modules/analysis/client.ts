@@ -1,4 +1,5 @@
 import type { Input, Reply, ToolName } from "./domain";
+import type { RealTool } from "./real-domain";
 export type Connection = {
   workspaceId: string;
   token: string;
@@ -11,8 +12,8 @@ export async function connectAnalysis(): Promise<Connection> {
 }
 export async function callAnalysis<T>(
   connection: Connection,
-  tool: ToolName,
-  input: Partial<Input> = {},
+  tool: ToolName | RealTool,
+  input: Partial<Input> | Record<string, unknown> = {},
 ): Promise<{
   data: T;
   revision: number;

@@ -73,10 +73,13 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
   ],
 }));
 server.setRequestHandler(CallToolRequestSchema, async ({ params }) => {
-  const result = await request("call", {
-    tool: params.name,
-    input: params.arguments,
-  });
+  const result = await request(
+    params.name === "game_strategy_import" ? "strategy-import" : "call",
+    {
+      tool: params.name,
+      input: params.arguments,
+    },
+  );
   const summary =
     result.ok === false
       ? { code: result.code, message: result.message }

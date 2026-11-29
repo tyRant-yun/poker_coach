@@ -9,8 +9,14 @@ import {
   existsSync,
   unlinkSync,
   appendFileSync,
-  writeFileSync,
+  readSync,
+  lstatSync,
+  fstatSync,
+  copyFileSync,
+  constants,
+  ftruncateSync,
 } from "node:fs";
+import { journalRecords } from "./journal.ts";
 import { resolve, join } from "node:path";
 import type {
   Artifact,
@@ -18,6 +24,12 @@ import type {
   RuntimeState,
 } from "../src/modules/analysis/domain.ts";
 import { contractVersion } from "../src/modules/analysis/domain.ts";
+import {
+  filePageBytes,
+  fingerprintFile,
+  isFilePageIndex,
+  type FilePageIndex,
+} from "./blob-file.ts";
 
 export function canonical(value: unknown): string {
   return JSON.stringify(normalize(value));
@@ -95,12 +107,15 @@ export class DiskStore {
       this.state = emptyState(workspaceId);
       const journal = join(this.directory, "journal.jsonl");
       if (existsSync(journal)) {
-        const raw = readFileSync(journal, "utf8"),
-          lines = raw.split("\n");
-        let valid = "";
-        for (let i = 0; i < lines.length; i++) {
-          const line = lines[i];
-          if (!line) continue;
+        let validEnd = 0,
+          addNewline = false,
+          partialTail = false;
+        for (const entry of journalRecords(journal)) {
+          const { line } = entry;
+          if (!line) {
+            validEnd = entry.end;
+            continue;
+          }
           try {
             const record = JSON.parse(line) as {
               checksum: string;
@@ -115,15 +130,34 @@ export class DiskStore {
             if (record.state.revision !== this.state.revision + 1)
               throw Error("journal sequence");
             this.state = record.state;
-            valid += line + "\n";
+            validEnd = entry.end;
+            addNewline = !entry.terminated;
           } catch {
-            writeFileSync(
-              join(this.directory, `damaged-${Date.now()}.jsonl`),
-              raw,
+            const archive = join(
+              this.directory,
+              `damaged-${Date.now()}-${randomUUID()}.jsonl`,
             );
-            if (i !== lines.length - 1)
+            copyFileSync(journal, archive);
+            const archiveDescriptor = openSync(archive, "r+");
+            try {
+              fsyncSync(archiveDescriptor);
+            } finally {
+              closeSync(archiveDescriptor);
+            }
+            if (entry.terminated)
               throw Error("已提交日志损坏，原件已封存；请恢复备份");
-            writeFileSync(journal, valid);
+            partialTail = true;
+            break;
+          }
+        }
+        if (partialTail || addNewline) {
+          const descriptor = openSync(journal, "r+");
+          try {
+            if (partialTail) ftruncateSync(descriptor, validEnd);
+            else writeSync(descriptor, Buffer.from("\n"), 0, 1, validEnd);
+            fsyncSync(descriptor);
+          } finally {
+            closeSync(descriptor);
           }
         }
       }
@@ -189,12 +223,154 @@ export class DiskStore {
       indexHash: index.hash,
     };
   }
+  /** New large-native representation: one immutable file plus checked page hashes.
+   * Existing block-backed artifacts and their references retain their format.
+   */
+  artifactFile(
+    file: { path: string; hash: string; bytes: number },
+    mediaType = "application/octet-stream",
+  ): Artifact {
+    const limit = 2 * 1024 * 1024 * 1024;
+    const stat = lstatSync(file.path);
+    if (
+      !/^[a-f0-9]{64}$/.test(file.hash) ||
+      !Number.isSafeInteger(file.bytes) ||
+      file.bytes <= 0 ||
+      file.bytes > limit ||
+      !stat.isFile() ||
+      stat.isSymbolicLink() ||
+      stat.size !== file.bytes
+    )
+      throw Error("ARTIFACT_INCOMPLETE: unsafe file artifact");
+    const temporary = join(
+      this.directory,
+      "blobs",
+      `.incoming-${randomUUID()}`,
+    );
+    const target = join(this.directory, "blobs", file.hash);
+    let source: number | undefined, destination: number | undefined;
+    const pageHashes: string[] = [];
+    try {
+      source = openSync(file.path, "r");
+      destination = openSync(temporary, "wx");
+      const digest = createHash("sha256"),
+        buffer = Buffer.allocUnsafe(filePageBytes);
+      for (let offset = 0; offset < file.bytes; ) {
+        const wanted = Math.min(filePageBytes, file.bytes - offset);
+        let read = 0;
+        while (read < wanted) {
+          const n = readSync(
+            source,
+            buffer,
+            read,
+            wanted - read,
+            offset + read,
+          );
+          if (!n) throw Error("ARTIFACT_INCOMPLETE: truncated file");
+          read += n;
+        }
+        const block = buffer.subarray(0, read);
+        digest.update(block);
+        pageHashes.push(hash(block));
+        for (let written = 0; written < read; )
+          written += writeSync(destination, block, written, read - written);
+        offset += read;
+      }
+      if (digest.digest("hex") !== file.hash)
+        throw Error("ARTIFACT_INCOMPLETE: file checksum changed");
+      const after = fstatSync(source);
+      if (after.size !== stat.size || after.mtimeMs !== stat.mtimeMs)
+        throw Error("ARTIFACT_INCOMPLETE: source file changed");
+      fsyncSync(destination);
+      closeSync(destination);
+      destination = undefined;
+      closeSync(source);
+      source = undefined;
+      try {
+        copyFileSync(temporary, target, constants.COPYFILE_EXCL);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      }
+      const stored = fingerprintFile(target, limit);
+      if (stored.hash !== file.hash || stored.bytes !== file.bytes)
+        throw Error("ARTIFACT_INCOMPLETE: stored file differs");
+      const fd = openSync(target, "r+");
+      try {
+        fsyncSync(fd);
+      } finally {
+        closeSync(fd);
+      }
+      const index: FilePageIndex = {
+        storage: "file-pages/1",
+        blockBytes: filePageBytes,
+        pageHashes,
+        bytes: file.bytes,
+      };
+      const indexHash = this.put(index).hash;
+      const data = { hash: file.hash, bytes: file.bytes };
+      return {
+        ref: ref("artifact", { ...data, indexHash }),
+        ...data,
+        indexHash,
+        mediaType,
+      };
+    } finally {
+      if (source !== undefined) closeSync(source);
+      if (destination !== undefined) closeSync(destination);
+      if (existsSync(temporary)) unlinkSync(temporary);
+    }
+  }
   artifactPage(artifact: Artifact, page: number) {
     if (artifact.indexHash) {
-      const index = this.get<{ blocks: string[]; bytes: number }>(
-        artifact.indexHash,
-      );
-      if (index.bytes !== artifact.bytes || !index.blocks[page])
+      const index = this.get<{
+        blocks?: string[];
+        bytes: number;
+        storage?: string;
+      }>(artifact.indexHash);
+      if (index.storage === "file-pages/1") {
+        if (
+          !isFilePageIndex(index, artifact.bytes) ||
+          !Number.isSafeInteger(page) ||
+          page < 0 ||
+          !index.pageHashes[page] ||
+          !/^[a-f0-9]{64}$/.test(artifact.hash)
+        )
+          throw Error("ARTIFACT_INCOMPLETE");
+        const path = join(this.directory, "blobs", artifact.hash),
+          stat = lstatSync(path);
+        if (
+          !stat.isFile() ||
+          stat.isSymbolicLink() ||
+          stat.size !== artifact.bytes
+        )
+          throw Error("ARTIFACT_INCOMPLETE");
+        const offset = page * filePageBytes,
+          bytes = Buffer.allocUnsafe(
+            Math.min(filePageBytes, artifact.bytes - offset),
+          );
+        const fd = openSync(path, "r");
+        try {
+          for (let done = 0; done < bytes.length; ) {
+            const n = readSync(
+              fd,
+              bytes,
+              done,
+              bytes.length - done,
+              offset + done,
+            );
+            if (!n) throw Error("ARTIFACT_INCOMPLETE");
+            done += n;
+          }
+        } finally {
+          closeSync(fd);
+        }
+        if (hash(bytes) !== index.pageHashes[page])
+          throw Error("ARTIFACT_INCOMPLETE");
+        return bytes;
+      }
+      if (index.storage !== undefined)
+        throw Error("ARTIFACT_INCOMPLETE: unknown index format");
+      if (index.bytes !== artifact.bytes || !index.blocks?.[page])
         throw Error("ARTIFACT_INCOMPLETE");
       return this.getBytes(index.blocks[page]);
     }

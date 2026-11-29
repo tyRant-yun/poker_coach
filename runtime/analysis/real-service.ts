@@ -3,6 +3,13 @@ import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
+import { researchSessionSchema } from "../../src/modules/analysis/research-context.ts";
+import { widePostflopInputSchema } from "../../contracts/solver/wide-postflop.ts";
+import type {
+  ResearchOrigin,
+  ResearchSession,
+} from "../../src/modules/analysis/research-context.ts";
+import { fingerprintFile } from "../blob-file.ts";
 import { DiskStore, hash, ref } from "../store.ts";
 import { NativeNodeCache } from "../engines/native-access.ts";
 import { TurnNodeCache } from "../engines/turn-access.ts";
@@ -11,10 +18,15 @@ import { turnSelection, projectTurnPage } from "./turn-query.ts";
 import { parseSolverInput, caseTreeHash } from "./model.ts";
 import type { SolverInput } from "./model.ts";
 import {
+  assessSolverRangeCapacity,
+  solverPositiveComboLimits,
+} from "./solver-capacity.ts";
+import {
   turnInputSchema,
   flopInputSchema,
+  wideFlopInputSchema,
 } from "../../contracts/solver/turn.ts";
-import type { TurnPath, TurnInput } from "../../contracts/solver/turn.ts";
+import type { TurnPath } from "../../contracts/solver/turn.ts";
 import { aggregateRows } from "./aggregate.ts";
 import { explicitRiverSchema } from "../../contracts/solver/river-tree.ts";
 import { startEngine } from "../engines/process-runner.ts";
@@ -70,6 +82,25 @@ const normalizeCombo = (c: string) => {
   if (!value) throw new RealFault("VALIDATION_ERROR", `非法组合 ${c}`);
   return value;
 };
+function validCaseStreet(c: {
+  board: string[];
+  tree?: unknown;
+  turn?: import("../../src/modules/analysis/real-domain.ts").AnalysisTurnProfile;
+}) {
+  if (!c.turn) return c.board.length === 5;
+  if (c.tree) return false;
+  if (c.turn.kind === "hu-wide-postflop/7")
+    return (
+      [3, 4].includes(c.board.length) &&
+      !!c.turn.treeLines &&
+      (c.board.length === 3 || c.turn.turnBets.every((n) => n === 0))
+    );
+  return (
+    c.board.length ===
+      (["hu-flop/5", "hu-flop/6"].includes(c.turn.kind) ? 3 : 4) &&
+    (!["hu-flop/5", "hu-flop/6"].includes(c.turn.kind) || !!c.turn.flopBets)
+  );
+}
 const unique = <T extends { ref: Ref }>(record: Record<string, T>) =>
   Object.entries(record)
     .filter(([k]) => !k.includes("@"))
@@ -101,6 +132,111 @@ const demand = (condition: unknown, code: string, message: string) => {
   if (!condition) throw new RealFault(code, message);
 };
 export class RealAnalysisService {
+  createResearch(origin: ResearchOrigin): ResearchSession {
+    demand(
+      !this.store.state.independent,
+      "INFORMATION_RESTRICTED",
+      "作答期间不能创建研究上下文",
+    );
+    const next = structuredClone(this.store.state),
+      state = this.state(next);
+    demand(
+      Object.keys(state.research ?? {}).length < 2000,
+      "RESOURCE_LIMIT",
+      "研究会话已达容量，请先备份与整理",
+    );
+    const session = researchSessionSchema.parse({
+      id: `research-${crypto.randomUUID()}`,
+      version: 1,
+      origin,
+      mode: "original",
+      view: origin.original,
+    });
+    demand(
+      origin.workspaceId === next.workspaceId,
+      "VALIDATION_ERROR",
+      "研究原点工作区不同",
+    );
+    this.validateResearch(state, session);
+    (state.research ??= {})[session.id] = session;
+    this.store.commit(next);
+    return session;
+  }
+  private validateResearch(state: RealState, session: ResearchSession) {
+    demand(
+      Buffer.byteLength(JSON.stringify(session)) <= 110000,
+      "RESOURCE_LIMIT",
+      "研究上下文超过单次恢复上限，请缩短草稿文本",
+    );
+    const { origin } = session;
+    if (origin.original) {
+      const solution = getFixed(state.solutions, origin.original.solution);
+      const spec = getFixed(state.specs, solution.spec);
+      demand(
+        !!origin.specRef &&
+          hash(origin.specRef) === hash(spec.ref) &&
+          !!origin.caseRef &&
+          hash(origin.caseRef) === hash(spec.situation),
+        "VALIDATION_ERROR",
+        "原点与固定解引用不一致",
+      );
+    }
+    for (const view of [
+      origin.original,
+      session.view,
+      session.hypothesis?.view,
+    ]) {
+      if (!view) continue;
+      const solution = getFixed(state.solutions, view.solution);
+      const turn =
+        solution.queryModel?.startsWith("native-turn") ||
+        solution.queryModel?.startsWith("native-flop");
+      demand(
+        turn ? view.path.length === 0 : view.turnPath.length === 0,
+        "VALIDATION_ERROR",
+        "浏览路径与模型不同",
+      );
+      normalizeCombo(view.hero);
+    }
+    if (session.mode === "original" && session.view)
+      demand(
+        !!origin.original &&
+          hash(session.view.solution) === hash(origin.original.solution),
+        "VALIDATION_ERROR",
+        "原决策模式不能替换固定解",
+      );
+    const hypothesis = session.hypothesis;
+    if (session.mode === "hypothesis" && session.view)
+      demand(
+        !!hypothesis?.view && hash(session.view) === hash(hypothesis.view),
+        "VALIDATION_ERROR",
+        "假设浏览位置与分支不同",
+      );
+    if (hypothesis?.caseRef) getFixed(state.cases, hypothesis.caseRef);
+    if (hypothesis?.view) {
+      const spec = getFixed(
+        state.specs,
+        getFixed(state.solutions, hypothesis.view.solution).spec,
+      );
+      demand(
+        !!hypothesis.caseRef &&
+          hash(spec.situation) === hash(hypothesis.caseRef),
+        "VALIDATION_ERROR",
+        "假设输入与解不匹配",
+      );
+    }
+    if (hypothesis?.jobId) {
+      const job = state.jobs[hypothesis.jobId];
+      demand(
+        !!job &&
+          !!hypothesis.caseRef &&
+          hash(getFixed(state.specs, job.spec).situation) ===
+            hash(hypothesis.caseRef),
+        "VALIDATION_ERROR",
+        "假设作业与输入不匹配",
+      );
+    }
+  }
   private active?: { jobId: string; run: ReturnType<typeof startEngine> };
   private stopped = false;
   private nativeNodes = new NativeNodeCache();
@@ -150,7 +286,7 @@ export class RealAnalysisService {
       engineCommit,
       installed: existsSync(binary),
       model:
-        "HU river: explicit bet/raise/all-in; HU flop (16 combos) and turn (128 combos): at most one fixed bet per player per street, no raises; no rake/bunching/locks",
+        "HU explicit river: up to1081 combos/player, multiple bet/raise/all-in, optional fixed-public-bet prefix; HU flop (legacy16 or wide1176 combos) and turn (128 combos): one fixed bet per player per street, no raises; no rake/bunching or full-policy locks",
       capabilities: [
         { id: "HU-preflop", status: "unsupported" },
         {
@@ -165,10 +301,19 @@ export class RealAnalysisService {
       limits: {
         computeSlots: 1,
         queued: 4,
-        positiveCombosPerPlayer: 200,
-        turnPositiveCombosPerPlayer: 128,
-        flopPositiveCombosPerPlayer: 16,
-        legacyTurnPositiveCombosPerPlayer: 16,
+        positiveCombosPerPlayer: solverPositiveComboLimits.river,
+        explicitRiverPositiveCombosPerPlayer:
+          solverPositiveComboLimits.explicitRiver,
+        turnPositiveCombosPerPlayer: solverPositiveComboLimits.turn,
+        flopPositiveCombosPerPlayer: solverPositiveComboLimits.flop,
+        wideFlopPositiveCombosPerPlayer: solverPositiveComboLimits.wideFlop,
+        wideFlopMemoryBytes: 2147483648,
+        wideFlopMaxSeconds: 600,
+        widePostflopFlopPositiveCombosPerPlayer: 1176,
+        widePostflopTurnPositiveCombosPerPlayer: 1128,
+        widePostflopMemoryBytes: 2147483648,
+        widePostflopMaxSeconds: 600,
+        legacyTurnPositiveCombosPerPlayer: solverPositiveComboLimits.legacyTurn,
         explicitTreeLines: 32,
         treeLineDepth: 12,
         queryPathDepth: 16,
@@ -232,21 +377,15 @@ export class RealAnalysisService {
         code: "ENGINE_UNAVAILABLE",
         reason: "请先运行 npm run solver:build",
       };
-    if (
-      input.ranges.some(
-        (r) =>
-          Object.values(r).filter((w) => w > 0).length >
-          (input.schemaVersion === 3 || input.schemaVersion === 5
-            ? 16
-            : input.schemaVersion === 4
-              ? 128
-              : 200),
-      )
-    )
+    const capacity = assessSolverRangeCapacity(
+      input.schemaVersion,
+      input.ranges,
+    );
+    if (!capacity.supported)
       return {
         supported: false,
         code: "UNSUPPORTED_INPUT",
-        reason: `当前模型上限为每方 ${input.schemaVersion === 3 || input.schemaVersion === 5 ? 16 : input.schemaVersion === 4 ? 128 : 200} 个正权重组合；未删减输入`,
+        reason: `当前模型上限为每方 ${capacity.limit} 个正权重组合；未删减输入`,
       };
     const path = join(
       this.store.directory,
@@ -263,15 +402,19 @@ export class RealAnalysisService {
     const result = spawnSync(
       binary,
       [
-        input.schemaVersion === 5
-          ? "preflight-flop-page"
-          : input.schemaVersion === 4
-            ? "preflight-turn-page"
-            : input.schemaVersion === 3
-              ? "preflight-turn"
-              : input.schemaVersion === 2
-                ? "preflight-river-tree"
-                : "preflight-river",
+        input.schemaVersion === 7
+          ? "preflight-wide-postflop-page"
+          : input.schemaVersion === 6
+            ? "preflight-flop-wide-page"
+            : input.schemaVersion === 5
+              ? "preflight-flop-page"
+              : input.schemaVersion === 4
+                ? "preflight-turn-page"
+                : input.schemaVersion === 3
+                  ? "preflight-turn"
+                  : input.schemaVersion === 2
+                    ? "preflight-river-tree"
+                    : "preflight-river",
         path,
       ],
       {
@@ -339,7 +482,9 @@ export class RealAnalysisService {
         demand(
           solution.queryModel === "native-turn/3" ||
             solution.queryModel === "native-turn-paged/4" ||
-            solution.queryModel === "native-flop-paged/5",
+            solution.queryModel === "native-flop-paged/5" ||
+            solution.queryModel === "native-flop-paged/6" ||
+            solution.queryModel === "native-postflop-paged/7",
           "UNSUPPORTED_INPUT",
           "此工具只读取转牌版本化路径",
         );
@@ -350,27 +495,45 @@ export class RealAnalysisService {
             solution.summary,
           );
         const context = {
-          bytes: this.store.getBytes(native.hash),
+          ...(solution.queryModel === "native-flop-paged/6" ||
+          solution.queryModel === "native-postflop-paged/7"
+            ? { nativeFile: join(this.store.directory, "blobs", native.hash) }
+            : { bytes: this.store.getBytes(native.hash) }),
           nativeHash: native.hash,
           inputHash: spec.inputHash,
           counts: solution.handCounts,
           cards: summary.privateCards,
           board: this.input(this.store.state, spec).board,
-          ...(solution.queryModel === "native-flop-paged/5"
-            ? { version: 5 as const }
+          ...(solution.queryModel === "native-flop-paged/5" ||
+          solution.queryModel === "native-flop-paged/6" ||
+          solution.queryModel === "native-postflop-paged/7"
+            ? {
+                version:
+                  solution.queryModel === "native-postflop-paged/7"
+                    ? (7 as const)
+                    : solution.queryModel === "native-flop-paged/6"
+                      ? (6 as const)
+                      : (5 as const),
+              }
             : {}),
         };
         if (
           solution.queryModel === "native-turn-paged/4" ||
-          solution.queryModel === "native-flop-paged/5"
+          solution.queryModel === "native-flop-paged/5" ||
+          solution.queryModel === "native-flop-paged/6" ||
+          solution.queryModel === "native-postflop-paged/7"
         ) {
-          const input = this.input(this.store.state, spec) as TurnInput;
+          const input = this.input(this.store.state, spec);
           await this.turnPages.prepare(
             context,
             a.path,
             turnSelection(input, summary.privateCards, a).selection,
           );
-        } else await this.turnNodes.prepare(context, a.path);
+        } else
+          await this.turnNodes.prepare(
+            { ...context, bytes: this.store.getBytes(native.hash) },
+            a.path,
+          );
       }
       if (
         [
@@ -472,7 +635,13 @@ export class RealAnalysisService {
           return receipt.reply;
         }
         demand(
-          input.expectedRevision === this.store.state.revision,
+          // Cancellation targets an immutable job ID, not an editable workspace
+          // snapshot. Progress may advance the revision while the request travels
+          // through MCP/HTTP; it must not prevent cancellation of that same job.
+          // Future revisions and every other write retain optimistic concurrency.
+          name === "real_analysis_cancel"
+            ? input.expectedRevision! <= this.store.state.revision
+            : input.expectedRevision === this.store.state.revision,
           "REVISION_CONFLICT",
           "工作区已变化，请保留输入并读取新版本",
         );
@@ -558,13 +727,73 @@ export class RealAnalysisService {
       return v;
     };
     switch (name) {
+      case "real_research_get":
+      case "real_research_list":
+      case "real_research_fork":
+      case "real_research_save": {
+        const a = parse(name),
+          old = state.research?.[a.sessionId];
+        demand(
+          old && old.origin.workspaceId === s.workspaceId,
+          "NOT_FOUND",
+          "原研究会话不在当前工作区",
+        );
+        if (name === "real_research_get") return old;
+        if (name === "real_research_list")
+          return Object.values(state.research ?? {})
+            .reverse()
+            .filter(
+              (v) =>
+                v.id !== old!.id &&
+                v.hypothesis &&
+                v.origin.handId === old!.origin.handId &&
+                v.origin.decision === old!.origin.decision &&
+                v.origin.reportId === old!.origin.reportId,
+            )
+            .slice(0, 10)
+            .map((v) => ({
+              id: v.id,
+              name: v.hypothesis!.draft.name ?? "已保存假设",
+            }));
+        if (name === "real_research_fork") {
+          demand(
+            Object.keys(state.research ?? {}).length < 2000,
+            "RESOURCE_LIMIT",
+            "研究会话已达容量，请先备份与整理",
+          );
+          const fork = structuredClone(old!);
+          fork.id = `research-${crypto.randomUUID()}`;
+          fork.version = 1;
+          state.research![fork.id] = fork;
+          return fork;
+        }
+        const update = parse("real_research_save");
+        demand(
+          update.sessionVersion === old!.version,
+          "RESEARCH_CONFLICT",
+          "此研究分支已被更新，请复制为新分支或重新读取后继续",
+        );
+        const session = researchSessionSchema.parse({
+          ...old,
+          version: old!.version + 1,
+          mode: update.mode,
+          view: update.view,
+          hypothesis: update.hypothesis ?? old!.hypothesis,
+        });
+        this.validateResearch(state, session);
+        delete state.research![session.id];
+        state.research![session.id] = session;
+        return { id: session.id, version: session.version };
+      }
       case "real_browse_save": {
         const a = parse(name),
           solution = getFixed(state.solutions, a.view.solution),
           turn =
             solution.queryModel === "native-turn/3" ||
             solution.queryModel === "native-turn-paged/4" ||
-            solution.queryModel === "native-flop-paged/5";
+            solution.queryModel === "native-flop-paged/5" ||
+            solution.queryModel === "native-flop-paged/6" ||
+            solution.queryModel === "native-postflop-paged/7";
         demand(
           turn ? a.view.path.length === 0 : a.view.turnPath.length === 0,
           "VALIDATION_ERROR",
@@ -613,9 +842,12 @@ export class RealAnalysisService {
           selectedCase:
             s.independent || !parse(name).caseId
               ? undefined
-              : Object.hasOwn(state.cases, parse(name).caseId!)
-                ? state.cases[parse(name).caseId!]
-                : undefined,
+              : (state.cases[parse(name).caseId!] ??
+                (() => {
+                  const [id, version] = parse(name).caseId!.split("@");
+                  const c = state.cases[id];
+                  return c && c.ref.version === Number(version) ? c : undefined;
+                })()),
           selectedSolution:
             s.independent || !parse(name).solutionId
               ? undefined
@@ -677,13 +909,9 @@ export class RealAnalysisService {
           ranges,
         };
         demand(
-          a.turn
-            ? a.board.length === (a.turn.kind === "hu-flop/5" ? 3 : 4) &&
-                !a.tree &&
-                (a.turn.kind !== "hu-flop/5" || !!a.turn.flopBets)
-            : a.board.length === 5,
+          validCaseStreet(a),
           "UNSUPPORTED_INPUT",
-          "翻牌/转牌/河牌模型分别需要三/四/五张公共牌及相应下注配置",
+          "公共牌数量与下注模型不匹配",
         );
         const c = { ...payload, ref: ref("real-case", payload) };
         state.cases[c.ref.id] = c;
@@ -713,11 +941,7 @@ export class RealAnalysisService {
         if (a.turn === null) delete next.turn;
         else if (a.turn) next.turn = a.turn;
         demand(
-          next.turn
-            ? next.board.length === (next.turn.kind === "hu-flop/5" ? 3 : 4) &&
-                !next.tree &&
-                (next.turn.kind !== "hu-flop/5" || !!next.turn.flopBets)
-            : next.board.length === 5,
+          validCaseStreet(next),
           "UNSUPPORTED_INPUT",
           "公共牌数量与模型不匹配",
         );
@@ -784,6 +1008,59 @@ export class RealAnalysisService {
         const a = parse(name),
           c = this.find(s, "cases", a.caseId),
           ranges = c.ranges.map((r) => getFixed(s.ranges, r));
+        demand(
+          c.turn?.kind === "hu-flop/6" ||
+            c.turn?.kind === "hu-wide-postflop/7" ||
+            a.maxSeconds <= 120,
+          "UNSUPPORTED_INPUT",
+          "旧模型时间上限为 120 秒",
+        );
+        const publicBetLock = a.publicBetLock;
+        if (publicBetLock) {
+          demand(
+            (!c.turn && !!c.tree) || c.turn?.kind === "hu-wide-postflop/7",
+            "UNSUPPORTED_INPUT",
+            "固定公开下注只支持显式河牌树",
+          );
+          const player = publicBetLock.path.length === 0 ? 0 : 1;
+          const expected = Object.entries(ranges[player].weights)
+            .filter(([, w]) => w > 0)
+            .map(([combo]) => normalizeCombo(combo))
+            .sort();
+          demand(
+            hash(expected) ===
+              hash(publicBetLock.combos.map(normalizeCombo).sort()),
+            "VALIDATION_ERROR",
+            "公开下注锁须覆盖该行动方的完整正权重范围",
+          );
+          const prefix = publicBetLock.path.length === 0 ? [] : ["check"];
+          demand(
+            (c.turn?.kind === "hu-wide-postflop/7"
+              ? c.turn.treeLines!
+              : c.tree!.lines
+            ).some(
+              (line) =>
+                line.length > prefix.length &&
+                prefix.every((kind, i) => line[i].kind === kind) &&
+                ["bet", "all-in"].includes(line[prefix.length].kind),
+            ),
+            "VALIDATION_ERROR",
+            "公开下注锁与固定树不一致",
+          );
+        }
+        const locks = publicBetLock
+          ? [
+              {
+                path: publicBetLock.path,
+                allocations: Object.fromEntries(
+                  publicBetLock.combos.map((combo) => [
+                    normalizeCombo(combo),
+                    [0, 1],
+                  ]),
+                ),
+              },
+            ]
+          : [];
         const commonInput = {
           caseId: c.ref.id,
           board: c.board,
@@ -797,43 +1074,60 @@ export class RealAnalysisService {
           limits: {
             maxIterations: a.maxIterations,
             targetExploitability: (c.pot * a.targetNashConvPotFraction) / 2,
-            maxMemoryBytes: 268435456,
+            maxMemoryBytes:
+              c.turn?.kind === "hu-flop/6" ||
+              c.turn?.kind === "hu-wide-postflop/7"
+                ? 2147483648
+                : 268435456,
             maxSeconds: a.maxSeconds,
           },
-          locks: [],
+          locks,
         };
-        const input = c.turn
-          ? (c.turn.kind === "hu-flop/5"
-              ? flopInputSchema
-              : turnInputSchema
-            ).parse({
-              ...commonInput,
-              schemaVersion:
-                c.turn.kind === "hu-flop/5"
-                  ? 5
-                  : c.turn.kind === "hu-turn/4"
-                    ? 4
-                    : 3,
-              ...(c.turn.kind === "hu-flop/5"
-                ? { flopBets: c.turn.flopBets }
-                : {}),
-              turnBets: c.turn.turnBets,
-              riverBets: c.turn.riverBets,
-            })
-          : c.tree
-            ? explicitRiverSchema.parse({
+        const input =
+          c.turn?.kind === "hu-wide-postflop/7"
+            ? widePostflopInputSchema.parse({
                 ...commonInput,
-                schemaVersion: 2,
-                treeLines: c.tree.lines,
+                schemaVersion: 7,
+                treeLines: c.turn.treeLines,
+                turnBets: c.turn.turnBets,
+                riverBets: c.turn.riverBets,
               })
-            : riverInputSchema.parse({
-                ...commonInput,
-                schemaVersion: 1,
-                sizes: [
-                  [`${c.betPercent}%`, ""],
-                  ["", ""],
-                ],
-              });
+            : c.turn
+              ? (c.turn.kind === "hu-flop/6"
+                  ? wideFlopInputSchema
+                  : c.turn.kind === "hu-flop/5"
+                    ? flopInputSchema
+                    : turnInputSchema
+                ).parse({
+                  ...commonInput,
+                  schemaVersion:
+                    c.turn.kind === "hu-flop/6"
+                      ? 6
+                      : c.turn.kind === "hu-flop/5"
+                        ? 5
+                        : c.turn.kind === "hu-turn/4"
+                          ? 4
+                          : 3,
+                  ...(c.board.length === 3
+                    ? { flopBets: c.turn.flopBets }
+                    : {}),
+                  turnBets: c.turn.turnBets,
+                  riverBets: c.turn.riverBets,
+                })
+              : c.tree
+                ? explicitRiverSchema.parse({
+                    ...commonInput,
+                    schemaVersion: 2,
+                    treeLines: c.tree.lines,
+                  })
+                : riverInputSchema.parse({
+                    ...commonInput,
+                    schemaVersion: 1,
+                    sizes: [
+                      [`${c.betPercent}%`, ""],
+                      ["", ""],
+                    ],
+                  });
         const bytes = Buffer.from(JSON.stringify(input)),
           inputRef = this.put(s, bytes),
           payload = {
@@ -846,17 +1140,23 @@ export class RealAnalysisService {
             engineCommit,
             algorithm: "upstream-dcfr-gamma3-v1",
             scope: c.turn
-              ? c.turn.kind === "hu-flop/5"
+              ? c.board.length === 3
                 ? ("given-range-flop-subgame" as const)
                 : ("given-range-turn-subgame" as const)
               : ("given-range-river-subgame" as const),
             operation: "solve-equilibrium" as const,
             valueModel: c.turn
-              ? c.turn.kind === "hu-flop/5"
+              ? c.board.length === 3
                 ? ("exact-flop-turn-river-runouts" as const)
                 : ("exact-turn-river-runouts" as const)
               : ("exact-river-terminal" as const),
-            constraints: { kind: "none" as const },
+            constraints: publicBetLock
+              ? {
+                  kind: "fixed-public-bet" as const,
+                  path: publicBetLock.path,
+                  allocationsHash: hash(locks),
+                }
+              : { kind: "none" as const },
             tableFormat: "HU" as const,
             backgroundPlayers: 2 as const,
             activePlayers: 2 as const,
@@ -900,8 +1200,24 @@ export class RealAnalysisService {
           solution.native,
           solution.summary,
           ...solution.nodes.map((n) => n.artifact),
-        ])
-          this.store.getBytes(getFixed(s.artifacts, r).hash);
+        ]) {
+          const a = getFixed(s.artifacts, r);
+          if (
+            (solution.queryModel === "native-flop-paged/6" ||
+              solution.queryModel === "native-postflop-paged/7") &&
+            r.id === solution.native.id
+          ) {
+            const file = fingerprintFile(
+              join(this.store.directory, "blobs", a.hash),
+              2147483648,
+            );
+            demand(
+              file.hash === a.hash && file.bytes === a.bytes,
+              "ARTIFACT_INCOMPLETE",
+              "大型原生制品指纹不匹配",
+            );
+          } else this.store.getBytes(a.hash);
+        }
         return returned(solution);
       }
       case "real_solution_query": {
@@ -934,10 +1250,12 @@ export class RealAnalysisService {
         const solution = this.find(s, "solutions", a.solutionId);
         if (
           solution.queryModel === "native-turn-paged/4" ||
-          solution.queryModel === "native-flop-paged/5"
+          solution.queryModel === "native-flop-paged/5" ||
+          solution.queryModel === "native-flop-paged/6" ||
+          solution.queryModel === "native-postflop-paged/7"
         ) {
           const spec = getFixed(s.real!.specs, solution.spec),
-            input = this.input(s, spec) as TurnInput,
+            input = this.input(s, spec),
             summary = this.artifact<{ privateCards: [string[], string[]] }>(
               s,
               solution.summary,
@@ -1282,16 +1600,26 @@ export class RealAnalysisService {
                 input: SolverInput;
               };
               demand(
-                report.input.locks.length === 0 &&
+                (spec.constraints.kind === "none"
+                  ? report.input.locks.length === 0
+                  : hash(report.input.locks) ===
+                    spec.constraints.allocationsHash) &&
                   report.algorithm === spec.algorithm,
                 "ARTIFACT_INCOMPLETE",
                 "不支持的锁定或算法结果",
               );
-              const native = this.put(
-                  updated,
-                  readFileSync(result.native!.path),
-                  "application/x-riverline-native",
-                ),
+              const nativeArtifact =
+                input.schemaVersion === 6 || input.schemaVersion === 7
+                  ? this.store.artifactFile(
+                      result.native!,
+                      "application/x-riverline-native",
+                    )
+                  : this.store.artifact(
+                      readFileSync(result.native!.path),
+                      "application/x-riverline-native",
+                    );
+              updated.artifacts[nativeArtifact.ref.id] = nativeArtifact;
+              const native = nativeArtifact.ref,
                 summary = this.put(updated, readFileSync(result.summary!.path));
               const nodes = (result.nodes ?? []).map((n) => {
                 const bytes = readFileSync(n.path);
@@ -1326,15 +1654,19 @@ export class RealAnalysisService {
                 native,
                 summary,
                 nodes,
-                ...(report.input.schemaVersion === 5
-                  ? { queryModel: "native-flop-paged/5" as const }
-                  : report.input.schemaVersion === 4
-                    ? { queryModel: "native-turn-paged/4" as const }
-                    : report.input.schemaVersion === 3
-                      ? { queryModel: "native-turn/3" as const }
-                      : report.input.schemaVersion === 2
-                        ? { queryModel: "native-paged/2" as const }
-                        : {}),
+                ...(report.input.schemaVersion === 7
+                  ? { queryModel: "native-postflop-paged/7" as const }
+                  : report.input.schemaVersion === 6
+                    ? { queryModel: "native-flop-paged/6" as const }
+                    : report.input.schemaVersion === 5
+                      ? { queryModel: "native-flop-paged/5" as const }
+                      : report.input.schemaVersion === 4
+                        ? { queryModel: "native-turn-paged/4" as const }
+                        : report.input.schemaVersion === 3
+                          ? { queryModel: "native-turn/3" as const }
+                          : report.input.schemaVersion === 2
+                            ? { queryModel: "native-paged/2" as const }
+                            : {}),
                 handCounts: report.privateCards.map((c) => c.length) as [
                   number,
                   number,
@@ -1347,7 +1679,9 @@ export class RealAnalysisService {
                   rake: "none",
                   distribution: "compatible-joint-weights-conditioned-on-path",
                   quality:
-                    "unraked-nashconv-equals-two-times-native-exploitability",
+                    spec.constraints.kind === "fixed-public-bet"
+                      ? "fixed-public-prefix-half-constrained-nashconv"
+                      : "unraked-nashconv-equals-two-times-native-exploitability",
                 },
               };
               const solution = {
@@ -1367,8 +1701,17 @@ export class RealAnalysisService {
                   solutions: { [solution.ref.id]: solution },
                 },
               };
-              validateRealArtifacts(candidate, (r) =>
-                this.store.getBytes(getFixed(updated.artifacts, r).hash),
+              validateRealArtifacts(
+                candidate,
+                (r) => this.store.getBytes(getFixed(updated.artifacts, r).hash),
+                (r) => {
+                  const a = getFixed(updated.artifacts, r);
+                  return {
+                    path: join(this.store.directory, "blobs", a.hash),
+                    hash: a.hash,
+                    bytes: a.bytes,
+                  };
+                },
               );
               updated.real!.solutions[solution.ref.id] = solution;
               j.result = solution.ref;

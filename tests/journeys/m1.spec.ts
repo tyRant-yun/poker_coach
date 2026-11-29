@@ -1,9 +1,11 @@
+import { cancelAutoReports } from "../helpers/cancel-auto-reports";
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { readFileSync, mkdirSync } from "node:fs";
 async function call(
   request: APIRequestContext,
   tool: string,
   input: Record<string, unknown> = {},
+  attempt = 0,
 ) {
   const session = await (await request.get("/api/analysis/session")).json();
   const r = await (
@@ -20,6 +22,16 @@ async function call(
       },
     })
   ).json();
+  if (
+    !r.ok &&
+    r.code === "REVISION_CONFLICT" &&
+    (r.message === "工作区已更新，请刷新后重试" ||
+      (tool.startsWith("real_") && r.retryable)) &&
+    attempt < 3
+  ) {
+    await new Promise((resolve) => setTimeout(resolve, 20 * 2 ** attempt));
+    return call(request, tool, input, attempt + 1);
+  }
   expect(r.ok, JSON.stringify(r)).toBe(true);
   return r.data;
 }
@@ -37,6 +49,59 @@ async function finish(request: APIRequestContext) {
   }
 }
 test.beforeEach(async ({ request }) => finish(request));
+test.afterEach(async ({ request }) => cancelAutoReports(request));
+
+test("HU depth profiles: four depths survive real Bot play and refresh on desktop/mobile", async ({
+  page,
+  request,
+}) => {
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const stackBb of [20, 30, 50, 100]) {
+      await page.goto("/play");
+      await page
+        .getByLabel("行动节奏", { exact: true })
+        .selectOption("instant");
+      await page.getByLabel("桌型", { exact: true }).selectOption("2");
+      await page
+        .getByLabel("起始筹码", { exact: true })
+        .selectOption(String(stackBb));
+      await page.getByText("位置与对手", { exact: true }).click();
+      await page
+        .getByLabel("对手", { exact: true })
+        .selectOption("hu-v2.2.2-experimental");
+      await page.getByText("位置与对手", { exact: true }).click();
+      const creation = page.waitForResponse(async (response) => {
+        if (
+          response.request().method() !== "POST" ||
+          !response.url().endsWith("/api/analysis/call")
+        )
+          return false;
+        return (
+          ["game_create", "game_next"].includes(
+            response.request().postDataJSON()?.tool,
+          ) && (await response.json()).ok
+        );
+      });
+      await page.getByRole("button", { name: /^(开始练习|下一手)$/ }).click();
+      const created = await (await creation).json();
+      expect(created.ok, JSON.stringify(created)).toBe(true);
+      await expect(page).toHaveURL(new RegExp(created.data.id));
+      const hand = await call(request, "game_get", { handId: created.data.id });
+      expect(hand.stackBb).toBe(stackBb);
+      await page.reload();
+      await expect(page.getByLabel("起始筹码", { exact: true })).toHaveValue(
+        String(stackBb),
+      );
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+      await finish(request);
+    }
+  }
+});
 test("M1 seats/Bot: fixed BB, actual HU candidate and stable Hero at desktop/mobile", async ({
   page,
   request,
@@ -50,13 +115,23 @@ test("M1 seats/Bot: fixed BB, actual HU candidate and stable Hero at desktop/mob
   await page
     .getByLabel("对手", { exact: true })
     .selectOption("hu-v2.2.2-experimental");
+  const creation = page.waitForResponse(
+    async (response) =>
+      response.url().endsWith("/api/analysis/call") &&
+      response.request().method() === "POST" &&
+      ["game_create", "game_next"].includes(
+        response.request().postDataJSON()?.tool,
+      ) &&
+      (await response.json()).ok,
+  );
   await page.getByRole("button", { name: /^(开始练习|下一手)$/ }).click();
+  const created = await (await creation).json();
+  await expect(page).toHaveURL(new RegExp(created.data.id));
   await expect(page.locator('[data-hero="true"]')).toHaveAttribute(
     "data-position",
     "BB",
   );
-  const list = await call(request, "game_list"),
-    h = await call(request, "game_get", { handId: list[0].id });
+  const h = await call(request, "game_get", { handId: created.data.id });
   expect(h.session.botId).toBe("hu-v2.2.2-experimental");
   // The real opponent can fold before Hero acts; finished hands open in report view.
   if (h.complete)

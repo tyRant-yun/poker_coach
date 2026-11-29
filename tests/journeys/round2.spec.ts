@@ -4,6 +4,7 @@ import type { HandSummary, HandView } from "../../src/modules/play/domain";
 import { Rules } from "../../runtime/game/rules";
 import { hash } from "../../runtime/store";
 import type { ReviewReport } from "../../src/modules/play/review";
+import type { ResearchSession } from "../../src/modules/analysis/research-context";
 async function call<T>(
   request: APIRequestContext,
   tool: string,
@@ -114,10 +115,17 @@ test("AR1: four streets → actual automatic EV → same-solution graphical rese
   await expect(page.getByLabel("真实结果矩阵", { exact: true })).toBeVisible({
     timeout: 15000,
   });
-  await expect(page).toHaveURL(
-    new RegExp(report.nodes.find((n) => n.street === 2)!.caseId!),
-  );
-  await page.getByRole("link", { name: "返回原手牌", exact: true }).click();
+  await expect(page).toHaveURL(/solver\/real\?session=/);
+  const research = await call<ResearchSession>(request, "real_research_get", {
+    sessionId: new URL(page.url()).searchParams.get("session"),
+  });
+  const originalNode = report.nodes.find((n) => n.street === 2)!;
+  expect(research.origin.caseRef!.id).toBe(originalNode.caseId);
+  expect(research.origin.original!.solution.id).toBe(originalNode.solutionId);
+  expect(research.origin.reportId).toBe(report.reportId);
+  await page
+    .getByRole("link", { name: /返回原手牌|返回复盘/, exact: true })
+    .click();
   await panel
     .getByRole("navigation", { name: "复盘街道" })
     .getByRole("button", { name: /^河牌/ })
@@ -132,7 +140,10 @@ test("AR1: four streets → actual automatic EV → same-solution graphical rese
   await panel.screenshot({
     path: ".artifacts/auto-review/screenshots/report-mobile.png",
   });
-  await panel.getByText("自动范围与计算条件", { exact: true }).click();
+  if (
+    !(await panel.getByLabel("自动分析参考范围", { exact: true }).isVisible())
+  )
+    await panel.getByText("自动范围与计算条件", { exact: true }).click();
   await panel
     .getByLabel("自动分析参考范围", { exact: true })
     .selectOption("tight");
@@ -145,6 +156,22 @@ test("AR1: four streets → actual automatic EV → same-solution graphical rese
     )
     .toBe("tight");
   await expect(panel).toContainText("真实局部分析 2 / 4", { timeout: 30000 });
+  await panel
+    .getByLabel("报告版本", { exact: true })
+    .selectOption(report.reportId!);
+  await expect(
+    panel.getByLabel("自动分析参考范围", { exact: true }),
+  ).toBeDisabled();
+  await expect(
+    panel.getByRole("button", { name: "重新分析", exact: true }),
+  ).toBeDisabled();
+  await panel.getByLabel("报告版本", { exact: true }).selectOption("");
+  await expect(
+    panel.getByLabel("自动分析参考范围", { exact: true }),
+  ).toHaveValue("tight");
+  await expect(
+    panel.getByRole("button", { name: "重新分析", exact: true }),
+  ).toBeEnabled();
 });
 
 test("NJ03: reduced motion, hidden-page cancellation and leaving during playback preserve the saved hand", async ({
@@ -268,7 +295,7 @@ test("NJ04/05/06: graphical board/ranges → one operation → actual solver →
   await page.getByRole("button", { name: /^Hero观察组合 第1张/ }).click();
   await page.getByRole("button", { name: "取消", exact: true }).click();
   await page
-    .getByRole("button", { name: "下注至 5 bb", exact: true })
+    .getByRole("button", { name: "下注至 5 bb · 50%底池", exact: true })
     .first()
     .click();
   await expect(
@@ -346,7 +373,7 @@ test("NJ09: genuine turn solve → conditional river choice → strategy branch 
     .click();
   await page.getByRole("button", { name: "IP", exact: true }).click();
   await expect(
-    page.getByRole("button", { name: "下注至 7 bb", exact: true }),
+    page.getByRole("button", { name: "下注至 7 bb · 70%底池", exact: true }),
   ).toBeVisible();
   // Hero remains fixed when changing branches/players; choose an explicit live IP observation.
   await page.getByText("Hero牌码输入", { exact: true }).click();
@@ -419,7 +446,9 @@ test("NJ09: genuine turn solve → conditional river choice → strategy branch 
   await expect(page.getByLabel("研究问题", { exact: true })).toHaveValue(
     "只研究转牌前缀，不固定实际河牌。",
   );
-  await page.getByRole("link", { name: "返回原手牌", exact: true }).click();
+  await page
+    .getByRole("link", { name: /返回原手牌|返回复盘/, exact: true })
+    .click();
   await expect(page).toHaveURL(new RegExp(`/hands\\?hand=${source.handId}`));
 });
 

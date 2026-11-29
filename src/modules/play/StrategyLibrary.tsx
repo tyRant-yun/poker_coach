@@ -22,8 +22,7 @@ export function StrategyLibrary() {
     >
       <summary>翻前数据来源与导入</summary>
       <p>
-        当前100BB
-        HU、无抽水、无ante。仅频率图表不能计算EV损失；导入后需按原始设置与独立证据核验。结构校验不代表求解正确性。
+        HU固定深度（100/50/30/20BB）、无抽水、无ante。仅频率图表不能计算EV损失；导入后需按原始设置与独立证据核验。结构校验不代表求解正确性。
       </p>
       <label>
         导入固定策略包（JSON）
@@ -38,14 +37,19 @@ export function StrategyLibrary() {
             setBusy(true);
             setMessage("");
             void (async () => {
-              if (file.size > 900000)
-                throw Error(
-                  "此入口限900KB；请使用包含完整所需路径的小策略包，不截断范围。",
-                );
-              await gameCall("game_strategy_import", {
-                pack: JSON.parse(await file.text()),
-              });
-              setMessage("已导入待核验候选，尚未作为评分依据。");
+              if (file.size > 7 * 1024 * 1024)
+                throw Error("策略包超过本地导入上限（7MiB）。");
+              const imported = await gameCall<StrategySummary>(
+                "game_strategy_import",
+                {
+                  pack: JSON.parse(await file.text()),
+                },
+              );
+              setMessage(
+                imported.status === "accepted"
+                  ? "此固定版本已核验接纳，导入保持原记录。"
+                  : "已导入待核验候选，尚未作为评分依据。",
+              );
               await load();
             })()
               .catch((err) => setMessage(err.message))
@@ -95,7 +99,9 @@ export function StrategyLibrary() {
                     evidence,
                   })
                     .then(async () => {
-                      setMessage("已记录人工接纳。重新分析原手后使用新来源。");
+                      setMessage(
+                        "已记录接纳。勾选使用最新来源后重新分析；旧报告保留原固定来源。",
+                      );
                       await load();
                     })
                     .catch((e) => setMessage(e.message))

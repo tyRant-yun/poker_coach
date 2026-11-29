@@ -1,18 +1,18 @@
+import { botSupportsTable } from "./seating";
+import { openReviewResearch, returnKey } from "./research-navigation";
 import { useEffect, useState, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Board } from "../../shared/ui";
 import { ProductNav } from "./ProductNav";
 import { gameCall } from "./client";
 import { positions, streetNames } from "./domain";
-import type {
-  HandSummary,
-  HandView,
-  LegalAction,
-  ResearchSource,
-} from "./domain";
+import type { HandSummary, HandView, LegalAction } from "./domain";
 import s from "./Play.module.css";
 import { usePlayback } from "./presentation";
 import { AutoReviewPanel } from "./AutoReviewPanel";
+import { PracticeTable } from "./PracticeTable";
+import { trainingDepths } from "./stack-profile";
+import type { TrainingDepth } from "./stack-profile";
 
 const amount = (n: number) => `${(n / 100).toFixed(n % 100 ? 2 : 0)} bb`;
 const actionName = (kind: string) =>
@@ -25,11 +25,13 @@ export function PlayPage() {
   const [hands, setHands] = useState<HandSummary[]>([]),
     [showCompletedTable, setShowCompletedTable] = useState(false),
     [reviewLoading, setReviewLoading] = useState(false),
+    [loading, setLoading] = useState(true),
     [hand, setHand] = useState<HandView>(),
     [snapshot, setSnapshot] = useState<HandView>(),
     [decision, setDecision] = useState<number>(),
     [raise, setRaise] = useState(""),
     [players, setPlayers] = useState<2 | 6>(6),
+    [stackBb, setStackBb] = useState<TrainingDepth>(100),
     [positionMode, setPositionMode] = useState<"rotate" | "fixed" | "random">(
       "rotate",
     ),
@@ -44,15 +46,25 @@ export function PlayPage() {
         description: string;
       }[]
     >([]),
-    [filterPosition, setFilterPosition] = useState(""),
-    [filterStreet, setFilterStreet] = useState(""),
-    [markedOnly, setMarkedOnly] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const params = new URLSearchParams(location.search),
     selected = params.get("hand"),
-    requestedDecision = params.get("decision");
+    requestedDecision = params.get("decision"),
+    reportId = params.get("report") ?? undefined,
+    filterPosition = params.get("position") ?? "",
+    filterStreet = params.get("street") ?? "",
+    markedOnly = params.get("marked") === "1";
   const selectionTicket = useRef(0);
+  const [logOpen, setLogOpen] = useState(
+    () => window.matchMedia("(min-width: 1101px)").matches,
+  );
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 1101px)");
+    const update = () => setLogOpen(media.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
   const playback = usePlayback(setError);
   const mounted = useRef(true),
     route = useRef(location.pathname + location.search),
@@ -77,9 +89,13 @@ export function PlayPage() {
       .then(setBots)
       .catch(() => {});
   }, []);
-  const setFilter = (fn: () => void) => {
-    fn();
-    navigate("/hands");
+  const setFilter = (key: string, value: string) => {
+    const query = new URLSearchParams(location.search);
+    for (const field of ["hand", "decision", "report", "resume"])
+      query.delete(field);
+    if (value) query.set(key, value);
+    else query.delete(key);
+    navigate(`/hands?${query}`);
   };
   async function load() {
     const list = await gameCall<HandSummary[]>("game_list", listInput());
@@ -95,6 +111,7 @@ export function PlayPage() {
     ++selectionTicket.current;
     let alive = true;
     setReviewLoading(reviewMode);
+    setLoading(true);
     setSnapshot(undefined);
     setDecision(undefined);
     setHand((current) => (current?.id === selected ? current : undefined));
@@ -109,6 +126,7 @@ export function PlayPage() {
           if (alive) {
             setHand(h);
             setPlayers(h.players);
+            setStackBb(h.stackBb ?? 100);
             setPositionMode(h.session?.mode ?? "rotate");
             setFixedPosition(h.session?.fixedPosition ?? 0);
             setBotId(h.session?.botId ?? "baseline-heuristic/1");
@@ -139,7 +157,10 @@ export function PlayPage() {
         if (alive) setError(String(e.message));
       })
       .finally(() => {
-        if (alive) setReviewLoading(false);
+        if (alive) {
+          setReviewLoading(false);
+          setLoading(false);
+        }
       });
     return () => {
       alive = false;
@@ -171,6 +192,7 @@ export function PlayPage() {
     const next =
       hand?.complete &&
       players === hand.players &&
+      stackBb === (hand.stackBb ?? 100) &&
       (!hand.session ||
         (positionMode === hand.session.mode &&
           fixedPosition === hand.session.fixedPosition &&
@@ -179,7 +201,7 @@ export function PlayPage() {
       next ? "game_next" : "game_create",
       next
         ? { handId: hand.id }
-        : { players, positionMode, fixedPosition, botId },
+        : { players, stackBb, positionMode, fixedPosition, botId },
     );
     setSnapshot(undefined);
     setDecision(undefined);
@@ -225,30 +247,95 @@ export function PlayPage() {
     if (mounted.current && ticket === selectionTicket.current) {
       setSnapshot(view);
       setDecision(sequence);
-      navigate(`/hands?hand=${handId}&decision=${sequence}`, { replace: true });
+      const query = new URLSearchParams(location.search);
+      query.set("hand", handId);
+      query.set("decision", String(sequence));
+      navigate(`/hands?${query}`, { replace: true });
     }
   };
-  const study = async () => {
-    const report = await gameCall<import("./review").ReviewReport>(
-      "game_review_report",
-      { handId: hand!.id },
-    );
-    if (report.nodes.find((n) => n.sequence === decision)?.solutionId) {
-      const opened = await gameCall<{ sourceId: string; caseId: string }>(
-        "game_review_open",
-        { handId: hand!.id, decision },
-      );
-      navigate(
-        `/solver/real?case=${encodeURIComponent(opened.caseId)}&source=${encodeURIComponent(opened.sourceId)}`,
-      );
-      return;
+  const openResearch = (url: string) => {
+    const id = new URL(url, window.location.origin).searchParams.get("session");
+    if (id) {
+      try {
+        const saved = JSON.parse(sessionStorage.getItem(returnKey(id)) ?? "{}");
+        const back = new URL(
+          saved.url ?? `/hands?hand=${hand!.id}&decision=${decision}`,
+          window.location.origin,
+        );
+        if (filterPosition) back.searchParams.set("position", filterPosition);
+        if (filterStreet) back.searchParams.set("street", filterStreet);
+        if (markedOnly) back.searchParams.set("marked", "1");
+        sessionStorage.setItem(
+          returnKey(id),
+          JSON.stringify({
+            ...saved,
+            url: back.pathname + back.search,
+            scrollY: window.scrollY,
+            showCompletedTable,
+          }),
+        );
+      } catch {
+        /* A fixed-origin return remains available. */
+      }
     }
-    const source = await gameCall<ResearchSource>("game_research", {
-      handId: hand!.id,
-      decision,
-    });
-    navigate(`/solver/real?source=${encodeURIComponent(source.id)}`);
+    navigate(url);
   };
+  const study = async () =>
+    openResearch(await openReviewResearch(hand!.id, decision!, reportId));
+  useEffect(() => {
+    if (loading || reviewLoading || !hand) return;
+    const id = params.get("resume");
+    if (!id) return;
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(returnKey(id)) ?? "{}");
+      setShowCompletedTable(!!saved.showCompletedTable);
+      let frame = 0,
+        done = false;
+      const restore = () => {
+        if (done) return;
+        const panel = document.querySelector<HTMLElement>(
+          '[aria-label="自动复盘报告"]',
+        );
+        if (
+          !panel?.dataset.reportId ||
+          (reportId && panel.dataset.reportId !== reportId)
+        )
+          return;
+        done = true;
+        const states = new Map<string, boolean>(
+          (saved.details ?? []).map((item: { key: string; open: boolean }) => [
+            item.key,
+            item.open,
+          ]),
+        );
+        [
+          ...document.querySelectorAll<HTMLDetailsElement>("main details"),
+        ].forEach((element, index) => {
+          const key = `${index}:${element.querySelector(":scope > summary")?.textContent?.trim() ?? ""}`;
+          if (states.has(key)) element.open = states.get(key)!;
+        });
+        frame = requestAnimationFrame(() =>
+          window.scrollTo(0, saved.scrollY ?? 0),
+        );
+      };
+      const observer = new MutationObserver(restore);
+      observer.observe(document.documentElement, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["data-report-id"],
+      });
+      restore();
+      const timer = setTimeout(() => observer.disconnect(), 5000);
+      return () => {
+        clearTimeout(timer);
+        cancelAnimationFrame(frame);
+        observer.disconnect();
+      };
+    } catch {
+      /* New tabs still select the original report and decision. */
+    }
+  }, [loading, reviewLoading, hand?.id, location.search]);
   const view = snapshot ?? playback.frame?.view ?? hand,
     feedbackMode = !reviewMode && !!hand?.complete && !playback.playing,
     raiseAction = hand?.legal.find((a) => a.kind === "raise"),
@@ -269,29 +356,56 @@ export function PlayPage() {
           <div className={s.start}>
             <>
               <label>
-                桌型
+                <span className={s.settingLabel}>桌型</span>
                 <select
                   aria-label="桌型"
                   value={players}
                   disabled={
-                    busy || playback.playing || (!!hand && !hand.complete)
+                    loading ||
+                    busy ||
+                    playback.playing ||
+                    (!!hand && !hand.complete)
                   }
                   onChange={(e) => {
                     setPlayers(Number(e.target.value) as 2 | 6);
                     setFixedPosition(0);
-                    if (e.target.value === "6")
+                    if (!botSupportsTable(botId, Number(e.target.value)))
                       setBotId("baseline-heuristic/1");
+                    if (e.target.value === "6") setStackBb(100);
                   }}
                 >
                   <option value={6}>6 人桌</option>
                   <option value={2}>单挑</option>
                 </select>
               </label>
+              <label>
+                <span className={s.settingLabel}>起始筹码</span>
+                <select
+                  aria-label="起始筹码"
+                  value={stackBb}
+                  disabled={
+                    loading ||
+                    players !== 2 ||
+                    busy ||
+                    playback.playing ||
+                    (!!hand && !hand.complete)
+                  }
+                  onChange={(e) =>
+                    setStackBb(Number(e.target.value) as TrainingDepth)
+                  }
+                >
+                  {trainingDepths.map((depth) => (
+                    <option key={depth} value={depth}>
+                      {depth} BB
+                    </option>
+                  ))}
+                </select>
+              </label>
               {!hand && (
                 <button
                   className={s.primary}
                   onClick={() => void run(create)}
-                  disabled={busy}
+                  disabled={loading || busy}
                 >
                   开始练习
                 </button>
@@ -342,7 +456,12 @@ export function PlayPage() {
           >
             <summary>位置与对手</summary>
             <fieldset
-              disabled={busy || playback.playing || (!!hand && !hand.complete)}
+              disabled={
+                loading ||
+                busy ||
+                playback.playing ||
+                (!!hand && !hand.complete)
+              }
             >
               <label>
                 位置安排
@@ -398,7 +517,9 @@ export function PlayPage() {
               <p>
                 {botId === "hu-v2.2.2-experimental"
                   ? "HU 2.2.2为固定本地候选，整体强度未证明。"
-                  : "基础对手使用轻量启发式，未作GTO声明。"}{" "}
+                  : botId === "sixmax-reference/0.2"
+                    ? "六人0.2限100BB无抽水；固定基础对手门通过，整体强度未认证。"
+                    : "基础对手使用轻量启发式，未作GTO声明。"}{" "}
                 更改设置将在下一手建立新会话。
               </p>
             </fieldset>
@@ -412,9 +533,7 @@ export function PlayPage() {
             <select
               aria-label="筛选位置"
               value={filterPosition}
-              onChange={(e) =>
-                setFilter(() => setFilterPosition(e.target.value))
-              }
+              onChange={(e) => setFilter("position", e.target.value)}
             >
               <option value="">全部位置</option>
               {["BB", "BTN/SB", "SB", "UTG", "HJ", "CO", "BTN"].map((p) => (
@@ -427,7 +546,7 @@ export function PlayPage() {
             <select
               aria-label="筛选街道"
               value={filterStreet}
-              onChange={(e) => setFilter(() => setFilterStreet(e.target.value))}
+              onChange={(e) => setFilter("street", e.target.value)}
             >
               <option value="">全部街道</option>
               {streetNames.slice(0, 4).map((p, i) => (
@@ -441,7 +560,7 @@ export function PlayPage() {
             <input
               type="checkbox"
               checked={markedOnly}
-              onChange={(e) => setFilter(() => setMarkedOnly(e.target.checked))}
+              onChange={(e) => setFilter("marked", e.target.checked ? "1" : "")}
             />
             只看有疑问的手牌
           </label>
@@ -460,7 +579,9 @@ export function PlayPage() {
         <div className={s.empty}>
           {reviewMode
             ? "完成第一手后，在这里回看你的决定。"
-            : "每手 100 bb · 无抽水"}
+            : loading
+              ? "正在读取手牌…"
+              : `每手 ${stackBb} bb · 无抽水`}
         </div>
       )}
       {view && (
@@ -471,7 +592,13 @@ export function PlayPage() {
                 <button
                   key={h.id}
                   aria-pressed={h.id === hand?.id}
-                  onClick={() => navigate(`/hands?hand=${h.id}`)}
+                  onClick={() => {
+                    const query = new URLSearchParams(location.search);
+                    query.set("hand", h.id);
+                    for (const field of ["decision", "report", "resume"])
+                      query.delete(field);
+                    navigate(`/hands?${query}`);
+                  }}
                 >
                   第 {h.number} 手
                   <span>
@@ -500,7 +627,7 @@ export function PlayPage() {
                 </button>
                 <button
                   className={s.primary}
-                  disabled={busy}
+                  disabled={loading || busy}
                   onClick={() => void run(create)}
                 >
                   下一手
@@ -513,6 +640,31 @@ export function PlayPage() {
                 </button>
               </div>
             )}
+            {(reviewMode || feedbackMode) &&
+              hand?.complete &&
+              !playback.playing &&
+              hand.trainingRevealed && (
+                <section
+                  className={s.trainingReveal}
+                  aria-label="Bot手后实际底牌"
+                >
+                  <strong>训练秀牌 · 本手Bot实际底牌（含弃牌者）</strong>
+                  <div>
+                    {hand.trainingRevealed.map((cards, i) =>
+                      cards.length === 2 ? (
+                        <span key={i}>
+                          对手 {i + 1} ·{" "}
+                          {
+                            (hand.session?.positions ??
+                              positions(hand.players))[i]
+                          }{" "}
+                          <Board cards={cards} small />
+                        </span>
+                      ) : null,
+                    )}
+                  </div>
+                </section>
+              )}
             {(reviewMode || feedbackMode) && hand?.complete && (
               <AutoReviewPanel
                 key={hand.id}
@@ -520,7 +672,15 @@ export function PlayPage() {
                 decision={decision}
                 selectionBusy={busy || reviewLoading}
                 onSelect={(n) => void run(() => selectDecision(n))}
-                onOpen={navigate}
+                reportId={reportId}
+                onReportChange={(id) => {
+                  const query = new URLSearchParams(location.search);
+                  query.delete("resume");
+                  if (id) query.set("report", id);
+                  else query.delete("report");
+                  navigate(`${location.pathname}?${query}`, { replace: true });
+                }}
+                onOpen={openResearch}
                 preview={feedbackMode}
               />
             )}
@@ -562,107 +722,128 @@ export function PlayPage() {
                 对手：
                 {view.session.botId === "hu-v2.2.2-experimental"
                   ? "HU Bot 2.2.2 · 实验候选"
-                  : "基础对手"}{" "}
+                  : view.session.botId === "sixmax-reference/0.2"
+                    ? "六人 Bot 0.2 · 实验候选"
+                    : "基础对手"}{" "}
                 · 本会话第 {view.session.handIndex} 手
                 {view.session.mode !== "rotate"
                   ? ` · ${view.session.mode === "fixed" ? "指定位置练习" : "随机位置练习"}`
                   : ""}
               </p>
             )}
-            <div
-              className={s.table}
-              hidden={feedbackMode && !showCompletedTable}
-              aria-label="当前牌桌"
-              data-players={view.players}
-            >
-              <div className={s.board}>
-                <span>
-                  底池 <strong>{amount(view.pot)}</strong>
-                </span>
-                <Board cards={view.board} />
-                {!view.board.length && <span className={s.muted}>翻前</span>}
-              </div>
-              <div className={s.seats}>
-                {view.stacks.map((stack, i) => (
-                  <div
-                    key={i}
-                    data-seat={i}
-                    data-position={
-                      (view.session?.positions ?? positions(view.players))[i]
-                    }
-                    data-hero={i === view.hero}
-                    data-dealer={
-                      i === (view.session?.dealerSeat ?? view.players - 1)
-                    }
-                    data-player-id={view.session?.playerIds[i] ?? `legacy-${i}`}
-                    style={{
-                      gridArea:
-                        view.players === 2
-                          ? i === view.hero
-                            ? "f"
-                            : "a"
-                          : ["f", "d", "a", "b", "c", "e"][
-                              (i - view.hero + view.players) % view.players
-                            ],
-                    }}
-                    className={`${s.seat} ${i === (playback.thinking ?? view.actor) ? s.acting : ""} ${!view.active[i] && !view.complete ? s.folded : ""}`}
-                  >
-                    <div>
-                      <strong>
-                        {i === view.hero ? "Hero" : `对手 ${i + 1}`}
-                      </strong>
+            {!reviewMode ? (
+              <PracticeTable
+                view={view}
+                hidden={feedbackMode && !showCompletedTable}
+                thinking={playback.thinking}
+                frame={playback.frame}
+                frameLabel={
+                  playback.frame ? frameText(playback.frame) : undefined
+                }
+              />
+            ) : (
+              <div
+                className={s.table}
+                hidden={feedbackMode && !showCompletedTable}
+                aria-label="当前牌桌"
+                data-players={view.players}
+              >
+                <div className={s.board}>
+                  <span>
+                    底池 <strong>{amount(view.pot)}</strong>
+                  </span>
+                  <Board cards={view.board} />
+                  {!view.board.length && <span className={s.muted}>翻前</span>}
+                </div>
+                <div className={s.seats}>
+                  {view.stacks.map((stack, i) => (
+                    <div
+                      key={i}
+                      data-seat={i}
+                      data-position={
+                        (view.session?.positions ?? positions(view.players))[i]
+                      }
+                      data-hero={i === view.hero}
+                      data-dealer={
+                        i === (view.session?.dealerSeat ?? view.players - 1)
+                      }
+                      data-player-id={
+                        view.session?.playerIds[i] ?? `legacy-${i}`
+                      }
+                      style={{
+                        gridArea:
+                          view.players === 2
+                            ? i === view.hero
+                              ? "f"
+                              : "a"
+                            : ["f", "d", "a", "b", "c", "e"][
+                                (i - view.hero + view.players) % view.players
+                              ],
+                      }}
+                      className={`${s.seat} ${i === (playback.thinking ?? view.actor) ? s.acting : ""} ${!view.active[i] && !view.complete ? s.folded : ""}`}
+                    >
+                      <div>
+                        <strong>
+                          {i === view.hero ? "Hero" : `对手 ${i + 1}`}
+                        </strong>
+                        <span>
+                          {i ===
+                            (view.session?.dealerSeat ?? view.players - 1) && (
+                            <b className={s.dealer} title="按钮">
+                              D
+                            </b>
+                          )}{" "}
+                          {
+                            (view.session?.positions ??
+                              positions(view.players))[i]
+                          }
+                        </span>
+                      </div>
                       <span>
-                        {i ===
-                          (view.session?.dealerSeat ?? view.players - 1) && (
-                          <b className={s.dealer} title="按钮">
-                            D
-                          </b>
-                        )}{" "}
-                        {
-                          (view.session?.positions ?? positions(view.players))[
-                            i
-                          ]
-                        }
+                        {amount(stack)}
+                        {view.bets[i] > 0
+                          ? ` · 已投入 ${amount(view.bets[i])}`
+                          : ""}
                       </span>
-                    </div>
-                    <span>
-                      {amount(stack)}
-                      {view.bets[i] > 0
-                        ? ` · 已投入 ${amount(view.bets[i])}`
-                        : ""}
-                    </span>
-                    {i === view.hero ? (
-                      <Board cards={view.heroCards} />
-                    ) : view.revealed[i]?.length ? (
-                      <Board cards={view.revealed[i]} small />
-                    ) : (
-                      <span className={s.cardBack}>▧ ▧</span>
-                    )}
-
-                    {playback.frame?.actor === i &&
-                      playback.frame.kind === "player-acted" &&
-                      !!playback.frame.amount && (
-                        <i
-                          key={playback.frame.id}
-                          className={s.chipMove}
-                          aria-hidden="true"
-                        >
-                          ● ●
-                        </i>
+                      {i === view.hero ? (
+                        <Board cards={view.heroCards} />
+                      ) : view.complete &&
+                        view.trainingRevealed?.[i]?.length ? (
+                        <span aria-label="Bot手后训练秀牌">
+                          <Board cards={view.trainingRevealed[i]} small />
+                          训练秀牌
+                        </span>
+                      ) : view.revealed[i]?.length ? (
+                        <Board cards={view.revealed[i]} small />
+                      ) : (
+                        <span className={s.cardBack}>▧ ▧</span>
                       )}
-                    <strong className={s.actionCue}>
-                      {playback.thinking === i
-                        ? "正在行动…"
-                        : playback.frame?.actor === i
-                          ? frameText(playback.frame)
-                          : !view.active[i] && !view.complete
-                            ? "已弃牌"
-                            : " "}
-                    </strong>
-                  </div>
-                ))}
+
+                      {playback.frame?.actor === i &&
+                        playback.frame.kind === "player-acted" &&
+                        !!playback.frame.amount && (
+                          <i
+                            key={playback.frame.id}
+                            className={s.chipMove}
+                            aria-hidden="true"
+                          >
+                            ● ●
+                          </i>
+                        )}
+                      <strong className={s.actionCue}>
+                        {playback.thinking === i
+                          ? "正在行动…"
+                          : playback.frame?.actor === i
+                            ? frameText(playback.frame)
+                            : !view.active[i] && !view.complete
+                              ? "已弃牌"
+                              : " "}
+                      </strong>
+                    </div>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
             {!reviewMode && (!hand!.complete || playback.playing) && (
               <section className={s.actionArea} aria-label="行动区">
                 <div className={s.actionHeading}>
@@ -778,7 +959,7 @@ export function PlayPage() {
                       </button>
                       <button
                         className={s.primary}
-                        disabled={playback.playing || busy}
+                        disabled={loading || playback.playing || busy}
                         onClick={() => void run(create)}
                       >
                         下一手
@@ -857,32 +1038,38 @@ export function PlayPage() {
               </>
             ) : (
               <>
-                <h2>行动记录</h2>
-                <ol className={s.log}>
-                  {view.events.map((e, i) => (
-                    <li key={i}>
-                      <span>
-                        {streetNames[e.street]} ·{" "}
-                        {
-                          (view.session?.positions ?? positions(view.players))[
-                            e.actor
-                          ]
-                        }
-                      </span>
-                      <strong>
-                        {actionName(e.kind)}
-                        {e.amount ? ` ${amount(e.amount)}` : ""}
-                      </strong>
-                      {view.marks.includes(i) && <small>疑问</small>}
-                    </li>
-                  ))}
-                </ol>
+                <details
+                  className={s.actionLog}
+                  open={logOpen}
+                  onToggle={(e) => setLogOpen(e.currentTarget.open)}
+                >
+                  <summary>
+                    行动记录<span>{view.events.length} 个公开行动</span>
+                  </summary>
+                  <ol className={s.log}>
+                    {view.events.map((e, i) => (
+                      <li key={i}>
+                        <span>
+                          {streetNames[e.street]} ·{" "}
+                          {
+                            (view.session?.positions ??
+                              positions(view.players))[e.actor]
+                          }
+                        </span>
+                        <strong>
+                          {actionName(e.kind)}
+                          {e.amount ? ` ${amount(e.amount)}` : ""}
+                        </strong>
+                        {view.marks.includes(i) && <small>疑问</small>}
+                      </li>
+                    ))}
+                  </ol>
+                </details>
                 <details>
                   <summary>练习设置</summary>
                   <p>
-                    每手重置到 100
-                    bb；位置轮换。对手使用有版本的启发式策略，未宣称
-                    GTO。手后反馈保留你的原始选择。
+                    每手重置到 {view.stackBb ?? 100}{" "}
+                    bb；无抽水。位置与对手按本会话设置，手后反馈保留你的原始选择。实验候选的整体强度尚未认证。
                   </p>
                 </details>
               </>

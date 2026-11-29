@@ -1,0 +1,1307 @@
+{
+  "date": "2026-11-27",
+  "status": "bounded-model-initial-reference-validated",
+  "runs": [
+    {
+      "stackBb": 100,
+      "rawSha256": "92f4a83dcf3660a5b08eda75d61737e0c05ed7fe0596e88e741a3fde018096ef",
+      "packFileSha256": "4010b1faf0275b936d5a914c2f7ceaf08e8950508f330791dd7734bf1b1b90be",
+      "canonicalPackHash": "ae17bb975df86e5177f1fbedab36a92dddbc832dc26632c872a2f4998ab0a28c",
+      "nodes": 20,
+      "qualifiedNodes": 12,
+      "physicalReachNodesChecked": 19,
+      "maxPhysicalReachDifference": 7.450580929990736e-8,
+      "model": {
+        "kind": "approximate-leafnet-class-model",
+        "solverCommit": "b589576b2ee19b9ca7ed188d25571c5e49e6a805",
+        "modelSha256": "59e53db4909e8c13777f891d3c4de3d2faf0157b7158d564a1776b55ee8d9658",
+        "equitySha256": "78b4656ddace5efdb84c77811e9e7891982fb9180d9909a770e7ca4a28fd27ad",
+        "exporterSha256": "0d23f7fc0df1b1af58f38cffc3579a4d3643315141fc12a45e7fe3bb0516c96d",
+        "realizationSha256": "3f3040ca917930fafa0c9ab8982c44d31513321f3e63d44f39b3d2157673bf18",
+        "iterations": 2000,
+        "bestResponseGapBb": 0.002069419005606886,
+        "targetGapBb": 0.02,
+        "leafDriftPotFraction": 0.0004953812766831339,
+        "maxLeafDriftPotFraction": 0.001,
+        "leafTotalPin": "exact-dealt",
+        "zeroSumResidualBb": 3.2369689706435167e-9,
+        "maxZeroSumResidualBb": 0.0001
+      },
+      "coverage": [
+        {
+          "path": [],
+          "status": "qualified",
+          "branchProbability": 1,
+          "minHistoryFrequency": 1
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "call"
+            }
+          ],
+          "status": "qualified",
+          "branchProbability": 0.2936962101069085,
+          "minHistoryFrequency": 0.29369619488716125
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "call"
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 300
+            }
+          ],
+          "status": "qualified",
+          "branchProbability": 0.1357293027455179,
+          "minHistoryFrequency": 0.29369619488716125
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "call"
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 300
+            },
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 900
+            }
+          ],
+          "status": "qualified",
+          "branchProbability": 0.0042199835420849655,
+          "minHistoryFrequency": 0.031565044075250626
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "call"
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 300
+            },
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 900
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 1980
+            }
+          ],
+          "status": "qualified",
+          "branchProbability": 0.0006787228350878535,
+          "minHistoryFrequency": 0.031565044075250626
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "call"
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 300
+            },
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 900
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 1980
+            },
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 4356
+            }
+          ],
+          "status": "low-reach",
+          "branchProbability": 0.000027620963112886453,
+          "minHistoryFrequency": 0.031565044075250626
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "call"
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 300
+            },
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 900
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 1980
+            },
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 4356
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 10000
+            }
+          ],
+          "status": "low-reach",
+          "branchProbability": 0.000008240083453133971,
+          "minHistoryFrequency": 0.031565044075250626
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "call"
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 300
+            },
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 900
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 1980
+            },
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 10000
+            }
+          ],
+          "status": "low-reach",
+          "branchProbability": 0.00007798370521209524,
+          "minHistoryFrequency": 0.031565044075250626
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "call"
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 300
+            },
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 900
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 10000
+            }
+          ],
+          "status": "low-reach",
+          "branchProbability": 0.00002029361932194211,
+          "minHistoryFrequency": 0.004978110082447529
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "call"
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 300
+            },
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 10000
+            }
+          ],
+          "status": "low-reach",
+          "branchProbability": 9.357879002006531e-8,
+          "minHistoryFrequency": 7.061866540425399e-7
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "call"
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 10000
+            }
+          ],
+          "status": "qualified",
+          "branchProbability": 0.0009476423386128563,
+          "minHistoryFrequency": 0.0032089650630950928
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 250
+            }
+          ],
+          "status": "qualified",
+          "branchProbability": 0.6155121442907096,
+          "minHistoryFrequency": 0.6155120730400085
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 250
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 1000
+            }
+          ],
+          "status": "qualified",
+          "branchProbability": 0.11261451354497541,
+          "minHistoryFrequency": 0.18421615660190582
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 250
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 1000
+            },
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 2200
+            }
+          ],
+          "status": "qualified",
+          "branchProbability": 0.009267399782253398,
+          "minHistoryFrequency": 0.08599760383367538
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 250
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 1000
+            },
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 2200
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 4840
+            }
+          ],
+          "status": "qualified",
+          "branchProbability": 0.00031299650170184273,
+          "minHistoryFrequency": 0.03732054680585861
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 250
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 1000
+            },
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 2200
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 4840
+            },
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 10000
+            }
+          ],
+          "status": "qualified",
+          "branchProbability": 0.0001397630890725425,
+          "minHistoryFrequency": 0.03732054680585861
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 250
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 1000
+            },
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 2200
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 10000
+            }
+          ],
+          "status": "qualified",
+          "branchProbability": 0.0011262883881569756,
+          "minHistoryFrequency": 0.08599760383367538
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 250
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 1000
+            },
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 10000
+            }
+          ],
+          "status": "low-reach",
+          "branchProbability": 0.0000016286086975718367,
+          "minHistoryFrequency": 0.000015170860024227295
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 250
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 10000
+            }
+          ],
+          "status": "low-reach",
+          "branchProbability": 0.0000010115286516956305,
+          "minHistoryFrequency": 0.0000016557336266487255
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 10000
+            }
+          ],
+          "status": "low-reach",
+          "branchProbability": 2.022971447405142e-7,
+          "minHistoryFrequency": 2.0229713015851303e-7
+        }
+      ]
+    },
+    {
+      "stackBb": 50,
+      "rawSha256": "e63f3b0b4570ef0a44e8ea3665a7fbd9cd1518887a13091c914876eff8016a9e",
+      "packFileSha256": "f86606279e6d5d8833a25660d3e42c623343fa5a02327434c7117da682c47f12",
+      "canonicalPackHash": "02d9d965369f020b9f59e31b6de26752474be84e830eaa6a0c5830c3450b7330",
+      "nodes": 16,
+      "qualifiedNodes": 12,
+      "physicalReachNodesChecked": 15,
+      "maxPhysicalReachDifference": 7.450580929990736e-8,
+      "model": {
+        "kind": "approximate-leafnet-class-model",
+        "solverCommit": "b589576b2ee19b9ca7ed188d25571c5e49e6a805",
+        "modelSha256": "59e53db4909e8c13777f891d3c4de3d2faf0157b7158d564a1776b55ee8d9658",
+        "equitySha256": "78b4656ddace5efdb84c77811e9e7891982fb9180d9909a770e7ca4a28fd27ad",
+        "exporterSha256": "0d23f7fc0df1b1af58f38cffc3579a4d3643315141fc12a45e7fe3bb0516c96d",
+        "realizationSha256": "3f3040ca917930fafa0c9ab8982c44d31513321f3e63d44f39b3d2157673bf18",
+        "iterations": 2000,
+        "bestResponseGapBb": 0.000966108352855297,
+        "targetGapBb": 0.02,
+        "leafDriftPotFraction": 0.00008396333663626297,
+        "maxLeafDriftPotFraction": 0.001,
+        "leafTotalPin": "exact-dealt",
+        "zeroSumResidualBb": 3.0210196427793434e-9,
+        "maxZeroSumResidualBb": 0.0001
+      },
+      "coverage": [
+        {
+          "path": [],
+          "status": "qualified",
+          "branchProbability": 1,
+          "minHistoryFrequency": 1
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "call"
+            }
+          ],
+          "status": "qualified",
+          "branchProbability": 0.4602505520706312,
+          "minHistoryFrequency": 0.46025052666664124
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "call"
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 300
+            }
+          ],
+          "status": "qualified",
+          "branchProbability": 0.18804462244458842,
+          "minHistoryFrequency": 0.40739160776138306
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "call"
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 300
+            },
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 900
+            }
+          ],
+          "status": "qualified",
+          "branchProbability": 0.01029788239058737,
+          "minHistoryFrequency": 0.05574594438076019
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "call"
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 300
+            },
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 900
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 1980
+            }
+          ],
+          "status": "qualified",
+          "branchProbability": 0.0007515475523037459,
+          "minHistoryFrequency": 0.05574594438076019
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "call"
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 300
+            },
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 900
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 1980
+            },
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 5000
+            }
+          ],
+          "status": "qualified",
+          "branchProbability": 0.00024111129075007667,
+          "minHistoryFrequency": 0.05574594438076019
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "call"
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 300
+            },
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 900
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 5000
+            }
+          ],
+          "status": "qualified",
+          "branchProbability": 0.0005926778655705454,
+          "minHistoryFrequency": 0.05574594438076019
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "call"
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 300
+            },
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 5000
+            }
+          ],
+          "status": "low-reach",
+          "branchProbability": 1.2889750090993963e-7,
+          "minHistoryFrequency": 7.006212854321348e-7
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "call"
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 5000
+            }
+          ],
+          "status": "qualified",
+          "branchProbability": 0.009021082835069577,
+          "minHistoryFrequency": 0.019419347867369652
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 250
+            }
+          ],
+          "status": "qualified",
+          "branchProbability": 0.4744855810467373,
+          "minHistoryFrequency": 0.4744855463504791
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 250
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 1000
+            }
+          ],
+          "status": "qualified",
+          "branchProbability": 0.0799598649030789,
+          "minHistoryFrequency": 0.1698416918516159
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 250
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 1000
+            },
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 2200
+            }
+          ],
+          "status": "low-reach",
+          "branchProbability": 0.000015955762067025395,
+          "minHistoryFrequency": 0.0002104702143697068
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 250
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 1000
+            },
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 2200
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 5000
+            }
+          ],
+          "status": "low-reach",
+          "branchProbability": 0.000004566623884755985,
+          "minHistoryFrequency": 0.0002104702143697068
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 250
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 1000
+            },
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 5000
+            }
+          ],
+          "status": "qualified",
+          "branchProbability": 0.00811349597222667,
+          "minHistoryFrequency": 0.1052728146314621
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 250
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 5000
+            }
+          ],
+          "status": "qualified",
+          "branchProbability": 0.0014780316603789604,
+          "minHistoryFrequency": 0.0030847948510199785
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 5000
+            }
+          ],
+          "status": "low-reach",
+          "branchProbability": 5.502637677402774e-9,
+          "minHistoryFrequency": 5.50263745680013e-9
+        }
+      ]
+    },
+    {
+      "stackBb": 30,
+      "rawSha256": "fb3c621e5daedf922ec4e4e84349dea23f8b8493ac857bd2de45238ae606e167",
+      "packFileSha256": "f15346e5a5db5f7a8586b2cd22fb39882ce4f4dda3294128c4ad135f9bf98f46",
+      "canonicalPackHash": "e96d776d16a358e9503414d6f4608f1c36a74547c0323c08c189863d04044fb5",
+      "nodes": 14,
+      "qualifiedNodes": 13,
+      "physicalReachNodesChecked": 14,
+      "maxPhysicalReachDifference": 7.450580929990736e-8,
+      "model": {
+        "kind": "approximate-leafnet-class-model",
+        "solverCommit": "b589576b2ee19b9ca7ed188d25571c5e49e6a805",
+        "modelSha256": "59e53db4909e8c13777f891d3c4de3d2faf0157b7158d564a1776b55ee8d9658",
+        "equitySha256": "78b4656ddace5efdb84c77811e9e7891982fb9180d9909a770e7ca4a28fd27ad",
+        "exporterSha256": "0d23f7fc0df1b1af58f38cffc3579a4d3643315141fc12a45e7fe3bb0516c96d",
+        "realizationSha256": "3f3040ca917930fafa0c9ab8982c44d31513321f3e63d44f39b3d2157673bf18",
+        "iterations": 2000,
+        "bestResponseGapBb": 0.0007755677823664965,
+        "targetGapBb": 0.02,
+        "leafDriftPotFraction": 0.00007693672437649115,
+        "maxLeafDriftPotFraction": 0.001,
+        "leafTotalPin": "exact-dealt",
+        "zeroSumResidualBb": 1.3804739809608613e-8,
+        "maxZeroSumResidualBb": 0.0001
+      },
+      "coverage": [
+        {
+          "path": [],
+          "status": "qualified",
+          "branchProbability": 1,
+          "minHistoryFrequency": 1
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "call"
+            }
+          ],
+          "status": "qualified",
+          "branchProbability": 0.6006315123021234,
+          "minHistoryFrequency": 0.6006314754486084
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "call"
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 300
+            }
+          ],
+          "status": "qualified",
+          "branchProbability": 0.1732833179825974,
+          "minHistoryFrequency": 0.288003146648407
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "call"
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 300
+            },
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 900
+            }
+          ],
+          "status": "qualified",
+          "branchProbability": 0.005365165049170197,
+          "minHistoryFrequency": 0.031698714941740036
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "call"
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 300
+            },
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 900
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 1980
+            }
+          ],
+          "status": "qualified",
+          "branchProbability": 0.00021927375841636305,
+          "minHistoryFrequency": 0.031698714941740036
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "call"
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 300
+            },
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 900
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 1980
+            },
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 3000
+            }
+          ],
+          "status": "qualified",
+          "branchProbability": 0.00010644410416580403,
+          "minHistoryFrequency": 0.031698714941740036
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "call"
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 300
+            },
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 900
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 3000
+            }
+          ],
+          "status": "qualified",
+          "branchProbability": 0.0007266392155930997,
+          "minHistoryFrequency": 0.031698714941740036
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "call"
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 300
+            },
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 3000
+            }
+          ],
+          "status": "qualified",
+          "branchProbability": 0.00420023862730823,
+          "minHistoryFrequency": 0.024466395378112793
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "call"
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 3000
+            }
+          ],
+          "status": "qualified",
+          "branchProbability": 0.0692373376895766,
+          "minHistoryFrequency": 0.11496469378471375
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 250
+            }
+          ],
+          "status": "qualified",
+          "branchProbability": 0.34561227180564147,
+          "minHistoryFrequency": 0.3456122577190399
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 250
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 1000
+            }
+          ],
+          "status": "qualified",
+          "branchProbability": 0.03739279560372892,
+          "minHistoryFrequency": 0.10932280868291855
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 250
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 1000
+            },
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 3000
+            }
+          ],
+          "status": "qualified",
+          "branchProbability": 0.007991231167155596,
+          "minHistoryFrequency": 0.10932280868291855
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 250
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 3000
+            }
+          ],
+          "status": "qualified",
+          "branchProbability": 0.0285405865706542,
+          "minHistoryFrequency": 0.08296649158000946
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 3000
+            }
+          ],
+          "status": "low-reach",
+          "branchProbability": 1.7737470788043984e-8,
+          "minHistoryFrequency": 1.7737470159318036e-8
+        }
+      ]
+    },
+    {
+      "stackBb": 20,
+      "rawSha256": "589bcbf8fd828ee3c5431a400938cbad2b36d4084b1da3afd11e89cb36908130",
+      "packFileSha256": "970a69af4b19d09951e2dc64ba3cfba63ae4cd507e15c3dea9d354b2811b3287",
+      "canonicalPackHash": "0c4813119f7f69c4eb3fdfb2dcd56b63c1385185c1d05c17e65047c2e245aeaa",
+      "nodes": 12,
+      "qualifiedNodes": 10,
+      "physicalReachNodesChecked": 11,
+      "maxPhysicalReachDifference": 7.450580929990736e-8,
+      "model": {
+        "kind": "approximate-leafnet-class-model",
+        "solverCommit": "b589576b2ee19b9ca7ed188d25571c5e49e6a805",
+        "modelSha256": "59e53db4909e8c13777f891d3c4de3d2faf0157b7158d564a1776b55ee8d9658",
+        "equitySha256": "78b4656ddace5efdb84c77811e9e7891982fb9180d9909a770e7ca4a28fd27ad",
+        "exporterSha256": "0d23f7fc0df1b1af58f38cffc3579a4d3643315141fc12a45e7fe3bb0516c96d",
+        "realizationSha256": "3f3040ca917930fafa0c9ab8982c44d31513321f3e63d44f39b3d2157673bf18",
+        "iterations": 2000,
+        "bestResponseGapBb": 0.0007795211149294027,
+        "targetGapBb": 0.02,
+        "leafDriftPotFraction": 0.00004493079873459706,
+        "maxLeafDriftPotFraction": 0.001,
+        "leafTotalPin": "exact-dealt",
+        "zeroSumResidualBb": 1.7402361496277052e-10,
+        "maxZeroSumResidualBb": 0.0001
+      },
+      "coverage": [
+        {
+          "path": [],
+          "status": "qualified",
+          "branchProbability": 1,
+          "minHistoryFrequency": 1
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "call"
+            }
+          ],
+          "status": "qualified",
+          "branchProbability": 0.7782570638171454,
+          "minHistoryFrequency": 0.7782570123672485
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "call"
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 300
+            }
+          ],
+          "status": "qualified",
+          "branchProbability": 0.1686644380513515,
+          "minHistoryFrequency": 0.21670077741146088
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "call"
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 300
+            },
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 900
+            }
+          ],
+          "status": "low-reach",
+          "branchProbability": 0.0001308453709566078,
+          "minHistoryFrequency": 0.0008030750323086977
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "call"
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 300
+            },
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 900
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 2000
+            }
+          ],
+          "status": "low-reach",
+          "branchProbability": 0.000025143158179913266,
+          "minHistoryFrequency": 0.0008030750323086977
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "call"
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 300
+            },
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 2000
+            }
+          ],
+          "status": "qualified",
+          "branchProbability": 0.014759379324968716,
+          "minHistoryFrequency": 0.08861476182937622
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "call"
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 2000
+            }
+          ],
+          "status": "qualified",
+          "branchProbability": 0.13234221237530422,
+          "minHistoryFrequency": 0.1698302924633026
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 250
+            }
+          ],
+          "status": "qualified",
+          "branchProbability": 0.1717792904798388,
+          "minHistoryFrequency": 0.17177927494049072
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 250
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 1000
+            }
+          ],
+          "status": "qualified",
+          "branchProbability": 0.005987757230648841,
+          "minHistoryFrequency": 0.0353032723069191
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 250
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 1000
+            },
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 2000
+            }
+          ],
+          "status": "qualified",
+          "branchProbability": 0.001845198143963852,
+          "minHistoryFrequency": 0.0353032723069191
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 250
+            },
+            {
+              "position": "BB",
+              "kind": "raise",
+              "amount": 2000
+            }
+          ],
+          "status": "qualified",
+          "branchProbability": 0.030376065880376727,
+          "minHistoryFrequency": 0.17177927494049072
+        },
+        {
+          "path": [
+            {
+              "position": "BTN/SB",
+              "kind": "raise",
+              "amount": 2000
+            }
+          ],
+          "status": "qualified",
+          "branchProbability": 0.007274458229728519,
+          "minHistoryFrequency": 0.007274457719177008
+        }
+      ]
+    }
+  ],
+  "exclusions": [
+    "Leafnet approximate postflop values, not complete poker GTO",
+    "rare branches and tree-external sizes remain uncovered",
+    "20k Monte Carlo equity cache only spot-checked independently, not all-pair certified",
+    "full source-conditioned postflop solve acceptance remains H05"
+  ]
+}

@@ -19,6 +19,8 @@ import type {
   RealSolution,
 } from "../../src/modules/analysis/real-domain.ts";
 import type { TurnPath } from "../../contracts/solver/turn.ts";
+import { followPagedSolution } from "../../runtime/game/paged-solution-path.ts";
+import type { GameAction } from "../../src/modules/play/domain.ts";
 const manifest = JSON.parse(
   readFileSync("benchmarks/solver/flop-cases.json", "utf8"),
 );
@@ -106,6 +108,7 @@ test(
       assert.equal(root.node.board.length, 3);
       assert(Math.abs(root.items[0].evBb - 1.0767676767676768) < 0.001);
       const path: TurnPath = [];
+      const publicActions: { kind: "action"; action: GameAction }[] = [];
       let cursor = root;
       while (cursor.node.kind === "decision") {
         assert(path.length < 8, JSON.stringify({ path, node: cursor.node }));
@@ -119,6 +122,17 @@ test(
           index >= 0,
           "declared fixture has a positive non-fold route to a deal",
         );
+        const label = decision.node.actions[index];
+        const cents = /^(?:Bet|Raise|AllIn)\((\d+)\)$/i.exec(label);
+        const kind = label.toLowerCase();
+        assert(kind === "check" || kind === "call" || cents, label);
+        publicActions.push({
+          kind: "action",
+          action:
+            kind === "check" || kind === "call"
+              ? { actor, kind }
+              : { actor, kind: "raise", amount: Number(cents![1]) },
+        });
         path.push({ kind: "action", index });
         cursor = await query(path);
       }
@@ -135,13 +149,50 @@ test(
       const turnPath: TurnPath = [...path, { kind: "deal", card: "3s" }];
       const turn = await query(turnPath);
       assert.equal(turn.node.board.length, 4);
-      const river = await query([
-        ...turnPath,
-        { kind: "action", index: 0 },
-        { kind: "action", index: 0 },
-        { kind: "deal", card: "4s" },
-      ]);
+      // The native strategy can assign zero reach to turn check/check. Select
+      // an actually positive continuation instead of treating that branch as
+      // evidence that the traversal's zero-reach guard should be bypassed.
+      const riverPrefix: TurnPath = [...turnPath];
+      const turnActions: typeof publicActions = [];
+      let turnCursor = turn;
+      while (turnCursor.node.kind === "decision") {
+        assert(riverPrefix.length < 12);
+        const actor = turnCursor.node.actor;
+        const decision = await query(riverPrefix, actor);
+        const index = decision.items[0].allocation.findIndex(
+          (f: number, i: number) =>
+            f > 0 && decision.node.actions[i] !== "Fold",
+        );
+        assert(index >= 0, "fixture has a positive non-fold turn continuation");
+        const label = decision.node.actions[index];
+        const cents = /^(?:Bet|Raise|AllIn)\((\d+)\)$/i.exec(label);
+        const kind = label.toLowerCase();
+        assert(kind === "check" || kind === "call" || cents, label);
+        turnActions.push({
+          kind: "action",
+          action:
+            kind === "check" || kind === "call"
+              ? { actor, kind }
+              : { actor, kind: "raise", amount: Number(cents![1]) },
+        });
+        riverPrefix.push({ kind: "action", index });
+        turnCursor = await query(riverPrefix);
+      }
+      const river = await query([...riverPrefix, { kind: "deal", card: "4s" }]);
       assert.equal(river.node.board.length, 5);
+      const followed = await followPagedSolution(
+        solution.ref,
+        input.board,
+        [
+          ...publicActions,
+          { kind: "deal", card: "3s" },
+          ...turnActions,
+          { kind: "deal", card: "4s" },
+        ],
+        ({ path }) => query(path),
+      );
+      assert.equal(followed.status, "resolved");
+      assert.deepEqual(followed.path, river.node.path);
       const view = {
         solution: solution.ref,
         path: [],

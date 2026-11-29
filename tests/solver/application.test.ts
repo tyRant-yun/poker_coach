@@ -228,6 +228,66 @@ test("real application: idempotency, strict schemas, version conflicts and teach
   }
 });
 
+test("job-scoped cancel survives stale workspace revisions without weakening other writes or identity guards", async () => {
+  const { service, directory } = setup();
+  try {
+    const c = call<RealCase>(service, "real_case_create", caseInput);
+    const spec = call<RealSpec>(service, "real_spec_create", {
+      caseId: c.ref.id,
+    });
+    const job = call<RealJob>(service, "real_analysis_start", {
+      specId: spec.ref.id,
+    });
+    const sentRevision = service.state.revision;
+    const newer = structuredClone(service.state);
+    newer.independent = { question: "protected", keys: ["any"] };
+    service.store.commit(newer);
+    const cancellation = {
+      jobId: job.ref.id,
+      requestId: "cancel-fixed-job",
+      expectedRevision: sentRevision,
+    };
+    const wrongWorkspace = raw(service, "real_analysis_cancel", {
+      ...cancellation,
+      workspaceId: "another-workspace",
+    });
+    assert.equal(
+      wrongWorkspace.ok ? null : wrongWorkspace.code,
+      "VALIDATION_ERROR",
+    );
+    const future = raw(service, "real_analysis_cancel", {
+      jobId: job.ref.id,
+      expectedRevision: service.state.revision + 1,
+    });
+    assert.equal(future.ok ? null : future.code, "REVISION_CONFLICT");
+    assert.equal(service.state.real!.jobs[job.ref.id].status, "queued");
+    const first = raw(service, "real_analysis_cancel", cancellation);
+    assert.equal(first.ok, true, JSON.stringify(first));
+    assert.equal(service.state.real!.jobs[job.ref.id].status, "cancelled");
+    assert.deepEqual(raw(service, "real_analysis_cancel", cancellation), first);
+    const altered = raw(service, "real_analysis_cancel", {
+      ...cancellation,
+      jobId: "another-job",
+    });
+    assert.equal(altered.ok ? null : altered.code, "IDEMPOTENCY_CONFLICT");
+    const late = raw(service, "real_analysis_cancel", {
+      jobId: job.ref.id,
+      expectedRevision: sentRevision,
+    });
+    assert.equal(late.ok ? null : late.code, "TOO_LATE");
+    const unlocked = structuredClone(service.state);
+    delete unlocked.independent;
+    service.store.commit(unlocked);
+    const staleEdit = raw(service, "real_case_create", {
+      ...caseInput,
+      expectedRevision: sentRevision,
+    });
+    assert.equal(staleEdit.ok ? null : staleEdit.code, "REVISION_CONFLICT");
+  } finally {
+    await cleanup(service, directory);
+  }
+});
+
 test(
   "real application: cancelled queue, process cancellation, restart interruption and fixed-spec retry",
   { timeout: 15000 },

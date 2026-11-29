@@ -157,6 +157,7 @@ test("transition queries are version-bound, safe, paged, repeatable and obey the
   };
   try {
     let h = await call<HandView>("game_create", { players: 6 });
+    assert.equal(h.trainingRevealed, undefined);
     const query = {
       handId: h.id,
       handRevision: h.revision,
@@ -167,6 +168,7 @@ test("transition queries are version-bound, safe, paged, repeatable and obey the
     assert(page.items.length <= 2);
     assert.deepEqual(await call("game_transition_query", query), page);
     for (const f of page.items) {
+      assert.equal(f.view.trainingRevealed, undefined);
       assert(!("holes" in f.view));
       assert(!("shown" in f.view));
       assert(!("deck" in f.view));
@@ -179,12 +181,29 @@ test("transition queries are version-bound, safe, paged, repeatable and obey the
     });
     assert.equal((await raw("game_transition_query", query)).ok, false);
     assert(h.complete);
+    assert.equal(
+      h.trainingRevealed?.filter((c) => c.length === 2).length,
+      5,
+      "六人手后训练秀出全部5位Bot底牌，包含弃牌者",
+    );
+    const restored = await call<HandView>("game_get", { handId: h.id });
+    assert.deepEqual(restored.trainingRevealed, h.trainingRevealed);
     const past = {
       handId: h.id,
       handRevision: h.revision,
       batchId: h.transition!.batchId,
     };
-    await call("game_transition_query", past);
+    const completedFrames = await call<FramePage>(
+      "game_transition_query",
+      past,
+    );
+    for (const f of completedFrames.items)
+      if (!f.view.complete)
+        assert.equal(
+          f.view.trainingRevealed,
+          undefined,
+          "结束手牌的回放前缀仍隐藏训练秀牌",
+        );
     await call("game_next", { handId: h.id });
     const denied = await raw("game_transition_query", past);
     assert(!denied.ok);

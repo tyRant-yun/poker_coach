@@ -1,4 +1,6 @@
 import { handClasses } from "../study/domain";
+import { actionLabel, type ActionSizeContext } from "./action-label";
+export { actionLabel } from "./action-label";
 import s from "./ResultViews.module.css";
 export type ResultRow = {
   combo: string;
@@ -10,13 +12,6 @@ export type ResultRow = {
   actionEvBb: number[] | null;
   availability: string;
 };
-export function actionLabel(action: string) {
-  if (action === "Check") return "过牌";
-  if (action === "Fold") return "弃牌";
-  if (action === "Call") return "跟注";
-  const n = /\((\d+)\)/.exec(action);
-  return `${action.startsWith("AllIn") ? "全下至" : action.startsWith("Raise") ? "加注至" : "下注至"} ${n ? Number(n[1]) / 100 : ""} bb`;
-}
 export function actionColor(action: string) {
   if (action === "Fold") return "#718195";
   if (action === "Check") return "#267f69";
@@ -34,9 +29,11 @@ const pct = (v: number | null) =>
   v === null ? "—" : `${(v * 100).toFixed(1)}%`;
 export function ActionDistribution({
   values,
+  sizeContext,
   emptyMessage = "切换到当前行动方查看策略分布。",
 }: {
   values: { action: string; frequency: number | null }[];
+  sizeContext?: ActionSizeContext;
   emptyMessage?: string;
 }) {
   return (
@@ -48,7 +45,7 @@ export function ActionDistribution({
             {values.map((v) => (
               <span
                 key={v.action}
-                title={`${actionLabel(v.action)} ${pct(v.frequency)}`}
+                title={`${actionLabel(v.action, sizeContext)} ${pct(v.frequency)}`}
                 style={{
                   width: `${(v.frequency ?? 0) * 100}%`,
                   background: actionColor(v.action),
@@ -60,7 +57,7 @@ export function ActionDistribution({
             {values.map((v) => (
               <span key={v.action}>
                 <i style={{ background: actionColor(v.action) }} />
-                {actionLabel(v.action)} <b>{pct(v.frequency)}</b>
+                {actionLabel(v.action, sizeContext)} <b>{pct(v.frequency)}</b>
               </span>
             ))}
           </div>
@@ -78,6 +75,7 @@ export function ResultMatrix({
   metric,
   selected,
   onSelect,
+  label = "真实结果矩阵",
 }: {
   rows: ResultRow[];
   classes: { hand: string; probability: number | null }[];
@@ -85,11 +83,12 @@ export function ResultMatrix({
   metric: "strategy" | "weight" | "equity" | "ev";
   selected: string;
   onSelect: (hand: string) => void;
+  label?: string;
 }) {
   const maxEv = Math.max(0.001, ...rows.map((r) => Math.abs(r.evBb ?? 0)));
   return (
     <>
-      <div className={s.matrix} aria-label="真实结果矩阵">
+      <div className={s.matrix} aria-label={label}>
         {handClasses.map((h) => {
           const probability =
               classes.find((c) => c.hand === h.label)?.probability ?? null,
@@ -144,7 +143,7 @@ export function ResultMatrix({
                 color:
                   metric === "strategy" && background ? "white" : undefined,
               }}
-              onClick={() => onSelect(selected === h.label ? "" : h.label)}
+              onClick={() => onSelect(h.label)}
             >
               {h.label}
               {metric === "equity" && mass > 0 && <small>{pct(equity)}</small>}
@@ -157,7 +156,7 @@ export function ResultMatrix({
       </div>
       <div className={s.scale} aria-label="矩阵色标">
         {metric === "strategy"
-          ? "分段为各行动频率；选牌类查看真实花色组合。"
+          ? "分段为各行动频率；点击牌类打开具体花色组合与动作频率。"
           : metric === "weight"
             ? "浅 → 深：当前条件分布中的牌类占比。"
             : metric === "equity"
@@ -170,9 +169,11 @@ export function ResultMatrix({
 export function HeroEvChart({
   row,
   actions,
+  sizeContext,
 }: {
   row: ResultRow;
   actions: string[];
+  sizeContext?: ActionSizeContext;
 }) {
   const max = Math.max(0.001, ...(row.actionEvBb ?? []).map(Math.abs));
   return (
@@ -186,7 +187,8 @@ export function HeroEvChart({
         return (
           <div key={a} className={s.evRow}>
             <span>
-              {actionLabel(a)} <small>{pct(row.allocation?.[i] ?? null)}</small>
+              {actionLabel(a, sizeContext)}{" "}
+              <small>{pct(row.allocation?.[i] ?? null)}</small>
             </span>
             <div className={s.plot}>
               <i className={s.axis} />
@@ -210,13 +212,15 @@ export function HeroEvChart({
 export function NodePath({
   labels,
   onSelect,
+  rootLabel = "根节点",
 }: {
   labels: string[];
   onSelect: (depth: number) => void;
+  rootLabel?: string;
 }) {
   return (
     <nav className={s.path} aria-label="研究行动路径">
-      <button onClick={() => onSelect(0)}>根节点</button>
+      <button onClick={() => onSelect(0)}>{rootLabel}</button>
       {labels.map((label, i) => (
         <span key={i}>
           {" "}

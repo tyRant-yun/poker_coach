@@ -1,3 +1,4 @@
+import { botSupportsTable } from "../../src/modules/play/seating.ts";
 import { randomInt, randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
@@ -6,6 +7,7 @@ import { DiskStore, hash } from "../store.ts";
 import { contractVersion } from "../../src/modules/analysis/domain.ts";
 import type { Reply } from "../../src/modules/analysis/domain.ts";
 import { BotRegistry, botCatalog } from "../bots/registry.ts";
+import type { BotRequest } from "../../contracts/bot.ts";
 import { makeSeating, validateSeating } from "./seating.ts";
 import {
   seatContext,
@@ -25,9 +27,15 @@ import type {
   Transition,
 } from "../../src/modules/play/domain.ts";
 import { Rules } from "./rules.ts";
+import {
+  stackBbSchema,
+  startingChips,
+} from "../../src/modules/play/stack-profile.ts";
+import type { TrainingDepth } from "../../src/modules/play/stack-profile.ts";
 import type { ReviewInput } from "../../src/modules/play/review.ts";
 
 type Hand = {
+  stackBb?: TrainingDepth;
   seating?: Seating;
   botDecisions?: BotDecisionRecord[];
   transition?: Transition;
@@ -102,6 +110,90 @@ export class GameService {
       .get() as { document: string } | undefined;
     return !!row && !JSON.parse(row.document).state.complete;
   }
+  reviewProfile(handId: string) {
+    const hand = this.get(handId);
+    demand(hand.state.complete, "完成本手后生成报告", "INFORMATION_RESTRICTED");
+    return {
+      players: hand.players,
+      stackBb: hand.stackBb ?? 100,
+      botId: hand.seating?.botId,
+    };
+  }
+  async reviewBotContext(
+    handId: string,
+    input: ReviewInput,
+    cancelled: () => boolean = () => false,
+  ) {
+    const hand = this.get(handId);
+    demand(
+      hand.state.complete,
+      "完成本手后读取Bot范围",
+      "INFORMATION_RESTRICTED",
+    );
+    const opponents = input.snapshot.active.flatMap((a, i) =>
+      a && i !== input.snapshot.hero ? [i] : [],
+    );
+    demand(
+      opponents.length === 1,
+      "当前仅支持单一在池对手的Bot条件范围；多人联合范围尚未覆盖",
+      "UNSUPPORTED_INPUT",
+    );
+    const opponent = opponents[0],
+      provider = hand.seating?.botId;
+    demand(
+      provider,
+      "旧牌谱没有固定Bot身份，不能重建其范围",
+      "UNSUPPORTED_INPUT",
+    );
+    const observations: {
+      request: Omit<BotRequest, "ownCards">;
+      action: Omit<GameAction, "actor">;
+      executed: string;
+      fallback?: string;
+    }[] = [];
+    for (let sequence = 0; sequence < input.sequence; sequence++) {
+      if (cancelled()) throw Error("Bot范围观察重建已取消");
+      const action = hand.actions[sequence];
+      const physical =
+        hand.seating?.ruleToPhysical[action.actor] ?? action.actor;
+      if (physical !== opponent) continue;
+      const record = hand.botDecisions?.find((d) => d.sequence === sequence);
+      demand(
+        record && record.requested === provider && record.executed === provider,
+        "该路径含未知或其他执行版本，不能绑定为当前Bot范围",
+        "UNSUPPORTED_INPUT",
+      );
+      demand(
+        !record?.fallback || record.fallback === "size_capped",
+        "该路径含运行回退，无法可靠重建Bot动作似然",
+        "UNSUPPORTED_INPUT",
+      );
+      const actions = hand.actions.slice(0, sequence),
+        state = await this.replay(hand, actions);
+      const { ownCards: _private, ...request } = this.botObservation({
+        ...hand,
+        actions,
+        state,
+      });
+      request.requestId = hand.id;
+      observations.push({
+        request,
+        action: {
+          kind: action.kind,
+          ...(action.amount === undefined ? {} : { amount: action.amount }),
+        },
+        executed: record!.executed,
+        ...(record!.fallback ? { fallback: record!.fallback } : {}),
+      });
+    }
+    return {
+      provider: provider!,
+      opponent,
+      deadCards: [...input.snapshot.board],
+      observations,
+      maxSeconds: 30,
+    };
+  }
   async reviewInputs(handId: string): Promise<ReviewInput[]> {
     const hand = this.get(handId);
     demand(hand.state.complete, "完成本手后生成报告", "INFORMATION_RESTRICTED");
@@ -119,7 +211,22 @@ export class GameService {
         ...a,
         actor: hand.seating?.ruleToPhysical[a.actor] ?? a.actor,
       });
+      const flopStart =
+        state.street >= 1
+          ? hand.state.events.findIndex((event) => event.street === 1)
+          : -1;
+      const flopActions =
+        flopStart >= 0 ? hand.actions.slice(0, flopStart) : undefined;
+      const flopState = flopActions
+        ? await this.replay(hand, flopActions)
+        : undefined;
       result.push({
+        ...(flopState
+          ? {
+              flopRoot: this.project(hand, flopState, flopActions),
+              flopPrefix: hand.actions.slice(flopStart, sequence).map(physical),
+            }
+          : {}),
         sequence,
         snapshot: this.project(hand, state, before),
         root: this.project(hand, root, rootActions),
@@ -183,12 +290,20 @@ export class GameService {
       payoffs: reorder(state.payoffs),
       events: state.events.map((e) => ({ ...e, actor: physical(e.actor) })),
       id: hand.id,
+      stackBb: hand.stackBb ?? 100,
       revision: hand.revision,
       number: hand.number,
       hero: physical(hand.hero),
       heroCards: holes[hand.hero],
       revealed:
         state.complete && state.board.length === 5 ? reorder(shown) : [],
+      ...(state.complete
+        ? {
+            trainingRevealed: reorder(
+              holes.map((cards, i) => (i === hand.hero ? [] : cards)),
+            ),
+          }
+        : {}),
       marks: hand.marks.filter((n) => n <= actions.length),
       decisions: state.events.flatMap((action, sequence) =>
         action.actor === hand.hero
@@ -212,6 +327,7 @@ export class GameService {
       players: hand.players,
       deck: hand.deck,
       actions,
+      stacks: Array(hand.players).fill(startingChips(hand.stackBb)),
     });
   }
   private async bots(hand: Hand) {
@@ -222,37 +338,12 @@ export class GameService {
       i++
     ) {
       demand(i < 200, "对手行动超过本手限制");
-      const s = hand.state,
-        actor = s.actor!,
-        view = this.project(hand),
-        physical = hand.seating?.ruleToPhysical[actor] ?? actor;
+      const actor = hand.state.actor!;
       const botId = hand.seating?.botId ?? "baseline-heuristic/1";
-      const reply = await this.providers.decide(botId, {
-        contract: "riverline-bot/1",
-        requestId: randomUUID(),
-        handId: hand.id,
-        sessionId: hand.seating?.sessionId ?? hand.id,
-        revision: hand.revision,
-        sequence: hand.actions.length,
-        playerId: hand.seating?.playerIds[physical] ?? `legacy-${actor}`,
-        originPlayers: hand.players,
-        actor: physical,
-        dealerSeat: hand.seating?.dealerSeat ?? hand.players - 1,
-        street: s.street,
-        ownCards: s.holes[actor],
-        board: s.board,
-        stacks: view.stacks,
-        bets: view.bets,
-        active: view.active,
-        pot: s.pot,
-        smallBlind: 50,
-        bigBlind: 100,
-        handIndex: hand.seating?.handIndex ?? hand.number,
-        history: view.events,
-        legal: s.legal,
-        seed: hash([hand.id, hand.actions.length, "bot-heuristic/1"]),
-        budgetMs: 300,
-      });
+      const reply = await this.providers.decide(
+        botId,
+        this.botObservation(hand),
+      );
       const action: GameAction = { actor, ...reply.action };
       (hand.botDecisions ??= []).push({
         sequence: hand.actions.length,
@@ -265,6 +356,39 @@ export class GameService {
       hand.actions.push(action);
       hand.state = await this.replay(hand);
     }
+  }
+  private botObservation(hand: Hand): BotRequest {
+    const s = hand.state,
+      actor = s.actor!,
+      view = this.project(hand),
+      physical = hand.seating?.ruleToPhysical[actor] ?? actor;
+    return {
+      contract: "riverline-bot/2",
+      requestId: randomUUID(),
+      handId: hand.id,
+      sessionId: hand.seating?.sessionId ?? hand.id,
+      revision: hand.revision,
+      sequence: hand.actions.length,
+      playerId: hand.seating?.playerIds[physical] ?? `legacy-${actor}`,
+      originPlayers: hand.players,
+      actor: physical,
+      dealerSeat: hand.seating?.dealerSeat ?? hand.players - 1,
+      street: s.street,
+      ownCards: s.holes[actor],
+      board: s.board,
+      stacks: view.stacks,
+      startingStacks: Array(hand.players).fill(startingChips(hand.stackBb)),
+      bets: view.bets,
+      active: view.active,
+      pot: s.pot,
+      smallBlind: 50,
+      bigBlind: 100,
+      handIndex: hand.seating?.handIndex ?? hand.number,
+      history: view.events,
+      legal: s.legal,
+      seed: hash([hand.id, hand.actions.length, "bot-heuristic/1"]),
+      budgetMs: 300,
+    };
   }
   private summary(hand: Hand): HandSummary {
     return {
@@ -282,6 +406,7 @@ export class GameService {
       hero: hand.seating?.heroSeat ?? hand.hero,
       players: hand.players,
       complete: hand.state.complete,
+      stackBb: hand.stackBb ?? 100,
       decisions: hand.actions.filter((a) => a.actor === hand.hero).length,
       marked: hand.marks.length,
       net: hand.state.complete ? hand.state.payoffs[hand.hero] : null,
@@ -357,6 +482,7 @@ export class GameService {
       const arg = input as z.infer<typeof gameSchemas.game_act> & {
         decision?: number;
         players?: 2 | 6;
+        stackBb?: TrainingDepth;
         studyId?: string;
         caseId?: string;
         note?: string;
@@ -419,11 +545,13 @@ export class GameService {
           .map((h) => this.summary(h));
       } else if (name === "game_create" || name === "game_next") {
         let players = arg.players ?? 6;
+        let stackBb = arg.stackBb ?? 100;
         let previousLayout: Seating | undefined;
         if (name === "game_next") {
           const previous = this.get(arg.handId);
           demand(previous.state.complete, "请先完成当前这手牌");
           players = previous.players;
+          stackBb = previous.stackBb ?? 100;
           const latest = this.db
             .prepare("SELECT id FROM hands ORDER BY number DESC LIMIT 1")
             .get() as { id: string };
@@ -454,16 +582,15 @@ export class GameService {
           },
           previousLayout,
         );
-        demand(
-          players === 2 || seating.botId === "baseline-heuristic/1",
-          "HU候选只支持原生单挑桌",
-        );
+        demand(players === 2 || stackBb === 100, "六人桌当前只支持100BB");
+        demand(botSupportsTable(seating.botId, players), "对手不支持当前桌型");
         demand(
           botCatalog().some((b) => b.id === seating.botId && b.available),
-          "对手发行包不可用，请运行 npm run bot:setup",
+          "对手发行包或运行环境不可用，请检查固定Bot包和Python环境",
         );
         await this.providers.warm(seating.botId);
         const hand: Hand = {
+          stackBb,
           seating,
           botDecisions: [],
           id: randomUUID(),
@@ -502,6 +629,7 @@ export class GameService {
         );
         const replayed = await this.rules.replay({
           players: hand.players,
+          stacks: Array(hand.players).fill(startingChips(hand.stackBb)),
           deck: hand.deck,
           actions: hand.actions.slice(0, t!.toAction),
           trace: {
@@ -557,6 +685,9 @@ export class GameService {
                   (d) => d.sequence < f.actionCount,
                 ),
                 legal: [],
+                trainingRevealed: f.snapshot.complete
+                  ? base.trainingRevealed
+                  : undefined,
                 revealed: hand.seating
                   ? physicalArray(shown, hand.seating)
                   : shown,
@@ -656,10 +787,10 @@ export class GameService {
                 handHash: hash([hand.deck, hand.actions]),
                 snapshot,
                 eligible:
-                  [4, 5].includes(state.board.length) &&
+                  [3, 4, 5].includes(state.board.length) &&
                   state.active.filter(Boolean).length === 2,
                 reason:
-                  "当前可计算两人转牌或河牌局部模型；输入范围需要你设定，其余节点可保存研究笔记。",
+                  "当前可计算两人翻牌、转牌或河牌的受限局部模型；范围来源和行动覆盖以固定解为准，其余节点可保存研究笔记。",
               };
             if (source.eligible) {
               let start = seq;
@@ -688,7 +819,12 @@ export class GameService {
             const existing = this.db
               .prepare("SELECT document FROM studies WHERE id=?")
               .get(id) as { document: string } | undefined;
-            result = existing ? JSON.parse(existing.document) : source;
+            // Capabilities and optional observation fields can grow while the
+            // original hand stays fixed. Rebuild its facts, preserving notes
+            // and an explicitly linked case from the saved study.
+            result = existing
+              ? { ...JSON.parse(existing.document), ...source }
+              : source;
             saveSource = result as ResearchSource;
           }
         }
@@ -700,10 +836,23 @@ export class GameService {
         result = source;
       } else if (name === "game_study_link") {
         const source = this.source(arg.studyId!),
-          c = this.store.state.real?.cases[arg.caseId!];
+          cases = this.store.state.real?.cases ?? {},
+          versioned = /^(.*)@(\d+)$/.exec(arg.caseId!),
+          latest = versioned ? cases[versioned[1]] : undefined,
+          c =
+            cases[arg.caseId!] ??
+            (latest?.ref.version === Number(versioned?.[2])
+              ? latest
+              : undefined);
         demand(c, "研究案例不存在");
         demand(
-          source.eligible && source.root?.board.join() === c!.board.join(),
+          source.eligible &&
+            (source.root?.board.join() === c!.board.join() ||
+              (c!.turn?.kind === "hu-wide-postflop/7" &&
+                source.snapshot.board.join() === c!.board.join()) ||
+              (c!.turn?.kind === "hu-flop/6" &&
+                source.snapshot.players === 2 &&
+                source.snapshot.board.slice(0, 3).join() === c!.board.join())),
           "研究来源与案例牌面不匹配",
         );
         source.caseRef = c!.ref;
@@ -757,6 +906,7 @@ export class GameService {
                         number: z.number().int().positive(),
                         revision: z.number().int().nonnegative(),
                         players: z.union([z.literal(2), z.literal(6)]),
+                        stackBb: stackBbSchema.optional(),
                         hero: z.number().int().min(0).max(5),
                         deck: z.array(card).length(52),
                         actions: z.array(action).max(300),
@@ -813,6 +963,10 @@ export class GameService {
           demand(!numbers.has(value.number), "备份含重复手牌序号");
           numbers.add(value.number);
           const hand = value as Hand;
+          demand(
+            hand.players === 2 || (hand.stackBb ?? 100) === 100,
+            "六人桌备份深度不支持",
+          );
           if (hand.seating)
             validateSeating(hand.seating, hand.players, hand.hero);
           if (hand.botDecisions)
@@ -899,12 +1053,16 @@ export class GameService {
                 prior,
                 hand!.actions.slice(0, source.sequence),
               ),
-            ) === hash(source.snapshot),
+            ) ===
+              hash({
+                ...source.snapshot,
+                stackBb: source.snapshot.stackBb ?? 100,
+              }),
             "研究快照不是原始行动前信息",
           );
           // Recreate the research origin using the rule replay rather than trusting imported model metadata.
           source.eligible =
-            [4, 5].includes(prior.board.length) &&
+            [3, 4, 5].includes(prior.board.length) &&
             prior.active.filter(Boolean).length === 2;
           if (source.eligible) {
             let start = source.sequence;
@@ -987,7 +1145,8 @@ export class GameService {
         ok: false,
         code: error instanceof GameFault ? error.code : "VALIDATION_ERROR",
         message: error instanceof Error ? error.message : "无法完成操作",
-        retryable: false,
+        retryable:
+          error instanceof GameFault && error.code === "REVISION_CONFLICT",
       };
     }
   }

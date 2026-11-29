@@ -1,5 +1,6 @@
-import type { TurnPage } from "../../contracts/solver/turn.ts";
+import type { TurnPage, WideFlopPage } from "../../contracts/solver/turn.ts";
 import type { TurnInput } from "../../contracts/solver/turn.ts";
+import type { WidePostflopPage } from "../../contracts/solver/wide-postflop.ts";
 import type {
   RealInputs,
   RealSolution,
@@ -21,9 +22,10 @@ const normalize = (c: string) => {
   if (!value) throw Error("VALIDATION_ERROR: invalid combo");
   return value;
 };
+type PageInput = Pick<TurnInput, "ranges" | "board" | "pot" | "stack">;
 type Query = RealInputs["real_turn_solution_query"];
 export function turnSelection(
-  input: TurnInput,
+  input: PageInput,
   cards: [string[], string[]],
   a: Query,
 ) {
@@ -52,10 +54,10 @@ export function turnSelection(
 }
 export function projectTurnPage(
   solution: RealSolution,
-  input: TurnInput,
+  input: PageInput,
   a: Query,
   selection: ReturnType<typeof turnSelection>,
-  page: TurnPage,
+  page: TurnPage | WideFlopPage | WidePostflopPage,
 ) {
   const mass = page.aggregate.denominator,
     n = page.node,

@@ -5,7 +5,29 @@ import {
   turnProfileSchema,
   turnPathSchema,
 } from "../../../contracts/solver/turn.ts";
-import type { TurnProfile } from "../../../contracts/solver/turn.ts";
+import { riverActionSchema } from "../../../contracts/solver/river-tree.ts";
+const widePostflopProfileSchema = turnProfileSchema
+  .extend({
+    kind: z.literal("hu-wide-postflop/7"),
+    flopBets: z.never().optional(),
+    treeLines: z.array(z.array(riverActionSchema).min(1).max(16)).max(128),
+  })
+  .strict();
+export const analysisTurnProfileSchema = z.union([
+  turnProfileSchema,
+  widePostflopProfileSchema,
+]);
+export type AnalysisTurnProfile = z.infer<typeof analysisTurnProfileSchema>;
+type TurnProfile = AnalysisTurnProfile;
+
+import {
+  researchViewSchema,
+  researchSessionSchema,
+  researchHypothesisSchema,
+} from "./research-context.ts";
+import type { ResearchView, ResearchSession } from "./research-context.ts";
+export { researchViewSchema } from "./research-context.ts";
+export type { ResearchView } from "./research-context.ts";
 
 export const realContract = "riverline-real-analysis/1" as const;
 const id = z.string().min(1);
@@ -40,21 +62,6 @@ export const caseTreeSchema = z
   })
   .strict();
 export type CaseTree = z.infer<typeof caseTreeSchema>;
-export const researchViewSchema = z
-  .object({
-    solution: refSchema,
-    path: z.array(z.number().int().min(0).max(128)).max(16),
-    turnPath: turnPathSchema,
-    labels: z.array(z.string().max(80)).max(24),
-    player: z.union([z.literal(0), z.literal(1)]),
-    hand: z.string().max(3),
-    hero: z.string().regex(/^(?:[2-9TJQKA][cdhs]){2}$/),
-    metric: z.enum(["strategy", "weight", "equity", "ev"]),
-    showAll: z.boolean(),
-    offset: z.number().int().min(0).max(1326),
-  })
-  .strict();
-export type ResearchView = z.infer<typeof researchViewSchema>;
 const configuration = {
   name: z.string().min(1).max(200),
   board: z
@@ -79,6 +86,18 @@ const configuration = {
     .max(8),
 };
 export const realSchemas = {
+  real_research_get: baseInput.extend({ sessionId: id }).strict(),
+  real_research_list: baseInput.extend({ sessionId: id }).strict(),
+  real_research_fork: writeInput.extend({ sessionId: id }).strict(),
+  real_research_save: writeInput
+    .extend({
+      sessionId: id,
+      sessionVersion: z.number().int().positive(),
+      mode: z.enum(["original", "hypothesis"]),
+      view: researchViewSchema.optional(),
+      hypothesis: researchHypothesisSchema.optional(),
+    })
+    .strict(),
   real_browse_save: writeInput.extend({ view: researchViewSchema }).strict(),
   real_browse_get: baseInput.extend({ solutionId: id }).strict(),
   real_capabilities: baseInput.strict(),
@@ -89,7 +108,7 @@ export const realSchemas = {
     .extend({
       ...configuration,
       tree: caseTreeSchema.optional(),
-      turn: turnProfileSchema.optional(),
+      turn: analysisTurnProfileSchema.optional(),
       ranges: z.tuple([weights, weights]),
     })
     .strict(),
@@ -102,7 +121,7 @@ export const realSchemas = {
       stack: configuration.stack.optional(),
       betPercent: configuration.betPercent.optional(),
       tree: caseTreeSchema.nullable().optional(),
-      turn: turnProfileSchema.nullable().optional(),
+      turn: analysisTurnProfileSchema.nullable().optional(),
       rangeIds: z.tuple([id, id]).optional(),
       ranges: z.tuple([weights, weights]).optional(),
     })
@@ -117,7 +136,17 @@ export const realSchemas = {
         .max(0.1)
         .default(0.001),
       maxIterations: z.number().int().min(1).max(100000).default(100000),
-      maxSeconds: z.number().int().min(1).max(120).default(120),
+      maxSeconds: z.number().int().min(1).max(600).default(120),
+      publicBetLock: z
+        .object({
+          path: z.array(z.literal(0)).max(1),
+          combos: z
+            .array(z.string().regex(/^(?:[2-9TJQKA][cdhs]){2}$/))
+            .min(1)
+            .max(1176),
+        })
+        .strict()
+        .optional(),
     })
     .strict(),
   real_preflight: baseInput.extend({ specId: id }).strict(),
@@ -168,6 +197,10 @@ export const realSchemas = {
 export type RealTool = keyof typeof realSchemas;
 export type RealInputs = { [K in RealTool]: z.infer<(typeof realSchemas)[K]> };
 export const realTools: Record<RealTool, string> = {
+  real_research_get: "读取固定原决策和独立研究会话",
+  real_research_list: "列出同一原决策与报告的已保存假设",
+  real_research_fork: "复制研究会话，隔离标签页与探索分支",
+  real_research_save: "按会话版本保存浏览与假设，不修改原决策",
   real_browse_save:
     "保存固定解的节点、玩家、牌类与Hero观察上下文，不改变输入或策略",
   real_browse_get: "读取同一固定解的上次浏览上下文",
@@ -190,6 +223,8 @@ export const realTools: Record<RealTool, string> = {
   real_range_derive: "沿真实固定策略创建有来源的派生范围，不覆盖原解",
 };
 export const realReadTools = new Set<RealTool>([
+  "real_research_get",
+  "real_research_list",
   "real_browse_get",
   "real_capabilities",
   "real_workspace_get",
@@ -229,7 +264,9 @@ export type RealSpec = {
     | "exact-river-terminal"
     | "exact-turn-river-runouts"
     | "exact-flop-turn-river-runouts";
-  constraints: { kind: "none" };
+  constraints:
+    | { kind: "none" }
+    | { kind: "fixed-public-bet"; path: number[]; allocationsHash: string };
   tableFormat: "HU";
   backgroundPlayers: 2;
   activePlayers: 2;
@@ -278,7 +315,9 @@ export type RealSolution = {
     | "native-paged/2"
     | "native-turn/3"
     | "native-turn-paged/4"
-    | "native-flop-paged/5";
+    | "native-flop-paged/5"
+    | "native-flop-paged/6"
+    | "native-postflop-paged/7";
   handCounts: [number, number];
   metricDefinition: {
     unit: "bb";
@@ -287,7 +326,9 @@ export type RealSolution = {
     uncalledRefund: "included-in-terminal-ev";
     rake: "none";
     distribution: "compatible-joint-weights-conditioned-on-path";
-    quality: "unraked-nashconv-equals-two-times-native-exploitability";
+    quality:
+      | "unraked-nashconv-equals-two-times-native-exploitability"
+      | "fixed-public-prefix-half-constrained-nashconv";
   };
 };
 export type RealState = {
@@ -297,6 +338,7 @@ export type RealState = {
   jobs: Record<string, RealJob>;
   solutions: Record<string, RealSolution>;
   views?: Record<string, ResearchView>;
+  research?: Record<string, ResearchSession>;
 };
 export const realStateSchema = z
   .object({
@@ -306,5 +348,6 @@ export const realStateSchema = z
     jobs: z.record(z.string(), z.object({ ref: refSchema }).passthrough()),
     solutions: z.record(z.string(), z.object({ ref: refSchema }).passthrough()),
     views: z.record(z.string(), researchViewSchema).optional(),
+    research: z.record(z.string(), researchSessionSchema).optional(),
   })
   .strict();

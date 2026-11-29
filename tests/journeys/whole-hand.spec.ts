@@ -70,6 +70,14 @@ test("full hand → historical decision → saved question → actual river tree
   await page.goto("/play");
   await page.getByLabel("行动节奏", { exact: true }).selectOption("instant");
   await page.getByLabel("桌型", { exact: true }).selectOption("2");
+  await page.getByLabel("起始筹码", { exact: true }).selectOption("100");
+  await page.getByText("位置与对手", { exact: true }).click();
+  await page
+    .getByLabel("对手", { exact: true })
+    .selectOption("baseline-heuristic/1");
+  await page.getByLabel("位置安排", { exact: true }).selectOption("fixed");
+  await page.getByLabel("Hero位置", { exact: true }).selectOption("0");
+  await page.getByText("位置与对手", { exact: true }).click();
   await page.getByRole("button", { name: /^(开始练习|下一手)$/ }).click();
   await expect(
     page.getByRole("heading", { name: "整手练习", exact: true }),
@@ -108,6 +116,9 @@ test("full hand → historical decision → saved question → actual river tree
     .getByRole("button", { name: /^河牌 ·/ })
     .first()
     .click();
+  await expect(page.getByLabel("真实行动EV比较", { exact: true })).toBeVisible({
+    timeout: 30000,
+  });
   await page.getByRole("button", { name: "研究此决策", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "河牌研究", exact: true }),
@@ -174,7 +185,9 @@ test("full hand → historical decision → saved question → actual river tree
     path: ".artifacts/first-round/screenshots/research-desktop.png",
     fullPage: true,
   });
-  await page.getByRole("link", { name: "返回原手牌", exact: true }).click();
+  await page
+    .getByRole("link", { name: /返回原手牌|返回复盘/, exact: true })
+    .click();
   await expect(
     page.getByRole("heading", { name: "手牌复盘", exact: true }),
   ).toBeVisible();
