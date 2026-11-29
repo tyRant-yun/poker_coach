@@ -1,6 +1,6 @@
 # 验证与证据
 
-最后功能实测日期：2026-11-28。恢复后的本机基线与 HU 四档深度工程验收见[H01–H03 收据](task-packs/hu-h01-h03-acceptance-2026-11-27.md)。下表保留原有交付批次的历史数字，不与本轮新增测试混计。
+最后功能实测日期：2026-11-29。恢复后的本机基线与 HU 四档深度工程验收见[H01–H03 收据](task-packs/hu-h01-h03-acceptance-2026-11-27.md)。下表保留原有交付批次的历史数字，不与本轮新增测试混计。
 
 H04阶段的历史回归：105状态、49规则/报告/Bot、9真实MCP（包含4份实际Solver包）、7浏览器旅程通过；构建/类型与66个固定组件文件一致。四深度数据与独立核验见[H04收据](task-packs/hu-h04-initial-2026-11-27.md)。这些工程/模型内门不证明完整全街或Bot强度。
 
@@ -20,6 +20,8 @@ H05 本轮：105 状态、77 规则/报告/Bot/原生应用、10 实际 MCP、8 
 2026-11-28 复盘研究往返的实现、桌面/窄屏、定向旧流程、MCP恢复、封存同步和跳过项统一记录在[本轮验收](task-packs/review-research-navigation-acceptance-2026-11-28.md)。该记录区分各次改动和复用证据，此处不重复合并测试数字。
 
 六人Bot 0.2的源仓冻结、固定包、真实规则/MCP/桌面窄屏与HU兼容检查集中在[产品接入验收](task-packs/sixmax-bot-integration-2026-11-28.md)，不与此前强度或Solver批次混计。
+
+Bot实际动作条件范围、河牌多尺度EV图与来源/研究隔离见[2026-11-29唯一验收](task-packs/bot-review-actions-2026-11-29.md)；标准参考旧解保留，其他街与多人限制按该记录说明。
 
 产品：`npm run typecheck`、`npm run build`、`npm test`、`npm run test:game`、`npm run test:solver`、`npm run test:mcp`。浏览器：`npm run e2e:first-round`；整版设置 `RIVERLINE_ALL_JOURNEYS=1` 后执行同一命令。隔离测试目录与默认用户数据分开。
 

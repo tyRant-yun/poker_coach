@@ -1,7 +1,7 @@
 import type { ReviewNode, ReviewReport } from "./review";
 
 export type EvaluationCoverage = {
-  source: "declared-reference" | "assumed-range";
+  source: "declared-reference" | "assumed-range" | "bot-policy";
   actions: "complete" | "partial";
   continuation: "reference-tree" | "checkdown" | "bounded-tree";
   missingActions: string[];

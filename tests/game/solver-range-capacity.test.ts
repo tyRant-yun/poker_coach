@@ -59,10 +59,10 @@ test("flop handoff carries the complete range and reports overflow against the p
   assert.equal(checked.supported, false);
 });
 
-test("legacy turn, current turn, and both river schemas retain their limits", () => {
+test("legacy schemas retain limits and explicit river accepts the declared full-board capacity", () => {
   for (const [version, limit] of [
     [1, solverPositiveComboLimits.river],
-    [2, solverPositiveComboLimits.river],
+    [2, solverPositiveComboLimits.explicitRiver],
     [3, solverPositiveComboLimits.legacyTurn],
     [4, solverPositiveComboLimits.turn],
   ]) {

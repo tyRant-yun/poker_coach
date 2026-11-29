@@ -777,6 +777,21 @@ function ResearchPage() {
           ...initial,
           board: (source.root?.board ?? source.snapshot.board).join(" "),
           pot: String((source.root?.pot ?? source.snapshot.pot) / 100),
+          stack: String(
+            (source.root?.stack ??
+              Math.min(
+                ...source.snapshot.stacks.filter(
+                  (_, i) => source.snapshot.active[i],
+                ),
+              )) / 100,
+          ),
+          model:
+            (source.root?.board.length ?? source.snapshot.board.length) === 3
+              ? "flop-wide"
+              : (source.root?.board.length ?? source.snapshot.board.length) ===
+                  4
+                ? "turn"
+                : "explicit",
           oop: "",
           ip: "",
         });
@@ -1817,7 +1832,11 @@ function ResearchPage() {
             </strong>
             <span>
               {practiceSource.eligible
-                ? `以${(origin?.facts.rootBoard.length ?? practiceSource.root?.board.length) === 3 ? "翻牌" : (origin?.facts.rootBoard.length ?? practiceSource.root?.board.length) === 4 ? "转牌" : "河牌"}开始时为根；${practiceSource.caseRef ? "已带入固定研究范围与结果。" : practiceSource.root?.heroPlayer !== undefined ? rangeNotice : "旧来源未记录玩家映射，双方范围需要你设定。"}`
+                ? origin?.analysisTarget === "bot"
+                  ? origin.original
+                    ? "已带入原报告的固定Bot条件范围与结果；改变输入将形成独立假设。"
+                    : "原报告采用Bot动作条件范围，当前决定尚无固定结果；可返回复盘查看覆盖状态，或明确设置新假设。未用标准范围自动补齐。"
+                  : `以${(origin?.facts.rootBoard.length ?? practiceSource.root?.board.length) === 3 ? "翻牌" : (origin?.facts.rootBoard.length ?? practiceSource.root?.board.length) === 4 ? "转牌" : "河牌"}开始时为根；${practiceSource.caseRef ? "已带入固定研究范围与结果。" : practiceSource.root?.heroPlayer !== undefined ? rangeNotice : "旧来源未记录玩家映射，双方范围需要你设定。"}`
                 : "该节点暂不支持真实求解，可先保存研究问题。"}
             </span>
           </div>
@@ -2411,7 +2430,12 @@ function ResearchPage() {
                   {solution.quality === "target-met"
                     ? "质量目标达标"
                     : "质量目标未达到"}{" "}
-                  · NashConv {solution.nashConvBb.toFixed(6)} bb
+                  ·{" "}
+                  {solution.metricDefinition.quality ===
+                  "fixed-public-prefix-half-constrained-nashconv"
+                    ? "固定公共前缀下的约束 NashConv"
+                    : "NashConv"}{" "}
+                  {solution.nashConvBb.toFixed(6)} bb
                 </p>
                 {research && (
                   <NodePath

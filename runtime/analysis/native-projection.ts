@@ -73,7 +73,12 @@ export function validateRealArtifacts(
             !!c.turn ||
             !!c.tree ||
             input.sizes[0][0] !== `${c.betPercent}%`) ||
-      input.locks.length ||
+      (spec.constraints.kind === "none"
+        ? input.locks.length !== 0
+        : input.schemaVersion !== 2 ||
+          input.locks.length !== 1 ||
+          hash(input.locks) !== spec.constraints.allocationsHash ||
+          hash(input.locks[0].path) !== hash(spec.constraints.path)) ||
       spec.treeHash !== caseTreeHash(c) ||
       spec.scope !==
         (input.schemaVersion === 3 ||
@@ -118,7 +123,11 @@ export function validateRealArtifacts(
       !Number.isFinite(summary.exploitability) ||
       solution.nashConvBb !== 2 * solution.exploitabilityBb ||
       solution.exploitabilityBb !== summary.exploitability / 100 ||
-      solution.stopReason !== summary.stopReason
+      solution.stopReason !== summary.stopReason ||
+      solution.metricDefinition.quality !==
+        (spec.constraints.kind === "fixed-public-bet"
+          ? "fixed-public-prefix-half-constrained-nashconv"
+          : "unraked-nashconv-equals-two-times-native-exploitability")
     )
       throw Error("ARTIFACT_INCOMPLETE: result binding differs");
     const file =

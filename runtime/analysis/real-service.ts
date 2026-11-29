@@ -266,7 +266,7 @@ export class RealAnalysisService {
       engineCommit,
       installed: existsSync(binary),
       model:
-        "HU river: explicit bet/raise/all-in; HU flop (legacy16 or wide1176 combos) and turn (128 combos): at most one fixed bet per player per street, no raises; no rake/bunching/locks",
+        "HU explicit river: up to1081 combos/player, multiple bet/raise/all-in, optional fixed-public-bet prefix; HU flop (legacy16 or wide1176 combos) and turn (128 combos): one fixed bet per player per street, no raises; no rake/bunching or full-policy locks",
       capabilities: [
         { id: "HU-preflop", status: "unsupported" },
         {
@@ -282,6 +282,8 @@ export class RealAnalysisService {
         computeSlots: 1,
         queued: 4,
         positiveCombosPerPlayer: solverPositiveComboLimits.river,
+        explicitRiverPositiveCombosPerPlayer:
+          solverPositiveComboLimits.explicitRiver,
         turnPositiveCombosPerPlayer: solverPositiveComboLimits.turn,
         flopPositiveCombosPerPlayer: solverPositiveComboLimits.flop,
         wideFlopPositiveCombosPerPlayer: solverPositiveComboLimits.wideFlop,
@@ -996,6 +998,49 @@ export class RealAnalysisService {
           "UNSUPPORTED_INPUT",
           "旧模型时间上限为 120 秒",
         );
+        const publicBetLock = a.publicBetLock;
+        if (publicBetLock) {
+          demand(
+            !c.turn && !!c.tree,
+            "UNSUPPORTED_INPUT",
+            "固定公开下注只支持显式河牌树",
+          );
+          const player = publicBetLock.path.length === 0 ? 0 : 1;
+          const expected = Object.entries(ranges[player].weights)
+            .filter(([, w]) => w > 0)
+            .map(([combo]) => normalizeCombo(combo))
+            .sort();
+          demand(
+            hash(expected) ===
+              hash(publicBetLock.combos.map(normalizeCombo).sort()),
+            "VALIDATION_ERROR",
+            "公开下注锁须覆盖该行动方的完整正权重范围",
+          );
+          const prefix = publicBetLock.path.length === 0 ? [] : ["check"];
+          demand(
+            c.tree!.lines.some(
+              (line) =>
+                line.length > prefix.length &&
+                prefix.every((kind, i) => line[i].kind === kind) &&
+                ["bet", "all-in"].includes(line[prefix.length].kind),
+            ),
+            "VALIDATION_ERROR",
+            "公开下注锁与固定树不一致",
+          );
+        }
+        const locks = publicBetLock
+          ? [
+              {
+                path: publicBetLock.path,
+                allocations: Object.fromEntries(
+                  publicBetLock.combos.map((combo) => [
+                    normalizeCombo(combo),
+                    [0, 1],
+                  ]),
+                ),
+              },
+            ]
+          : [];
         const commonInput = {
           caseId: c.ref.id,
           board: c.board,
@@ -1013,7 +1058,7 @@ export class RealAnalysisService {
               c.turn?.kind === "hu-flop/6" ? 2147483648 : 268435456,
             maxSeconds: a.maxSeconds,
           },
-          locks: [],
+          locks,
         };
         const input = c.turn
           ? (c.turn.kind === "hu-flop/6"
@@ -1073,7 +1118,13 @@ export class RealAnalysisService {
                 ? ("exact-flop-turn-river-runouts" as const)
                 : ("exact-turn-river-runouts" as const)
               : ("exact-river-terminal" as const),
-            constraints: { kind: "none" as const },
+            constraints: publicBetLock
+              ? {
+                  kind: "fixed-public-bet" as const,
+                  path: publicBetLock.path,
+                  allocationsHash: hash(locks),
+                }
+              : { kind: "none" as const },
             tableFormat: "HU" as const,
             backgroundPlayers: 2 as const,
             activePlayers: 2 as const,
@@ -1515,7 +1566,10 @@ export class RealAnalysisService {
                 input: SolverInput;
               };
               demand(
-                report.input.locks.length === 0 &&
+                (spec.constraints.kind === "none"
+                  ? report.input.locks.length === 0
+                  : hash(report.input.locks) ===
+                    spec.constraints.allocationsHash) &&
                   report.algorithm === spec.algorithm,
                 "ARTIFACT_INCOMPLETE",
                 "不支持的锁定或算法结果",
@@ -1589,7 +1643,9 @@ export class RealAnalysisService {
                   rake: "none",
                   distribution: "compatible-joint-weights-conditioned-on-path",
                   quality:
-                    "unraked-nashconv-equals-two-times-native-exploitability",
+                    spec.constraints.kind === "fixed-public-bet"
+                      ? "fixed-public-prefix-half-constrained-nashconv"
+                      : "unraked-nashconv-equals-two-times-native-exploitability",
                 },
               };
               const solution = {

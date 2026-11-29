@@ -15,6 +15,7 @@ export default defineConfig({
           "research-navigation.spec.ts",
           "sixmax-bot.spec.ts",
           "practice-table.spec.ts",
+          "bot-review.spec.ts",
         ],
   workers: 1,
   fullyParallel: false,

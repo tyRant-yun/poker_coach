@@ -26,6 +26,7 @@ export const researchOriginSchema = z
     reportId: z.string().min(1).optional(),
     reportUpdated: z.string().optional(),
     referenceHash: z.string().nullable().optional(),
+    analysisTarget: z.enum(["bot", "reference"]).optional(),
     sourceId: z.string().min(1),
     handHash: z.string().min(1),
     caseRef: refSchema.optional(),

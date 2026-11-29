@@ -4,6 +4,23 @@ import type { CaseTree } from "../analysis/real-domain";
 import type { EvaluationCoverage } from "./feedback";
 
 export type RangeProfile = "tight" | "standard" | "wide";
+export type ReviewTarget = "bot" | "reference";
+export type BotRangeEvidence = {
+  provider: string;
+  status: "available" | "unavailable";
+  sourceHash?: string;
+  rangeHash?: string;
+  positiveCombos?: number;
+  candidateCount?: number;
+  steps?: {
+    sequence: number;
+    street: number;
+    remaining?: number;
+    [key: string]: unknown;
+  }[];
+  method?: string;
+  reason?: string;
+};
 export type ReviewInput = {
   snapshot: HandView;
   flopRoot?: HandView;
@@ -14,6 +31,9 @@ export type ReviewInput = {
   chosen: GameAction;
 };
 export type ReviewNode = {
+  botRange?: BotRangeEvidence;
+  actionAmountOffset?: number;
+  analysisLabels?: string[];
   coverage?: EvaluationCoverage;
   reference?: { id: string; hash: string; name: string };
   rangeLineage?: {
@@ -60,10 +80,12 @@ export type ReviewNode = {
   turnPath?: import("../../../contracts/solver/turn.ts").TurnPath;
 };
 export type ReviewReport = {
-  version: "auto-review/1" | "auto-review/2";
+  target?: ReviewTarget;
+  version: "auto-review/1" | "auto-review/2" | "auto-review/3";
   handId: string;
   reportId?: string;
   previousReports?: {
+    target?: ReviewTarget;
     reportId: string;
     updated: string;
     referenceHash?: string | null;

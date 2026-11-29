@@ -5,6 +5,57 @@
   border: 1px solid #cbd3dd;
   border-radius: 12px;
 }
+.targetControl {
+  display: flex;
+  align-items: center;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+  margin: 14px 0;
+}
+.targetControl label {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.targetControl select {
+  max-width: 100%;
+}
+.rangeOverview {
+  display: grid;
+  gap: 5px;
+  padding: 12px 14px;
+  margin: 14px 0;
+  background: #edf5f0;
+  border: 1px solid #d4e6da;
+  border-radius: 10px;
+  font-size: 13px;
+}
+.rangeFlow {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0;
+}
+.rangeFlow > div {
+  display: grid;
+  grid-template-columns: 125px minmax(40px, 1fr) 46px;
+  gap: 8px;
+  align-items: center;
+  font-size: 11px;
+}
+.rangeFlow i {
+  display: block;
+  width: var(--range-width);
+  height: 8px;
+  background: #4e8c74;
+  border-radius: 4px;
+}
+.rangeFlow b {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.modelDetails {
+  overflow-wrap: anywhere;
+}
 .summary {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

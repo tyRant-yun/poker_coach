@@ -7,6 +7,7 @@ import { DiskStore, hash } from "../store.ts";
 import { contractVersion } from "../../src/modules/analysis/domain.ts";
 import type { Reply } from "../../src/modules/analysis/domain.ts";
 import { BotRegistry, botCatalog } from "../bots/registry.ts";
+import type { BotRequest } from "../../contracts/bot.ts";
 import { makeSeating, validateSeating } from "./seating.ts";
 import {
   seatContext,
@@ -112,7 +113,86 @@ export class GameService {
   reviewProfile(handId: string) {
     const hand = this.get(handId);
     demand(hand.state.complete, "完成本手后生成报告", "INFORMATION_RESTRICTED");
-    return { players: hand.players, stackBb: hand.stackBb ?? 100 };
+    return {
+      players: hand.players,
+      stackBb: hand.stackBb ?? 100,
+      botId: hand.seating?.botId,
+    };
+  }
+  async reviewBotContext(
+    handId: string,
+    input: ReviewInput,
+    cancelled: () => boolean = () => false,
+  ) {
+    const hand = this.get(handId);
+    demand(
+      hand.state.complete,
+      "完成本手后读取Bot范围",
+      "INFORMATION_RESTRICTED",
+    );
+    const opponents = input.snapshot.active.flatMap((a, i) =>
+      a && i !== input.snapshot.hero ? [i] : [],
+    );
+    demand(
+      opponents.length === 1,
+      "当前仅支持单一在池对手的Bot条件范围；多人联合范围尚未覆盖",
+      "UNSUPPORTED_INPUT",
+    );
+    const opponent = opponents[0],
+      provider = hand.seating?.botId;
+    demand(
+      provider,
+      "旧牌谱没有固定Bot身份，不能重建其范围",
+      "UNSUPPORTED_INPUT",
+    );
+    const observations: {
+      request: Omit<BotRequest, "ownCards">;
+      action: Omit<GameAction, "actor">;
+      executed: string;
+      fallback?: string;
+    }[] = [];
+    for (let sequence = 0; sequence < input.sequence; sequence++) {
+      if (cancelled()) throw Error("Bot范围观察重建已取消");
+      const action = hand.actions[sequence];
+      const physical =
+        hand.seating?.ruleToPhysical[action.actor] ?? action.actor;
+      if (physical !== opponent) continue;
+      const record = hand.botDecisions?.find((d) => d.sequence === sequence);
+      demand(
+        record && record.requested === provider && record.executed === provider,
+        "该路径含未知或其他执行版本，不能绑定为当前Bot范围",
+        "UNSUPPORTED_INPUT",
+      );
+      demand(
+        !record?.fallback || record.fallback === "size_capped",
+        "该路径含运行回退，无法可靠重建Bot动作似然",
+        "UNSUPPORTED_INPUT",
+      );
+      const actions = hand.actions.slice(0, sequence),
+        state = await this.replay(hand, actions);
+      const { ownCards: _private, ...request } = this.botObservation({
+        ...hand,
+        actions,
+        state,
+      });
+      request.requestId = hand.id;
+      observations.push({
+        request,
+        action: {
+          kind: action.kind,
+          ...(action.amount === undefined ? {} : { amount: action.amount }),
+        },
+        executed: record!.executed,
+        ...(record!.fallback ? { fallback: record!.fallback } : {}),
+      });
+    }
+    return {
+      provider: provider!,
+      opponent,
+      deadCards: [...input.snapshot.board],
+      observations,
+      maxSeconds: 30,
+    };
   }
   async reviewInputs(handId: string): Promise<ReviewInput[]> {
     const hand = this.get(handId);
@@ -251,38 +331,12 @@ export class GameService {
       i++
     ) {
       demand(i < 200, "对手行动超过本手限制");
-      const s = hand.state,
-        actor = s.actor!,
-        view = this.project(hand),
-        physical = hand.seating?.ruleToPhysical[actor] ?? actor;
+      const actor = hand.state.actor!;
       const botId = hand.seating?.botId ?? "baseline-heuristic/1";
-      const reply = await this.providers.decide(botId, {
-        contract: "riverline-bot/2",
-        requestId: randomUUID(),
-        handId: hand.id,
-        sessionId: hand.seating?.sessionId ?? hand.id,
-        revision: hand.revision,
-        sequence: hand.actions.length,
-        playerId: hand.seating?.playerIds[physical] ?? `legacy-${actor}`,
-        originPlayers: hand.players,
-        actor: physical,
-        dealerSeat: hand.seating?.dealerSeat ?? hand.players - 1,
-        street: s.street,
-        ownCards: s.holes[actor],
-        board: s.board,
-        stacks: view.stacks,
-        startingStacks: Array(hand.players).fill(startingChips(hand.stackBb)),
-        bets: view.bets,
-        active: view.active,
-        pot: s.pot,
-        smallBlind: 50,
-        bigBlind: 100,
-        handIndex: hand.seating?.handIndex ?? hand.number,
-        history: view.events,
-        legal: s.legal,
-        seed: hash([hand.id, hand.actions.length, "bot-heuristic/1"]),
-        budgetMs: 300,
-      });
+      const reply = await this.providers.decide(
+        botId,
+        this.botObservation(hand),
+      );
       const action: GameAction = { actor, ...reply.action };
       (hand.botDecisions ??= []).push({
         sequence: hand.actions.length,
@@ -295,6 +349,39 @@ export class GameService {
       hand.actions.push(action);
       hand.state = await this.replay(hand);
     }
+  }
+  private botObservation(hand: Hand): BotRequest {
+    const s = hand.state,
+      actor = s.actor!,
+      view = this.project(hand),
+      physical = hand.seating?.ruleToPhysical[actor] ?? actor;
+    return {
+      contract: "riverline-bot/2",
+      requestId: randomUUID(),
+      handId: hand.id,
+      sessionId: hand.seating?.sessionId ?? hand.id,
+      revision: hand.revision,
+      sequence: hand.actions.length,
+      playerId: hand.seating?.playerIds[physical] ?? `legacy-${actor}`,
+      originPlayers: hand.players,
+      actor: physical,
+      dealerSeat: hand.seating?.dealerSeat ?? hand.players - 1,
+      street: s.street,
+      ownCards: s.holes[actor],
+      board: s.board,
+      stacks: view.stacks,
+      startingStacks: Array(hand.players).fill(startingChips(hand.stackBb)),
+      bets: view.bets,
+      active: view.active,
+      pot: s.pot,
+      smallBlind: 50,
+      bigBlind: 100,
+      handIndex: hand.seating?.handIndex ?? hand.number,
+      history: view.events,
+      legal: s.legal,
+      seed: hash([hand.id, hand.actions.length, "bot-heuristic/1"]),
+      budgetMs: 300,
+    };
   }
   private summary(hand: Hand): HandSummary {
     return {

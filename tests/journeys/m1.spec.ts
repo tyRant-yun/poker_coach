@@ -115,13 +115,23 @@ test("M1 seats/Bot: fixed BB, actual HU candidate and stable Hero at desktop/mob
   await page
     .getByLabel("对手", { exact: true })
     .selectOption("hu-v2.2.2-experimental");
+  const creation = page.waitForResponse(
+    async (response) =>
+      response.url().endsWith("/api/analysis/call") &&
+      response.request().method() === "POST" &&
+      ["game_create", "game_next"].includes(
+        response.request().postDataJSON()?.tool,
+      ) &&
+      (await response.json()).ok,
+  );
   await page.getByRole("button", { name: /^(开始练习|下一手)$/ }).click();
+  const created = await (await creation).json();
+  await expect(page).toHaveURL(new RegExp(created.data.id));
   await expect(page.locator('[data-hero="true"]')).toHaveAttribute(
     "data-position",
     "BB",
   );
-  const list = await call(request, "game_list"),
-    h = await call(request, "game_get", { handId: list[0].id });
+  const h = await call(request, "game_get", { handId: created.data.id });
   expect(h.session.botId).toBe("hu-v2.2.2-experimental");
   // The real opponent can fold before Hero acts; finished hands open in report view.
   if (h.complete)

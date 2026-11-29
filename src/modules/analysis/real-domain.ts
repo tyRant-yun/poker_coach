@@ -124,6 +124,16 @@ export const realSchemas = {
         .default(0.001),
       maxIterations: z.number().int().min(1).max(100000).default(100000),
       maxSeconds: z.number().int().min(1).max(600).default(120),
+      publicBetLock: z
+        .object({
+          path: z.array(z.literal(0)).max(1),
+          combos: z
+            .array(z.string().regex(/^(?:[2-9TJQKA][cdhs]){2}$/))
+            .min(1)
+            .max(1176),
+        })
+        .strict()
+        .optional(),
     })
     .strict(),
   real_preflight: baseInput.extend({ specId: id }).strict(),
@@ -241,7 +251,9 @@ export type RealSpec = {
     | "exact-river-terminal"
     | "exact-turn-river-runouts"
     | "exact-flop-turn-river-runouts";
-  constraints: { kind: "none" };
+  constraints:
+    | { kind: "none" }
+    | { kind: "fixed-public-bet"; path: number[]; allocationsHash: string };
   tableFormat: "HU";
   backgroundPlayers: 2;
   activePlayers: 2;
@@ -300,7 +312,9 @@ export type RealSolution = {
     uncalledRefund: "included-in-terminal-ev";
     rake: "none";
     distribution: "compatible-joint-weights-conditioned-on-path";
-    quality: "unraked-nashconv-equals-two-times-native-exploitability";
+    quality:
+      | "unraked-nashconv-equals-two-times-native-exploitability"
+      | "fixed-public-prefix-half-constrained-nashconv";
   };
 };
 export type RealState = {
