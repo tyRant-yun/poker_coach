@@ -1,0 +1,161 @@
+{
+  "status": "consistent-partial-code-pair-identification",
+  "trainingFiles": 11,
+  "heldoutFiles": 6,
+  "trainingSamples": 874,
+  "uniqueTrainingBoards": 546,
+  "uniqueHeldoutBoards": 195,
+  "heldoutNewBoards": 76,
+  "heldoutBoardsAlsoInTraining": 119,
+  "trainingRawCardsNeverPublic": [
+    1,
+    5,
+    9,
+    13,
+    17,
+    21,
+    25,
+    29,
+    33,
+    37,
+    41,
+    45,
+    49
+  ],
+  "heldout": {
+    "samples": 404,
+    "determinatePredictionsMatched": 535704,
+    "predictionsStillAmbiguous": 0,
+    "mismatches": 0,
+    "columnsWithoutCandidates": 0,
+    "firstMismatch": null
+  },
+  "allCacheNodesChecked": 3160,
+  "allCachePlaneMaskDisagreements": 0,
+  "allCacheIntersectionZeroCountMismatches": 0,
+  "postLearningUPICrossCheck": {
+    "candidateCompatibleColumns": 1326,
+    "uniqueCodePairColumnsMatchingNameTranslation": 741,
+    "caveat": "corroborates proposed translation; blocker equations alone do not anchor rank or suit names"
+  },
+  "date": "2026-12-01",
+  "baseCommit": "c06ce7c",
+  "uniquelyIdentified": 741,
+  "ambiguous": 585,
+  "candidateGroupSizes": {
+    "1": 741,
+    "13": 507,
+    "78": 78
+  },
+  "traceHand": "AsAd",
+  "traceRawCodes": [
+    0,
+    2
+  ],
+  "traceComboColumn": 1324,
+  "traceSources": [
+    "100bb_25x_Limp.cfr",
+    "HU_NoRake/100bb_HU.cfr"
+  ],
+  "heroPosition": "SB/IP",
+  "heroDecisionQueries": 17,
+  "heroTerminalModelExamples": 5,
+  "postflopConservation": {
+    "schema": "riverline-postflop-conditional-cache/1",
+    "comparedCases": 709,
+    "invalidPolicyCases": 165,
+    "rakeCasesWithheld": 404,
+    "summaries": {
+      "current-UPI": {
+        "cases": 709,
+        "maximum": 0.005986088294740749,
+        "median": 1.0113827948233244e-05
+      },
+      "current-UPI-so-flipped": {
+        "cases": 709,
+        "maximum": 0.6689025008379988,
+        "median": 0.14014000234229715
+      },
+      "shell-descending-so": {
+        "cases": 709,
+        "maximum": 0.5350432016708562,
+        "median": 0.08132125533371318
+      },
+      "shell-descending-os": {
+        "cases": 709,
+        "maximum": 0.504966540201173,
+        "median": 0.08200205472857985
+      },
+      "grid-descending-upper-s": {
+        "cases": 709,
+        "maximum": 0.9366104604355324,
+        "median": 0.2809452200569875
+      },
+      "grid-descending-upper-o": {
+        "cases": 709,
+        "maximum": 0.9634119365009605,
+        "median": 0.4814784639730676
+      },
+      "shell-ascending-so": {
+        "cases": 709,
+        "maximum": 0.9980759390074656,
+        "median": 0.6419842299141473
+      },
+      "shell-ascending-os": {
+        "cases": 709,
+        "maximum": 0.9980339943841547,
+        "median": 0.6681839087331923
+      },
+      "grid-ascending-upper-s": {
+        "cases": 709,
+        "maximum": 0.9993955718492237,
+        "median": 0.7625388502373025
+      },
+      "grid-ascending-upper-o": {
+        "cases": 709,
+        "maximum": 0.9997743273638555,
+        "median": 0.8627498385083942
+      }
+    },
+    "interpretation": "joint-marginal weighting supports a conditional-value hypothesis; scale, origin and BR remain unknown",
+    "sourceClassOrderCertified": false,
+    "actionEVRecovered": false,
+    "sourceFrequencyCertified": false,
+    "scope": "fixed ten orders; no new independent engine or unique permutation proof"
+  },
+  "tests": {
+    "command": "python -m unittest discover -s tests/pio_cfr -q",
+    "result": "92 passed"
+  },
+  "realChecks": [
+    "identity re-learned solely from sealed zero masks; mapping and heldout reproduced",
+    "43 stored integer/float source values independently rechecked by byte offset",
+    "all trace decision vectors and terminal examples belong to fixed SB/IP Hero",
+    "opponent private policy vectors absent from selected public hand branch",
+    "both future skeletons explicitly keep omitted strategy and private-card conflict status"
+  ],
+  "codeSha256": {
+    "research/pio_cfr/hand_identity.py": "22d4cf58dc501f3231eaf335e0d19dfd637b05d7ab91c14ceeeb7d0e6a20568c",
+    "research/pio_cfr/hand_trace.py": "b2d52b52e3eed903856661af39148ec3ac2139733757748b02881c5fcf3349dc",
+    "research/pio_cfr/postflop_balance.py": "cb42ea8baade0cf4166bfec521eaf607e812211a1c5af44f4d2109f97ed9524f",
+    "research/pio_cfr/legacy.py": "e9e3dcc91c9e8b13fa3923bf8d1e8f4262aff865476e9682ea7f14dddc726aa5",
+    "research/pio_cfr/recovery.py": "4c58e026db189b6fd25bb49ad4cbcf6031bb41a76ec6db1d00648bab7ee9755e",
+    "research/pio_cfr/exact_equity.py": "905ac1775883549aca33e376eaf99ac1f4450a6721013957d3475c11d6418e88",
+    "research/pio_cfr/frequency_audit.py": "dfb6c42117da828b606e205d3bf87556e47646f5f0f8096a403ec2633f2f5492",
+    "tests/pio_cfr/test_hand_identity.py": "dc03e09170daafc9267d85006ca404c85c6e1b082c6d8704fa72acced68111fc",
+    "tests/pio_cfr/test_hand_trace.py": "3964767d3f8686557f08762c3a1db709ef114fd6c2a9786d98a4517aa94c0f55"
+  },
+  "standardCardNamesCertified": false,
+  "preflop169OrderCertified": false,
+  "sourceFrequencyCertified": false,
+  "actionEVRecovered": false,
+  "admittedToProduct": false,
+  "archive": {
+    "path": ".data/reference-candidates/pio-hand-identity-20261201/pio-hand-evidence-v3.zip",
+    "bytes": 461483,
+    "sha256": "c348d6522e15b940f58cf8c9714e3678196be95c56eee59da69fe469671aef07",
+    "sealedFiles": 10,
+    "restoreVerification": "passed"
+  },
+  "packetManifestSha256": "cd22c7ebe655e0845ee145276e8db9de9f76bc84fc2e35c40ebdad3eef766991"
+}
