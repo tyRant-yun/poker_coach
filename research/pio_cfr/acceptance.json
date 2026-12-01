@@ -1,0 +1,464 @@
+{
+  "date": "2026-12-01",
+  "status": "local-verifiable-work-complete; independent semantic gates blocked",
+  "baseGitCommit": "4e93dd0f63f54d7d075b71554393f49d54073f58",
+  "python": "3.14.3",
+  "rulesPython": "3.14.3",
+  "pokerkit": "0.7.8",
+  "numpy": "2.4.4",
+  "profile": "fe7954d5-hu-micro/1",
+  "newArchiveSha256": "2fb6933bd19bae22b760f4358b47823630c203b52babf788c422a31f23684452",
+  "wholeNewArchiveCRCChecked": false,
+  "sourceFiles": [
+    {
+      "source": "100bb_25x_Limp.cfr",
+      "sourceSha256": "2ee5511cefb6fd95023a569aaec25b8abc54095c3ecbf96238665dd6619f1e57",
+      "nodes": 147923,
+      "stackBB": 100.0,
+      "strictProfile": "passed",
+      "rulesStatus": "passed",
+      "publicPrefixes": 34
+    },
+    {
+      "source": "100bb_25x_ONLY_HU.cfr",
+      "sourceSha256": "f94f39f94bdc490f3b0890ca9cc6709fc011e3ee6933a81d8ff8694efc74879a",
+      "nodes": 51861,
+      "stackBB": 100.0,
+      "strictProfile": "passed",
+      "rulesStatus": "passed",
+      "publicPrefixes": 20
+    },
+    {
+      "source": "100bb_2x_ONLY_HU.cfr",
+      "sourceSha256": "b1242e6358cbb88496209e97115ed8d9488a6bd6865b7e2a9d9ae7d755f5e4cf",
+      "nodes": 53373,
+      "stackBB": 100.0,
+      "strictProfile": "passed",
+      "rulesStatus": "passed",
+      "publicPrefixes": 20
+    },
+    {
+      "source": "100bb_3x_ONLY_HU.cfr",
+      "sourceSha256": "75f55e0899b53c7ca156479b8dcd282ddacf9203a7996037596ec607dab66c8e",
+      "nodes": 44085,
+      "stackBB": 100.0,
+      "strictProfile": "passed",
+      "rulesStatus": "passed",
+      "publicPrefixes": 20
+    },
+    {
+      "source": "HU_25x_100_SingleOpen.cfr",
+      "sourceSha256": "a6547423ddeec336b2d973956b1b0d6a3108fb742dda1cbcf5683eb827dea2b7",
+      "nodes": 138615,
+      "stackBB": 100.0,
+      "strictProfile": "passed",
+      "rulesStatus": "passed",
+      "publicPrefixes": 14
+    },
+    {
+      "source": "HU_NoRake/100bb_HU.cfr",
+      "sourceSha256": "64da6e054b9c4e29e2085e938b97749a52720691e0122711d2f28b2894112098",
+      "entryCRCChecked": true,
+      "nodes": 168062,
+      "stackBB": 100.0,
+      "strictProfile": "passed",
+      "rulesStatus": "passed",
+      "publicPrefixes": 67,
+      "role": "development-sample"
+    },
+    {
+      "source": "HU_Rake/HU_100bb_4.3Per_2.2Cap.cfr",
+      "sourceSha256": "7644f98dd4e3468fc23214c38fc3672162ba2aba603deaa10ea9e275e4f1f246",
+      "entryCRCChecked": true,
+      "nodes": 159782,
+      "stackBB": 100.0,
+      "strictProfile": "passed",
+      "rulesStatus": "passed",
+      "publicPrefixes": 49,
+      "role": "development-sample"
+    },
+    {
+      "source": "HU_NoRake/87bb_HU.cfr",
+      "sourceSha256": "8807d0215701f36e3f9f2f6911d112449e6345e2832545014943a26df6ef9b80",
+      "entryCRCChecked": true,
+      "nodes": 139355,
+      "stackBB": 87.0,
+      "strictProfile": "passed",
+      "rulesStatus": "passed",
+      "publicPrefixes": 40,
+      "role": "development-sample"
+    },
+    {
+      "source": "HU_NoRake/200bb_HU.cfr",
+      "sourceSha256": "301845d4ef39e971c93bb5bff9a0850dada7bc07978d1e3488f3d95cd8aa4277",
+      "entryCRCChecked": true,
+      "nodes": 286412,
+      "stackBB": 200.0,
+      "strictProfile": "passed",
+      "rulesStatus": "passed",
+      "publicPrefixes": 67,
+      "role": "held-out-before-implementation-freeze"
+    }
+  ],
+  "totalNodes": 1189468,
+  "publicPrefixesReplayed": 331,
+  "unitAndCLITests": {
+    "command": "python -m unittest discover -s tests/pio_cfr -v",
+    "run": 36,
+    "failures": 0,
+    "status": "passed"
+  },
+  "deletedSplitRegression": {
+    "status": "rejected",
+    "category": "unsupported",
+    "offset": 19704,
+    "reason": "unknown cache flags 3",
+    "deletedRange": [
+      19704,
+      4105532
+    ],
+    "deletedBytes": 4085828,
+    "originalUnmodified": true
+  },
+  "templateComparisons": {
+    "no-rake-100": {
+      "status": "mismatch",
+      "rootDifferences": 0,
+      "labelDifferences": 0,
+      "postflopDifferences": 2,
+      "templatePathsAbsentInCFR": 1,
+      "cfrPathsAbsentInTemplate": 0,
+      "cfrActionPaths": 66,
+      "templateActionPaths": 67,
+      "postflopConfigurationsCompared": 14,
+      "strategySemanticsCertified": false
+    },
+    "no-rake-87": {
+      "status": "mismatch",
+      "rootDifferences": 1,
+      "labelDifferences": 19,
+      "postflopDifferences": 11,
+      "templatePathsAbsentInCFR": 19,
+      "cfrPathsAbsentInTemplate": 9,
+      "cfrActionPaths": 39,
+      "templateActionPaths": 49,
+      "postflopConfigurationsCompared": 4,
+      "strategySemanticsCertified": false
+    },
+    "holdout-no-rake-200": {
+      "status": "mismatch",
+      "rootDifferences": 0,
+      "labelDifferences": 25,
+      "postflopDifferences": 23,
+      "templatePathsAbsentInCFR": 39,
+      "cfrPathsAbsentInTemplate": 30,
+      "cfrActionPaths": 66,
+      "templateActionPaths": 75,
+      "postflopConfigurationsCompared": 6,
+      "strategySemanticsCertified": false
+    }
+  },
+  "numericProbes": {
+    "single-open": {
+      "counts": {
+        "records": 138615,
+        "terminalExtraBlocks": 6771,
+        "cacheBlocks": 2313,
+        "cacheNonfinite": 0,
+        "cacheRawAbsAboveSourceStack": 2005,
+        "cacheFooterScaledAbsAboveSourceStack": 0,
+        "flopDecisionBlocks": 5115,
+        "reversedCardBlockedPositions": 1287000,
+        "reversedCardBlockedNonzero": 5,
+        "naturalCardBlockedNonzero": 1166256,
+        "handMajorReversedCardBlockedNonzero": 784857,
+        "actionMajorSumAbove65535": 197549,
+        "actionMajorValidComboSumAbove65535": 197549,
+        "actionMajorSumAbove65536": 195339,
+        "actionMajorValidComboSumAbove65536": 195339,
+        "handMajorSumAbove65535": 525192
+      },
+      "maxActionMajorExcess65535": 232,
+      "terminalAlgebraicHypotheses": {
+        "zero": {
+          "tested": 6771,
+          "mismatches": 0,
+          "maxAbsoluteError": 0,
+          "firstMismatch": null
+        },
+        "4.3pct_cap2.2": {
+          "tested": 6771,
+          "mismatches": 6766,
+          "maxAbsoluteError": 2.2,
+          "firstMismatch": {
+            "nodeOffset": 17848,
+            "contributions": [
+              1000,
+              1000,
+              0
+            ],
+            "rawFloats": [
+              1000.0,
+              1000.0,
+              1000.0
+            ],
+            "action": "call",
+            "boardCount": 0,
+            "observedDeductions": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "candidates": {
+              "zero": {
+                "matches": true,
+                "maxAbsoluteError": 0.0,
+                "candidateDeduction": 0
+              },
+              "4.3pct_cap2.2": {
+                "matches": false,
+                "maxAbsoluteError": 2.2,
+                "candidateDeduction": 2.2
+              },
+              "4.33pct_cap2.2": {
+                "matches": false,
+                "maxAbsoluteError": 2.2,
+                "candidateDeduction": 2.2
+              }
+            }
+          }
+        },
+        "4.33pct_cap2.2": {
+          "tested": 6771,
+          "mismatches": 6766,
+          "maxAbsoluteError": 2.2,
+          "firstMismatch": {
+            "nodeOffset": 17848,
+            "contributions": [
+              1000,
+              1000,
+              0
+            ],
+            "rawFloats": [
+              1000.0,
+              1000.0,
+              1000.0
+            ],
+            "action": "call",
+            "boardCount": 0,
+            "observedDeductions": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "candidates": {
+              "zero": {
+                "matches": true,
+                "maxAbsoluteError": 0.0,
+                "candidateDeduction": 0
+              },
+              "4.3pct_cap2.2": {
+                "matches": false,
+                "maxAbsoluteError": 2.2,
+                "candidateDeduction": 2.2
+              },
+              "4.33pct_cap2.2": {
+                "matches": false,
+                "maxAbsoluteError": 2.2,
+                "candidateDeduction": 2.2
+              }
+            }
+          }
+        }
+      },
+      "rootFooterReciprocalCandidate": 700.0000074971468
+    },
+    "no-rake-100": {
+      "counts": {
+        "records": 168062,
+        "cacheBlocks": 2660,
+        "cacheNonfinite": 0,
+        "cacheRawAbsAboveSourceStack": 8492,
+        "cacheFooterScaledAbsAboveSourceStack": 1,
+        "flopDecisionBlocks": 4158,
+        "reversedCardBlockedPositions": 907200,
+        "reversedCardBlockedNonzero": 0,
+        "naturalCardBlockedNonzero": 831936,
+        "handMajorReversedCardBlockedNonzero": 501550,
+        "actionMajorSumAbove65535": 0,
+        "actionMajorValidComboSumAbove65535": 0,
+        "actionMajorSumAbove65536": 0,
+        "actionMajorValidComboSumAbove65536": 0,
+        "handMajorSumAbove65535": 543373
+      },
+      "maxActionMajorExcess65535": 0,
+      "terminalAlgebraicHypotheses": {
+        "zero": {
+          "tested": 0,
+          "mismatches": 0,
+          "maxAbsoluteError": 0,
+          "firstMismatch": null
+        },
+        "4.3pct_cap2.2": {
+          "tested": 0,
+          "mismatches": 0,
+          "maxAbsoluteError": 0,
+          "firstMismatch": null
+        },
+        "4.33pct_cap2.2": {
+          "tested": 0,
+          "mismatches": 0,
+          "maxAbsoluteError": 0,
+          "firstMismatch": null
+        }
+      },
+      "rootFooterReciprocalCandidate": 355.99999635294085
+    },
+    "rake-100": {
+      "counts": {
+        "records": 159782,
+        "terminalExtraBlocks": 3898,
+        "cacheBlocks": 2526,
+        "cacheNonfinite": 0,
+        "cacheRawAbsAboveSourceStack": 5985,
+        "cacheFooterScaledAbsAboveSourceStack": 0,
+        "flopDecisionBlocks": 3876,
+        "reversedCardBlockedPositions": 856800,
+        "reversedCardBlockedNonzero": 0,
+        "naturalCardBlockedNonzero": 789768,
+        "handMajorReversedCardBlockedNonzero": 483327,
+        "actionMajorSumAbove65535": 0,
+        "actionMajorValidComboSumAbove65535": 0,
+        "actionMajorSumAbove65536": 0,
+        "actionMajorValidComboSumAbove65536": 0,
+        "handMajorSumAbove65535": 530858
+      },
+      "maxActionMajorExcess65535": 0,
+      "terminalAlgebraicHypotheses": {
+        "zero": {
+          "tested": 3898,
+          "mismatches": 3882,
+          "maxAbsoluteError": 2.20001220703125,
+          "firstMismatch": {
+            "nodeOffset": 18114,
+            "contributions": [
+              1000,
+              1000,
+              0
+            ],
+            "rawFloats": [
+              997.7999877929688,
+              997.7999877929688,
+              997.7999877929688
+            ],
+            "action": "call",
+            "boardCount": 0,
+            "observedDeductions": [
+              2.20001220703125,
+              2.20001220703125,
+              2.20001220703125
+            ],
+            "candidates": {
+              "zero": {
+                "matches": false,
+                "maxAbsoluteError": 2.20001220703125,
+                "candidateDeduction": 0
+              },
+              "4.3pct_cap2.2": {
+                "matches": true,
+                "maxAbsoluteError": 1.2207031249822364e-05,
+                "candidateDeduction": 2.2
+              },
+              "4.33pct_cap2.2": {
+                "matches": true,
+                "maxAbsoluteError": 1.2207031249822364e-05,
+                "candidateDeduction": 2.2
+              }
+            }
+          }
+        },
+        "4.3pct_cap2.2": {
+          "tested": 3898,
+          "mismatches": 340,
+          "maxAbsoluteError": 0.015000915527343839,
+          "firstMismatch": {
+            "nodeOffset": 38574622,
+            "contributions": [
+              25,
+              50,
+              0
+            ],
+            "rawFloats": [
+              47.834999084472656,
+              22.834999084472656,
+              22.834999084472656
+            ],
+            "action": "fold",
+            "boardCount": 3,
+            "observedDeductions": [
+              2.1650009155273438,
+              2.1650009155273438,
+              2.1650009155273438
+            ],
+            "candidates": {
+              "zero": {
+                "matches": false,
+                "maxAbsoluteError": 2.1650009155273438,
+                "candidateDeduction": 0
+              },
+              "4.3pct_cap2.2": {
+                "matches": false,
+                "maxAbsoluteError": 0.015000915527343839,
+                "candidateDeduction": 2.15
+              },
+              "4.33pct_cap2.2": {
+                "matches": true,
+                "maxAbsoluteError": 9.155273437144729e-07,
+                "candidateDeduction": 2.165
+              }
+            }
+          }
+        },
+        "4.33pct_cap2.2": {
+          "tested": 3898,
+          "mismatches": 0,
+          "maxAbsoluteError": 1.2207031249822364e-05,
+          "firstMismatch": null
+        }
+      },
+      "rootFooterReciprocalCandidate": 660.0000208988793
+    }
+  },
+  "codeSha256": {
+    "research/pio_cfr/__init__.py": "9274123488a9c5d896254dd7c0c9a7b3fb030fcf44e9cdc5ea56fa7c03abb69c",
+    "research/pio_cfr/__main__.py": "e8700c96b804bc43c2865fca56044de91b73cfec868af83d75ca479bae711b99",
+    "research/pio_cfr/catalog.py": "a3a8183a33b7b01da07f4af9f33a1c016a76073e9af309da86212707ae9a8718",
+    "research/pio_cfr/legacy.py": "e9e3dcc91c9e8b13fa3923bf8d1e8f4262aff865476e9682ea7f14dddc726aa5",
+    "research/pio_cfr/probe.py": "d7c577e51aba18346327122b20325002685a619b526d395d552095dc5b345c3c",
+    "research/pio_cfr/reconstruct.py": "71c9f9118e13759f50c013ab8b6cd63b4fcb0616d04e13440a220ebed7bd6b39",
+    "research/pio_cfr/rules_gate.py": "7c7399d533effc9cecdf96efe847ff611cb7f205513aa23b16bbaf248b26fd45",
+    "tests/pio_cfr/test_catalog.py": "c285ecaa15a8a56766a1ab64b38d18cc432e5f77cee26792872764fe5b9b42a3",
+    "tests/pio_cfr/test_cli.py": "07b6291ff4ad55a9da5700e6711db0b36d97fe06c2d4204b28b7e068637096bf",
+    "tests/pio_cfr/test_legacy.py": "352e92a62b781a8f2bb5690a0051b69b1613bb6987e1892f4cfa9e88befe0d94",
+    "tests/pio_cfr/test_probe.py": "1a1b56c8ed795e6b573722115ec27b79f968816117120d58a02b86ffa79064a6",
+    "tests/pio_cfr/test_reconstruct.py": "195482835967557a55cf4a7f29f110eb00c68e73fd512ad053f7a000fa361ee2"
+  },
+  "strategySemanticsCertified": false,
+  "actionEVExported": false,
+  "omittedStrategyFilledWithZeros": false,
+  "productBotSolverChanged": false,
+  "checksNotRun": [
+    "whole12CFRbodyparse",
+    "independentUPItreeverification",
+    "fullpostflopPokerKitreplay",
+    "strategystrengthorconvergence",
+    "applicationintegrationbecauseisolatedresearchonly"
+  ],
+  "blockingEvidenceNeeded": [
+    "same-source169orderingandstrategyvectors",
+    "SingleOpenfour-actionnodeindependentread",
+    "same-nodecacheEVrakeandsavingconfiguration",
+    "fullsaveforomittedturnriverstrategy"
+  ],
+  "localEvidenceDirectory": ".data/reference-candidates/pio-format-20261201"
+}
