@@ -1,0 +1,417 @@
+{
+  "date": "2026-12-01",
+  "status": "diagnostic-completed-policy-unverified",
+  "baseCommit": "51b14b9",
+  "sourceFiles": 17,
+  "preflopDecisions": 270,
+  "hypotheses": 18,
+  "noRakeTerminalCases": 38,
+  "casesWithPositiveRegretLower": 38,
+  "positiveReachRowsWithPositiveRegretLower": 6402,
+  "maximumSingleNodeRootGainBBLowerApproximate": 0.00012126711622537968,
+  "finiteHypotheses": [
+    {
+      "comparedCases": 38,
+      "medianConditionalRegretBB": 0.035559588980875176,
+      "maximumConditionalRegretBB": 0.21713450999494494,
+      "maximumSingleNodeRootGainBB": 0.00012167125531444513,
+      "id": "baseline",
+      "invalidSources": 0
+    },
+    {
+      "comparedCases": 38,
+      "medianConditionalRegretBB": 0.0358488795859048,
+      "maximumConditionalRegretBB": 0.21736392132949783,
+      "maximumSingleNodeRootGainBB": 0.00012179237198455927,
+      "id": "denominator-65536",
+      "invalidSources": 0
+    },
+    {
+      "comparedCases": 0,
+      "medianConditionalRegretBB": null,
+      "maximumConditionalRegretBB": null,
+      "maximumSingleNodeRootGainBB": null,
+      "id": "hand-major",
+      "invalidSources": 17
+    },
+    {
+      "comparedCases": 0,
+      "medianConditionalRegretBB": null,
+      "maximumConditionalRegretBB": null,
+      "maximumSingleNodeRootGainBB": null,
+      "id": "big-endian",
+      "invalidSources": 17
+    },
+    {
+      "comparedCases": 0,
+      "medianConditionalRegretBB": null,
+      "maximumConditionalRegretBB": null,
+      "maximumSingleNodeRootGainBB": null,
+      "id": "ieee-half",
+      "invalidSources": 17
+    },
+    {
+      "comparedCases": 38,
+      "medianConditionalRegretBB": 0.47667216923049743,
+      "maximumConditionalRegretBB": 141.19790045169316,
+      "maximumSingleNodeRootGainBB": 0.18174665887564592,
+      "id": "residual-first",
+      "invalidSources": 0
+    },
+    {
+      "comparedCases": 38,
+      "medianConditionalRegretBB": 30.002182409222804,
+      "maximumConditionalRegretBB": 110.10225121849233,
+      "maximumSingleNodeRootGainBB": 0.04736601755256782,
+      "id": "residual-before-last",
+      "invalidSources": 0
+    },
+    {
+      "comparedCases": 38,
+      "medianConditionalRegretBB": 16.323022501682615,
+      "maximumConditionalRegretBB": 37.93782537846426,
+      "maximumSingleNodeRootGainBB": 0.68763436092232,
+      "id": "reverse-stored",
+      "invalidSources": 0
+    },
+    {
+      "comparedCases": 38,
+      "medianConditionalRegretBB": 0.9031420203023885,
+      "maximumConditionalRegretBB": 122.81162768264998,
+      "maximumSingleNodeRootGainBB": 0.22977351273844548,
+      "id": "reverse-actions",
+      "invalidSources": 0
+    },
+    {
+      "comparedCases": 38,
+      "medianConditionalRegretBB": 0.31725265719755275,
+      "maximumConditionalRegretBB": 0.9851823019703696,
+      "maximumSingleNodeRootGainBB": 0.0013167986588410864,
+      "id": "order:current-UPI-so-flipped",
+      "invalidSources": 0
+    },
+    {
+      "comparedCases": 38,
+      "medianConditionalRegretBB": 0.1353307250317768,
+      "maximumConditionalRegretBB": 0.8990004039872881,
+      "maximumSingleNodeRootGainBB": 0.0008839134943723585,
+      "id": "order:shell-descending-so",
+      "invalidSources": 0
+    },
+    {
+      "comparedCases": 38,
+      "medianConditionalRegretBB": 0.14739871162162543,
+      "maximumConditionalRegretBB": 1.1313557676753854,
+      "maximumSingleNodeRootGainBB": 0.00023617862012902655,
+      "id": "order:shell-descending-os",
+      "invalidSources": 0
+    },
+    {
+      "comparedCases": 38,
+      "medianConditionalRegretBB": 4.459828002889222,
+      "maximumConditionalRegretBB": 10.041001982348082,
+      "maximumSingleNodeRootGainBB": 0.019754022860050173,
+      "id": "order:grid-descending-upper-s",
+      "invalidSources": 0
+    },
+    {
+      "comparedCases": 38,
+      "medianConditionalRegretBB": 3.2092790021934707,
+      "maximumConditionalRegretBB": 7.494159178972156,
+      "maximumSingleNodeRootGainBB": 0.029617567413589452,
+      "id": "order:grid-descending-upper-o",
+      "invalidSources": 0
+    },
+    {
+      "comparedCases": 38,
+      "medianConditionalRegretBB": 13.404107159497215,
+      "maximumConditionalRegretBB": 31.744255244644016,
+      "maximumSingleNodeRootGainBB": 0.04719608827279529,
+      "id": "order:shell-ascending-so",
+      "invalidSources": 0
+    },
+    {
+      "comparedCases": 38,
+      "medianConditionalRegretBB": 13.431047548688998,
+      "maximumConditionalRegretBB": 30.370107013199068,
+      "maximumSingleNodeRootGainBB": 0.04706206863344982,
+      "id": "order:shell-ascending-os",
+      "invalidSources": 0
+    },
+    {
+      "comparedCases": 38,
+      "medianConditionalRegretBB": 19.372027767895688,
+      "maximumConditionalRegretBB": 48.28704929198268,
+      "maximumSingleNodeRootGainBB": 0.04299685144446748,
+      "id": "order:grid-ascending-upper-s",
+      "invalidSources": 0
+    },
+    {
+      "comparedCases": 38,
+      "medianConditionalRegretBB": 17.42808715068869,
+      "maximumConditionalRegretBB": 46.14820438467931,
+      "maximumSingleNodeRootGainBB": 0.13177914205837318,
+      "id": "order:grid-ascending-upper-o",
+      "invalidSources": 0
+    }
+  ],
+  "cachePrefixBalance": {
+    "schema": "riverline-cache-prefix-balance/1",
+    "totalPreflopCaches": 174,
+    "noRakeCaches": 101,
+    "rakeCachesWithheldFromZeroSum": 73,
+    "prefixLength": 169,
+    "onDiskPlaneLength": 1326,
+    "totalUnusedTailNonzero": 0,
+    "noRakeZeroInsideOneCodeEnvelope": 101,
+    "noRakeNontrivialCaches": 101,
+    "noRakeTrivialZeroMagnitudeCaches": 0,
+    "noRakeNontrivialZeroInsideEnvelope": 101,
+    "maximumNoRakeRelativeBalance": 1.6237971498936152e-05,
+    "interpretation": "label-agnostic conservation supports a range-weighted aggregate interpretation; planes remain opaque",
+    "sourceClassOrderCertified": false,
+    "sourceFrequencyCertified": false,
+    "actionEVRecovered": false,
+    "codecSensitivity": [
+      {
+        "hypothesis": "baseline",
+        "comparedCaches": 101,
+        "invalidSources": [],
+        "maximumRelativeBalance": 1.6237971498936152e-05,
+        "medianRelativeBalance": 3.768578033495016e-06
+      },
+      {
+        "hypothesis": "denominator-65536",
+        "comparedCaches": 101,
+        "invalidSources": [],
+        "maximumRelativeBalance": 2.121916923092223e-05,
+        "medianRelativeBalance": 4.557424334967905e-06
+      },
+      {
+        "hypothesis": "hand-major",
+        "comparedCaches": 0,
+        "invalidSources": [
+          {
+            "source": "100bb_25x_Limp.cfr",
+            "reason": "point probabilities outside simplex"
+          },
+          {
+            "source": "100bb_25x_ONLY_HU.cfr",
+            "reason": "point probabilities outside simplex"
+          },
+          {
+            "source": "100bb_2x_ONLY_HU.cfr",
+            "reason": "point probabilities outside simplex"
+          },
+          {
+            "source": "100bb_3x_ONLY_HU.cfr",
+            "reason": "point probabilities outside simplex"
+          },
+          {
+            "source": "HU_25x_100_SingleOpen.cfr",
+            "reason": "point probabilities outside simplex"
+          },
+          {
+            "source": "HU_NoRake/100bb_HU.cfr",
+            "reason": "point probabilities outside simplex"
+          },
+          {
+            "source": "HU_NoRake/125bb_HU.cfr",
+            "reason": "point probabilities outside simplex"
+          },
+          {
+            "source": "HU_NoRake/150bb_HU.cfr",
+            "reason": "point probabilities outside simplex"
+          },
+          {
+            "source": "HU_NoRake/175bb_HU.cfr",
+            "reason": "point probabilities outside simplex"
+          },
+          {
+            "source": "HU_NoRake/200bb_HU.cfr",
+            "reason": "point probabilities outside simplex"
+          },
+          {
+            "source": "HU_NoRake/87bb_HU.cfr",
+            "reason": "point probabilities outside simplex"
+          }
+        ],
+        "maximumRelativeBalance": null,
+        "medianRelativeBalance": null
+      },
+      {
+        "hypothesis": "big-endian",
+        "comparedCaches": 0,
+        "invalidSources": [
+          {
+            "source": "100bb_25x_Limp.cfr",
+            "reason": "point probabilities outside simplex"
+          },
+          {
+            "source": "100bb_25x_ONLY_HU.cfr",
+            "reason": "point probabilities outside simplex"
+          },
+          {
+            "source": "100bb_2x_ONLY_HU.cfr",
+            "reason": "point probabilities outside simplex"
+          },
+          {
+            "source": "100bb_3x_ONLY_HU.cfr",
+            "reason": "point probabilities outside simplex"
+          },
+          {
+            "source": "HU_25x_100_SingleOpen.cfr",
+            "reason": "point probabilities outside simplex"
+          },
+          {
+            "source": "HU_NoRake/100bb_HU.cfr",
+            "reason": "point probabilities outside simplex"
+          },
+          {
+            "source": "HU_NoRake/125bb_HU.cfr",
+            "reason": "point probabilities outside simplex"
+          },
+          {
+            "source": "HU_NoRake/150bb_HU.cfr",
+            "reason": "point probabilities outside simplex"
+          },
+          {
+            "source": "HU_NoRake/175bb_HU.cfr",
+            "reason": "point probabilities outside simplex"
+          },
+          {
+            "source": "HU_NoRake/200bb_HU.cfr",
+            "reason": "point probabilities outside simplex"
+          },
+          {
+            "source": "HU_NoRake/87bb_HU.cfr",
+            "reason": "point probabilities outside simplex"
+          }
+        ],
+        "maximumRelativeBalance": null,
+        "medianRelativeBalance": null
+      },
+      {
+        "hypothesis": "ieee-half",
+        "comparedCaches": 0,
+        "invalidSources": [
+          {
+            "source": "100bb_25x_Limp.cfr",
+            "reason": "half-float value outside probability domain"
+          },
+          {
+            "source": "100bb_25x_ONLY_HU.cfr",
+            "reason": "half-float value outside probability domain"
+          },
+          {
+            "source": "100bb_2x_ONLY_HU.cfr",
+            "reason": "half-float value outside probability domain"
+          },
+          {
+            "source": "100bb_3x_ONLY_HU.cfr",
+            "reason": "half-float value outside probability domain"
+          },
+          {
+            "source": "HU_25x_100_SingleOpen.cfr",
+            "reason": "half-float value outside probability domain"
+          },
+          {
+            "source": "HU_NoRake/100bb_HU.cfr",
+            "reason": "half-float value outside probability domain"
+          },
+          {
+            "source": "HU_NoRake/125bb_HU.cfr",
+            "reason": "half-float value outside probability domain"
+          },
+          {
+            "source": "HU_NoRake/150bb_HU.cfr",
+            "reason": "half-float value outside probability domain"
+          },
+          {
+            "source": "HU_NoRake/175bb_HU.cfr",
+            "reason": "half-float value outside probability domain"
+          },
+          {
+            "source": "HU_NoRake/200bb_HU.cfr",
+            "reason": "half-float value outside probability domain"
+          },
+          {
+            "source": "HU_NoRake/87bb_HU.cfr",
+            "reason": "half-float value outside probability domain"
+          }
+        ],
+        "maximumRelativeBalance": null,
+        "medianRelativeBalance": null
+      },
+      {
+        "hypothesis": "residual-first",
+        "comparedCaches": 101,
+        "invalidSources": [],
+        "maximumRelativeBalance": 0.999999999682309,
+        "medianRelativeBalance": 0.9997327851127019
+      },
+      {
+        "hypothesis": "residual-before-last",
+        "comparedCaches": 101,
+        "invalidSources": [],
+        "maximumRelativeBalance": 0.9999092021736913,
+        "medianRelativeBalance": 0.4681398846911583
+      },
+      {
+        "hypothesis": "reverse-stored",
+        "comparedCaches": 101,
+        "invalidSources": [],
+        "maximumRelativeBalance": 0.9998149838842455,
+        "medianRelativeBalance": 0.7688785100159854
+      },
+      {
+        "hypothesis": "reverse-actions",
+        "comparedCaches": 101,
+        "invalidSources": [],
+        "maximumRelativeBalance": 0.999999999682309,
+        "medianRelativeBalance": 0.9997867909099791
+      }
+    ]
+  },
+  "tests": [
+    {
+      "command": "python -m unittest discover -s tests/pio_cfr -q",
+      "result": "81 passed before cache summary refinement"
+    },
+    {
+      "command": "python -m unittest discover -s tests/pio_cfr -p test_cache_balance.py -q",
+      "result": "3 affected tests passed after summary refinement; other 78 unchanged"
+    }
+  ],
+  "realChecks": [
+    "17 source identities and fresh complete structural traversal",
+    "raw cache evidence unchanged on affected recheck",
+    "38 exact nominal regrets equal sealed terminal cases",
+    "v1/v2 quantization evidence identical after gzip decompression",
+    "original terminal bundle seal unchanged"
+  ],
+  "codeSha256": {
+    "research/pio_cfr/frequency_audit.py": "dfb6c42117da828b606e205d3bf87556e47646f5f0f8096a403ec2633f2f5492",
+    "research/pio_cfr/cache_balance.py": "6b2f172098dca70de6abc49023cbc72f5d3b9e2e2f4a1c2d2d2fc1c439347621",
+    "research/pio_cfr/exact_equity.py": "905ac1775883549aca33e376eaf99ac1f4450a6721013957d3475c11d6418e88",
+    "research/pio_cfr/legacy.py": "e9e3dcc91c9e8b13fa3923bf8d1e8f4262aff865476e9682ea7f14dddc726aa5",
+    "research/pio_cfr/recovery.py": "4c58e026db189b6fd25bb49ad4cbcf6031bb41a76ec6db1d00648bab7ee9755e",
+    "research/pio_cfr/reconstruct.py": "71c9f9118e13759f50c013ab8b6cd63b4fcb0616d04e13440a220ebed7bd6b39",
+    "research/pio_cfr/edge_dataset.py": "73c53f3313885464fa83d926486b51547d317f0b729a44c9fa73b139e544d395",
+    "tests/pio_cfr/test_frequency_audit.py": "87ccd663ebc0e132b4c69ab719b9c44e022818aecb0b44d56e5908e9aabd06e1",
+    "tests/pio_cfr/test_cache_balance.py": "6b95ef9a812b5c2b77e2ffb020c62a78241423880a47d21b3eb84aa8863dd0b4"
+  },
+  "sourceFrequencyCertified": false,
+  "sourceEquilibriumCertified": false,
+  "actionEVRecovered": false,
+  "admittedToProduct": false,
+  "doNotSumNodeRegrets": true,
+  "archive": {
+    "path": ".data/reference-candidates/pio-independent-20261201/pio-frequency-evidence-v2.zip",
+    "bytes": 1650890,
+    "sha256": "f8e33243199581d0416c52f26c1c11acb0c651b1048fd4ba266a69bc1896e2f4",
+    "sealedFiles": 10,
+    "restoration": "passed"
+  },
+  "packetManifestSha256": "07b8839f8c29bd8b78d9a1a010dcf57dd67fd625dfc416dfae3ae901e253de94"
+}

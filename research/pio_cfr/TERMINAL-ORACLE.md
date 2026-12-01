@@ -2,6 +2,8 @@
 
 本轮接受的是**给定明确范围假设后的精确终态数值**，不是原CFR策略频率或整体GTO。最后一级跟全下/弃牌无需重建省略街策略，因此可以先独立验收这一层。原Bot、Solver、正式策略库和组件锁均未改。
 
+后续[频率解释核验](FREQUENCY-AUDIT.md)增加了有限候选、量化区间和翻前缓存守恒证据，但没有升级本包的原始策略资格。已封存包中的说明保留其生成时版本。
+
 本机数据目录：`.data/reference-candidates/pio-independent-20261201/qualified-terminal-v1/`。交付压缩包为同级 `pio-terminal-oracle-v1.zip`，数据不入Git。
 
 | 数据/验收轴 | 当前结果 |
