@@ -1,0 +1,46 @@
+// Exact flop-to-river counts for one hero against all disjoint villains.
+// Fixed, unmodified upstream modules retain AGPL-3.0-or-later.
+#[path = "@UPSTREAM@/hand_table.rs"] mod hand_table;
+#[path = "@UPSTREAM@/hand.rs"] mod hand;
+use hand::Hand;
+use std::io::{self, BufRead};
+
+fn main() {
+    for line in io::stdin().lock().lines() {
+        let line = line.unwrap();
+        let fields: Vec<&str> = line.split_whitespace().collect();
+        assert_eq!(fields.len(), 6);
+        let ids: Vec<usize> = fields[1..].iter().map(|v| v.parse().unwrap()).collect();
+        assert!(ids.iter().all(|&c| c < 52));
+        assert_eq!(ids.iter().copied().collect::<std::collections::HashSet<_>>().len(), 5);
+        let board = Hand::new().add_card(ids[0]).add_card(ids[1]).add_card(ids[2]);
+        let hero = board.add_card(ids[3]).add_card(ids[4]);
+        let live: Vec<usize> = (0..52).filter(|c| !ids.contains(c)).collect();
+        let mut hero_scores = [0u16; 52*52];
+        for (i, &a) in live.iter().enumerate() {
+            for &b in &live[..i] { hero_scores[a*52+b] = hero.add_card(a).add_card(b).evaluate(); }
+        }
+        let mut results = Vec::with_capacity(1326);
+        for a in 0..52 {
+            for b in 0..a {
+                if ids.contains(&a) || ids.contains(&b) { results.push(-1i32); continue; }
+                let villain = board.add_card(a).add_card(b);
+                let remaining: Vec<usize> = live.iter().copied().filter(|&c| c != a && c != b).collect();
+                let mut twice_wins = 0;
+                let mut count = 0;
+                for (i, &turn) in remaining.iter().enumerate() {
+                    let v = villain.add_card(turn);
+                    for &river in &remaining[..i] {
+                        let hh = hero_scores[turn*52+river];
+                        let vv = v.add_card(river).evaluate();
+                        twice_wins += if hh > vv {2} else if hh == vv {1} else {0};
+                        count += 1;
+                    }
+                }
+                assert_eq!(count, 990);
+                results.push(twice_wins);
+            }
+        }
+        println!("{{\"tag\":\"{}\",\"twiceWins\":{:?},\"boardsPerCompatibleVillain\":990}}", fields[0], results);
+    }
+}

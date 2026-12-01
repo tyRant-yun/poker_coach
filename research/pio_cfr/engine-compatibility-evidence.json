@@ -1,0 +1,213 @@
+{
+  "date": "2026-12-01",
+  "goalStatus": "active",
+  "objective": "搞清楚cfr文件格式对应的具体内容 让我们的solver打开它就像使用了piosolver engine一样",
+  "baseCommit": "d7689bd",
+  "enumeration": {
+    "jobs": 1270,
+    "compatibleVillainsPerJob": 1081,
+    "runoutsPerVillain": 990,
+    "actualComparisons": 1359141300,
+    "seconds": 85.6664638000002,
+    "independentPythonChecks": 3
+  },
+  "microtree": {
+    "version": "3.12.2.1",
+    "build": "0166ea58",
+    "callPayoffs": {
+      "OOP": "380 -200 90",
+      "IP": "380 -200 90"
+    },
+    "independentEquityChecks": [
+      {
+        "hero": "AsAd",
+        "exactEquity": "9/10",
+        "exactEV": "322",
+        "exactEVApproximate": 322.0,
+        "engineResponses": [
+          {
+            "requestedCall": 0.25,
+            "EV": 322.003632,
+            "absoluteError": 0.003631999999981872
+          },
+          {
+            "requestedCall": 0.75,
+            "EV": 321.998413,
+            "absoluteError": 0.0015869999999722495
+          }
+        ]
+      },
+      {
+        "hero": "7d7c",
+        "exactEquity": "83/990",
+        "exactEV": "-14986/99",
+        "exactEVApproximate": -151.37373737373738,
+        "engineResponses": [
+          {
+            "requestedCall": 0.25,
+            "EV": -151.373734,
+            "absoluteError": 3.373737371248353e-06
+          },
+          {
+            "requestedCall": 0.75,
+            "EV": -151.373688,
+            "absoluteError": 4.9373737397218065e-05
+          }
+        ]
+      }
+    ],
+    "zeroMassNonfiniteTokensPreserved": true,
+    "CfrLoadAttempted": false,
+    "goAttempted": false
+  },
+  "affineHypothesis": {
+    "model": "storedPrefix = k*(T+a*C+b*S)",
+    "coefficients": [
+      0.00041090003640625416,
+      0.00042045315276359533,
+      0.000672156806729259
+    ],
+    "k": 0.00041090003640625416,
+    "a": 1.0232492468019547,
+    "b": 1.6358158850701632,
+    "trainAAKKCoefficients": [
+      0.00041224500580639757,
+      0.00041487307044578734,
+      0.001208374379757242
+    ],
+    "holdoutClass": "QQ",
+    "rank": 3,
+    "singularValues": [
+      67607635.47805531,
+      3319624.6473792335,
+      52901.13645261429
+    ],
+    "rows": [
+      {
+        "hero": 0,
+        "handClass": "AA",
+        "T": 11053503.298813285,
+        "C": 3626540.623177889,
+        "S": 8492.29989491842,
+        "storedPrefix": 6104.14892578125,
+        "fittedPrefix": 6072.383503718583,
+        "trainAAKKPrediction": 6071.567452652742,
+        "residual": -31.765422062667312,
+        "trainAAKKResidual": -32.58147312850815
+      },
+      {
+        "hero": 0,
+        "handClass": "KK",
+        "T": 8906718.417627668,
+        "C": 470569.0643454325,
+        "S": 5410.384920232664,
+        "storedPrefix": 3873.975830078125,
+        "fittedPrefix": 3861.2597958116753,
+        "trainAAKKPrediction": 3873.514388894891,
+        "residual": -12.716034266449697,
+        "trainAAKKResidual": -0.4614411832340011
+      },
+      {
+        "hero": 0,
+        "handClass": "QQ",
+        "T": 5688878.223906844,
+        "C": 1378778.1566120922,
+        "S": 9889.40998403359,
+        "storedPrefix": 2946.11328125,
+        "fittedPrefix": 2923.9191264585056,
+        "trainAAKKPrediction": 2929.1796733992287,
+        "residual": -22.194154791494384,
+        "trainAAKKResidual": -16.933607850771295
+      },
+      {
+        "hero": 1,
+        "handClass": "AA",
+        "T": 60018107.55567236,
+        "C": 12219710.693025915,
+        "S": -27987.233875830465,
+        "storedPrefix": 29765.625,
+        "fittedPrefix": 29780.446656650856,
+        "trainAAKKPrediction": 29777.9749365762,
+        "residual": 14.821656650856312,
+        "trainAAKKResidual": 12.34993657619998
+      },
+      {
+        "hero": 1,
+        "handClass": "KK",
+        "T": 23080675.429903932,
+        "C": 1992163.7880473863,
+        "S": -38256.23283132342,
+        "storedPrefix": 10311.4931640625,
+        "fittedPrefix": 10295.747732637059,
+        "trainAAKKPrediction": 10295.160432575056,
+        "residual": -15.745431425440984,
+        "trainAAKKResidual": -16.332731487444107
+      },
+      {
+        "hero": 1,
+        "handClass": "QQ",
+        "T": -6666252.16143109,
+        "C": -210301.1329915147,
+        "S": -38301.70756995822,
+        "storedPrefix": -2843.656494140625,
+        "fittedPrefix": -2853.3297836738448,
+        "trainAAKKPrediction": -2881.660239886979,
+        "residual": -9.673289533219759,
+        "trainAAKKResidual": -38.00374574635407
+      }
+    ],
+    "status": "unverified-affine-cache-hypothesis",
+    "valueSemanticsCertified": false,
+    "interpretation": "a fitted map is diagnostic only; chance normalization and cache/strategy versions remain hypotheses",
+    "source": "100bb_25x_Limp.cfr",
+    "sourceSha256": "2ee5511cefb6fd95023a569aaec25b8abc54095c3ecbf96238665dd6619f1e57",
+    "rootFooterFloat": 0.002754820976406336,
+    "flopWeightSum": 3069.730004787445,
+    "enumeratedJobs": 1270,
+    "runouts": 1359141300
+  },
+  "completionAudit": [
+    {
+      "requirement": "源结构/行动/组合/策略读取",
+      "state": "partial",
+      "evidence": "17 source structural recovery;741 code pairs; codec/169 mapping not uniquely certified"
+    },
+    {
+      "requirement": "范围/价值/单位/原点/质量",
+      "state": "incomplete",
+      "evidence": "UPI origin anchored; source disk cache affine holdout residual remains"
+    },
+    {
+      "requirement": "省略续街重建",
+      "state": "missing",
+      "evidence": "official small-save mechanism needs re-solving; no compatible implementation"
+    },
+    {
+      "requirement": "Solver打开/查询后端并产品集成",
+      "state": "missing",
+      "evidence": "source audit285eebf: bincode reader only; native game accepts3-5 board; no CFR backend; no snapshot changed"
+    },
+    {
+      "requirement": "完整所需UPI/独立数值验收",
+      "state": "partial",
+      "evidence": "terminal microtree and raw runout enumeration only; other commands/source values unqualified"
+    }
+  ],
+  "tests": {
+    "command": "python -m unittest discover -s tests/pio_cfr -q",
+    "result": "99 passed"
+  },
+  "codeSha256": {
+    "research/pio_cfr/cache_anchor.py": "9cf15cf858ca3fb7e53d64b3a6a657bf2d449dab119f023e34532c49768f71b7",
+    "research/pio_cfr/flop_equity.rs.in": "3983c2967dcbf384b664ab0885c6ef1c1db3342b392167e18f21b8e683d22c4f",
+    "research/pio_cfr/upi.py": "8c44d3aaaad9ca075803c9162f16830869c42359995988910449ce64acdd62fd",
+    "tests/pio_cfr/test_cache_anchor.py": "a886768f50267e70877e7bacfb3854f5242a1291d0dd01cd7ac3bcfec196b321",
+    "tests/pio_cfr/test_upi_ev.py": "2f53a0932aad7a88291d2983674f48c760f8c9471b077e2e0ce2f9ef5e66b489"
+  },
+  "localPacket": ".data/reference-candidates/pio-engine-compatibility-20261201/evidence-v1",
+  "sealedFiles": 10,
+  "manifestSha256": "4c03d4bfff972eee51f37b0ea3ffc9b50f3da694fc288329fe1c07ff1ac1920a",
+  "sourceValueSemanticsCertified": false,
+  "sourceFrequencyCertified": false,
+  "admittedToProduct": false
+}

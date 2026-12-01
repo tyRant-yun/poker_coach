@@ -37,6 +37,8 @@ Pio两包独立解码已交付[终态数值验收记录](task-packs/pio-independ
 
 [手牌身份研究](task-packs/pio-hand-identity-2026-12-01.md)进一步用阻断指纹唯一定位741个1326列编码对，585列保留歧义；SB持AsAd的两源逐字节证据链及翻后联合加权诊断已交付，未升级正式策略资格。
 
+用户的[CFR引擎兼容持续目标](task-packs/pio-engine-compatibility-2026-12-01.md)保持active：真实Free微树已锚定公开EV/金额语义，旧源终态递推完成13.59亿次比较但缓存量纲尚未闭合；Solver来源后端与省略续街重建尚未实现。
+
 研究工作台三视图、固定组合侧栏及Bot翻牌/转牌局部EV已实现，原生/后端检查通过；浏览器最终复验受自动审批额度限制未执行，日常预览后端尚需重启。当前为开发基线，完整边界与待验收项见[本轮收尾记录](task-packs/review-workbench-postflop-2026-11-29.md)。
 
 复盘具体范围展开、花色频率弹窗与125%/150%/200%超池尺度已完成[本轮验收](task-packs/review-range-frequency-2026-11-29.md)；旧固定解保留，新增候选需重分析。

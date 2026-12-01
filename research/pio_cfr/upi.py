@@ -148,6 +148,33 @@ def parse_vectors(raw, count):
     return rows
 
 
+def parse_ev(raw, hands=1326):
+    """UPI conditional EV + matchups; zero-quality rows stay unavailable.
+
+    Real Pio can return nan/inf on zero-matchup rows. These raw tokens are
+    retained as evidence, while a nonfinite value on positive mass is invalid.
+    No unit or origin conversion is performed by this parser.
+    """
+    lines = [line.split() for line in raw.splitlines() if line.strip()]
+    if len(lines) != 2 or any(len(row) != hands for row in lines):
+        raise UpiError("expected EV and matchup vectors")
+    values, matchups, statuses = [], [], []
+    for token, mass_token in zip(*lines):
+        try:
+            value, mass = float(token), float(mass_token)
+        except ValueError as error:
+            raise UpiError("nonnumeric EV/matchup token") from error
+        if not math.isfinite(mass) or mass < 0:
+            raise UpiError("invalid matchup mass")
+        if mass and not math.isfinite(value):
+            raise UpiError("nonfinite EV on positive matchup mass")
+        values.append(value if mass else None)
+        matchups.append(mass)
+        statuses.append("available" if mass else "unavailable-zero-matchup-mass")
+    return dict(values=values, matchups=matchups, statuses=statuses,
+                rawEVTokens=lines[0], origin="unchanged engine output")
+
+
 def export_preflop(session, source, *, max_nodes=2048):
     source = Path(source)
     with source.open("rb") as stream:
