@@ -1,0 +1,245 @@
+{
+  "date": "2026-12-01",
+  "baseGitCommit": "1815591575631a6131b179b488d73857463aa1a8",
+  "status": "complete-local-recovery; independent-frequency-and-quality-blocked",
+  "profile": "fe7954d5-hu-micro/1",
+  "python": "3.14.3",
+  "sourceFiles": [
+    {
+      "identity": "100bb_25x_Limp.cfr",
+      "sha256": "2ee5511cefb6fd95023a569aaec25b8abc54095c3ecbf96238665dd6619f1e57",
+      "bytes": 78893454,
+      "nodes": 147923,
+      "rawU16Values": 7545837,
+      "cacheBlocks": 2457
+    },
+    {
+      "identity": "100bb_25x_ONLY_HU.cfr",
+      "sha256": "f94f39f94bdc490f3b0890ca9cc6709fc011e3ee6933a81d8ff8694efc74879a",
+      "bytes": 93083912,
+      "nodes": 51861,
+      "rawU16Values": 3057132,
+      "cacheBlocks": 3892
+    },
+    {
+      "identity": "100bb_2x_ONLY_HU.cfr",
+      "sha256": "b1242e6358cbb88496209e97115ed8d9488a6bd6865b7e2a9d9ae7d755f5e4cf",
+      "bytes": 93192776,
+      "nodes": 53373,
+      "rawU16Values": 3057132,
+      "cacheBlocks": 3892
+    },
+    {
+      "identity": "100bb_3x_ONLY_HU.cfr",
+      "sha256": "75f55e0899b53c7ca156479b8dcd282ddacf9203a7996037596ec607dab66c8e",
+      "bytes": 80651240,
+      "nodes": 44085,
+      "rawU16Values": 2484300,
+      "cacheBlocks": 3388
+    },
+    {
+      "identity": "HU_25x_100_SingleOpen.cfr",
+      "sha256": "a6547423ddeec336b2d973956b1b0d6a3108fb742dda1cbcf5683eb827dea2b7",
+      "bytes": 82722340,
+      "nodes": 138615,
+      "rawU16Values": 11378432,
+      "cacheBlocks": 2313
+    },
+    {
+      "identity": "HU_NoRake/100bb_HU.cfr",
+      "sha256": "64da6e054b9c4e29e2085e938b97749a52720691e0122711d2f28b2894112098",
+      "bytes": 85791438,
+      "nodes": 168062,
+      "rawU16Values": 8026915,
+      "cacheBlocks": 2660
+    },
+    {
+      "identity": "HU_NoRake/125bb_HU.cfr",
+      "sha256": "5257575697a5118573c30a0d45deb7c589838bf1c9fc4706524d1cd5f64295da",
+      "bytes": 299613602,
+      "nodes": 175733,
+      "rawU16Values": 9340617,
+      "cacheBlocks": 12556
+    },
+    {
+      "identity": "HU_NoRake/150bb_HU.cfr",
+      "sha256": "d9e1b455aa9f265ab03e1a05b6d0b2879a6ab395433152406d23be60ff07b72b",
+      "bytes": 331780122,
+      "nodes": 201020,
+      "rawU16Values": 9658519,
+      "cacheBlocks": 13943
+    },
+    {
+      "identity": "HU_NoRake/175bb_HU.cfr",
+      "sha256": "902860df9ca1aa04275e938ebe7ebc1cdf374cc91fc7522b3ece80298e86c6e3",
+      "bytes": 437441906,
+      "nodes": 265484,
+      "rawU16Values": 12835615,
+      "cacheBlocks": 18381
+    },
+    {
+      "identity": "HU_NoRake/200bb_HU.cfr",
+      "sha256": "301845d4ef39e971c93bb5bff9a0850dada7bc07978d1e3488f3d95cd8aa4277",
+      "bytes": 469878478,
+      "nodes": 286412,
+      "rawU16Values": 14142427,
+      "cacheBlocks": 19696
+    },
+    {
+      "identity": "HU_NoRake/87bb_HU.cfr",
+      "sha256": "8807d0215701f36e3f9f2f6911d112449e6345e2832545014943a26df6ef9b80",
+      "bytes": 242309274,
+      "nodes": 139355,
+      "rawU16Values": 7403305,
+      "cacheBlocks": 10178
+    },
+    {
+      "identity": "HU_Rake/HU_100bb_4.3Per_2.2Cap.cfr",
+      "sha256": "7644f98dd4e3468fc23214c38fc3672162ba2aba603deaa10ea9e275e4f1f246",
+      "bytes": 81393638,
+      "nodes": 159782,
+      "rawU16Values": 7579351,
+      "cacheBlocks": 2526
+    },
+    {
+      "identity": "HU_Rake/HU_125bb_4.33Per_2.2Cap.cfr",
+      "sha256": "f602639d40073c13cbc048a866e86ef0f3641c79825cd18c66c058842937ca30",
+      "bytes": 78643126,
+      "nodes": 161126,
+      "rawU16Values": 7239895,
+      "cacheBlocks": 2428
+    },
+    {
+      "identity": "HU_Rake/HU_150bb_4.33Per_2.2Cap.cfr",
+      "sha256": "2f097ff3649afdf2919b61ac8b4b247902971ed9cfa9178950deb1a7871a4af7",
+      "bytes": 101676358,
+      "nodes": 170840,
+      "rawU16Values": 9883315,
+      "cacheBlocks": 3205
+    },
+    {
+      "identity": "HU_Rake/HU_175bb_4.33Per_2.2Cap.cfr",
+      "sha256": "f9193e6bebd453b9bfe2bf39f2658efc12745832b3726aa1e18c3d6a7c093609",
+      "bytes": 99208202,
+      "nodes": 166319,
+      "rawU16Values": 9564061,
+      "cacheBlocks": 3141
+    },
+    {
+      "identity": "HU_Rake/HU_200bb_4.33Per_2.2Cap.cfr",
+      "sha256": "244f63786a5aec34754ffd4ed81e94a98324bb3d1bd9f861ee8ad0bb59d9f9cb",
+      "bytes": 131912674,
+      "nodes": 227333,
+      "rawU16Values": 12631801,
+      "cacheBlocks": 4165
+    },
+    {
+      "identity": "HU_Rake/HU_87bb_4.33Per_2.2Cap.cfr",
+      "sha256": "d60938602567790f5704842458bf980ab0011727ef38c2bed52226891d27fcc4",
+      "bytes": 74380502,
+      "nodes": 147734,
+      "rawU16Values": 6911047,
+      "cacheBlocks": 2304
+    }
+  ],
+  "totalNodes": 2705057,
+  "rawU16Values": 142739701,
+  "cacheBlocks": 111125,
+  "rawCacheFloat32Values": 589407000,
+  "countsByKindAndBoard": {
+    "4:0": 17,
+    "1:0": 133,
+    "0:0": 137,
+    "3:0": 336,
+    "2:0": 174,
+    "0:3": 41453,
+    "1:3": 37081,
+    "3:3": 74406,
+    "2:3": 45549,
+    "0:4": 139654,
+    "1:4": 128341,
+    "3:4": 254333,
+    "2:4": 145010,
+    "0:5": 395654,
+    "1:5": 362167,
+    "3:5": 1080612
+  },
+  "preflopDecisions": 270,
+  "preflopCandidateOverflowNodes": 0,
+  "preflopFrontiers": 174,
+  "rangeResearchScenarios": 174,
+  "allNewArchiveEntriesHaveFullCRCEvidence": true,
+  "newArchiveSha256": "2fb6933bd19bae22b760f4358b47823630c203b52babf788c422a31f23684452",
+  "rules": {
+    "files": 17,
+    "prefixes": 780,
+    "failures": 0
+  },
+  "numeric": {
+    "blockedPositionsChecked": 16137600,
+    "blockedStoredNonzero": 5,
+    "sumOverflow65535": 197550,
+    "nonfiniteCacheValues": 0,
+    "rakeTerminalBlocks": 27959,
+    "rakeTerminal433Mismatches": 0,
+    "aaAbovePoint3Percent": 19
+  },
+  "unitTests": {
+    "command": "python -m unittest discover -s tests/pio_cfr -v",
+    "run": 55,
+    "failures": 0
+  },
+  "upi": {
+    "realFreeGuardStatus": "unavailable-free-engine",
+    "guardedCommands": [
+      "set_end_string",
+      "show_version"
+    ],
+    "realReadableEngineExportTested": false,
+    "comparatorIndependentReferenceTested": false,
+    "fixturesOnlyVerifyTransportAndComparison": true,
+    "firstAdapterAttempt": "numeric show_version missed Free startup banner; one load_tree rejection preserved in free-export-capability.json; fixed with startup-banner guard and regression test"
+  },
+  "publicSources": [
+    "https://piofiles.com/piocloud/",
+    "https://piosolver.com/docs/upi/commands/",
+    "https://piosolver.com/docs/upi/solver_connection/",
+    "https://forumserver.twoplustwo.com/167/poker-software/piosolver-postflop-equilibrium-solver-holdem-1516187/index14.html",
+    "https://forumserver.twoplustwo.com/167/poker-software/piosolver-postflop-equilibrium-solver-holdem-1516187/index85.html",
+    "https://forumserver.twoplustwo.com/167/poker-software/piosolver-postflop-equilibrium-solver-holdem-1516187/index165.html"
+  ],
+  "publicSameConfigurationFrequencyComparison": "not performed; no matching independent vectors obtained",
+  "publicSampleBinaryDownload": "failed: local HTTP connection/timeout; connector rejects binary; no public sample verification claimed",
+  "strategySemanticsCertified": false,
+  "EVExported": false,
+  "productOrComponentsChanged": false,
+  "pushed": false,
+  "localEvidenceDirectory": ".data/reference-candidates/pio-usable-20261201",
+  "remainingGates": [
+    "same-source169and1326strategyvectors",
+    "SingleOpenfour-actioncodec",
+    "sourcequalityandconvergence",
+    "cacheEVandnormalization",
+    "omittedfuture-streetreconstruction"
+  ],
+  "codeSha256": {
+    "research/pio_cfr/__init__.py": "9274123488a9c5d896254dd7c0c9a7b3fb030fcf44e9cdc5ea56fa7c03abb69c",
+    "research/pio_cfr/__main__.py": "47a07b088fef19e0eccd0b3c7fa8f8ea86804241dd2c5fcb79f382ec36d8e46c",
+    "research/pio_cfr/catalog.py": "a3a8183a33b7b01da07f4af9f33a1c016a76073e9af309da86212707ae9a8718",
+    "research/pio_cfr/legacy.py": "e9e3dcc91c9e8b13fa3923bf8d1e8f4262aff865476e9682ea7f14dddc726aa5",
+    "research/pio_cfr/oracle.py": "d0d6f272c9a6affb1a3716c1d507255fd24cb2111c7c8ae34bdf55940da7d954",
+    "research/pio_cfr/probe.py": "d7c577e51aba18346327122b20325002685a619b526d395d552095dc5b345c3c",
+    "research/pio_cfr/reconstruct.py": "71c9f9118e13759f50c013ab8b6cd63b4fcb0616d04e13440a220ebed7bd6b39",
+    "research/pio_cfr/recovery.py": "4c58e026db189b6fd25bb49ad4cbcf6031bb41a76ec6db1d00648bab7ee9755e",
+    "research/pio_cfr/rules_gate.py": "7c7399d533effc9cecdf96efe847ff611cb7f205513aa23b16bbaf248b26fd45",
+    "research/pio_cfr/upi.py": "615b7e90e1496ac21edcdb3f46aa902318d2922c066039a0b3380af8ce51274c",
+    "tests/pio_cfr/test_catalog.py": "c285ecaa15a8a56766a1ab64b38d18cc432e5f77cee26792872764fe5b9b42a3",
+    "tests/pio_cfr/test_cli.py": "07b6291ff4ad55a9da5700e6711db0b36d97fe06c2d4204b28b7e068637096bf",
+    "tests/pio_cfr/test_legacy.py": "352e92a62b781a8f2bb5690a0051b69b1613bb6987e1892f4cfa9e88befe0d94",
+    "tests/pio_cfr/test_oracle.py": "6e4c0a6b4daf8db26cc2dec958d08331518fd55549b0082b75d42b882bcf93f7",
+    "tests/pio_cfr/test_probe.py": "1a1b56c8ed795e6b573722115ec27b79f968816117120d58a02b86ffa79064a6",
+    "tests/pio_cfr/test_reconstruct.py": "195482835967557a55cf4a7f29f110eb00c68e73fd512ad053f7a000fa361ee2",
+    "tests/pio_cfr/test_recovery.py": "2cd0c3ded1b40e1085fa9a162bb093a95ecdedac891a7f1d0ae00ee7fc2c9c8e",
+    "tests/pio_cfr/test_upi.py": "9907a585daf3a9e640b8b89fe78fd1de217b97ad96fb77594deafd0e0bcf90fa"
+  }
+}

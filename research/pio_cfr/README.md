@@ -1,6 +1,8 @@
 # Pio CFR 解码研究：已观察格式 profile 1
 
-本工具已按记录长度顺序读取两批 HU 数据中的9份完整样本，共1,189,468个节点；没有搜索疑似节点头来跨过未知区段。它可以复原所声明 profile 的树、公开行动、累计投入、栈和原始数值区间。**策略概率、169类牌序、缓存EV和源解质量仍未认证，不能作为完整扑克策略解码器。**
+当前已扩展到两包全部17份CFR，共2,705,057个节点、270个翻前决定和174个翻前出口；780个公开翻前路径通过独立规则回放。完整恢复接口、数据使用范围、Python UPI导出和独立对照见[开发使用说明](USAGE.md)，最新收据见[recovery-acceptance.json](recovery-acceptance.json)。下文保留首次9样本研究细节；旧[acceptance.json](acceptance.json)对应提交`1815591`的历史检查，不能当作当前工作树代码哈希。
+
+读取不搜索疑似节点头来跨过未知区段。可复原声明profile的树、公开行动、累计投入、栈和原始数值区间。**策略概率、169类牌序、缓存EV和源解质量仍未认证，不能作为完整扑克策略解码器。**
 
 任务与唯一验收记录见[任务包](../../docs/task-packs/pio-cfr-decoder-reconstruction-2026-12-01.md)。聚合证据见[acceptance.json](acceptance.json)。大文件、原始片段和详细收据保存在本机 `.data/reference-candidates/pio-format-20261201/`，不进入Git。旧原件和导出没有覆盖。
 

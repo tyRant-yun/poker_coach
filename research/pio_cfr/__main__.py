@@ -31,15 +31,63 @@ def main():
     probe.add_argument("path", type=Path)
     probe.add_argument("--hand-order-log", type=Path, required=True)
     probe.add_argument("--output", type=Path)
+    recover = commands.add_parser("recover", help="all nodes and source-backed raw data; unverified candidates")
+    recover.add_argument("path", type=Path)
+    recover.add_argument("--class-order-log", type=Path, required=True)
+    recover.add_argument("--output", type=Path, required=True, help="new directory; must not exist")
+    upi = commands.add_parser("upi-export", help="read-only real-engine preflop reference; no solve/rebuild")
+    upi.add_argument("path", type=Path)
+    upi.add_argument("--engine", type=Path, required=True)
+    upi.add_argument("--output", type=Path, required=True, help="new JSON; must not exist")
+    oracle = commands.add_parser("compare-upi", help="same-source frequency/order/range comparison")
+    oracle.add_argument("path", type=Path, help="recovered bundle directory")
+    oracle.add_argument("reference", type=Path, help="real UPI export JSON")
+    oracle.add_argument("--output", type=Path)
     args = parser.parse_args()
     try:
+        if args.command == "compare-upi" and args.output and args.output.resolve() in {
+                (args.path / name).resolve() for name in ("manifest.json", "preflop-candidates.json")}:
+            raise ValueError("output must not overwrite bundle inputs")
         if args.output and args.output.resolve() in {
                 p.resolve() for p in (args.path, getattr(args, "template", None),
-                                      getattr(args, "hand_order_log", None)) if p is not None}:
+                                      getattr(args, "hand_order_log", None), getattr(args, "reference", None)) if p is not None}:
             raise ValueError("output must not overwrite an input")
         if args.command == "catalog":
             from .catalog import scan_archive
             result = scan_archive(args.path)
+        elif args.command == "compare-upi":
+            from .oracle import compare_upi
+            manifest = json.loads((args.path / "manifest.json").read_text(encoding="utf-8"))
+            model = json.loads((args.path / "preflop-candidates.json").read_text(encoding="utf-8"))
+            reference = json.loads(args.reference.read_text(encoding="utf-8"))
+            result = compare_upi(manifest, model, reference)
+        elif args.command == "recover":
+            from .recovery import recover_file
+            blocks = args.class_order_log.read_text(encoding="utf-8").split("__RIVERLINE_END__")
+            if len(blocks) < 2:
+                raise ValueError("class order UPI log missing block1")
+            result = recover_file(args.path, args.output, blocks[1].split())
+            print(json.dumps(dict(output=str(args.output.resolve()), nodes=result["nodes"],
+                                  status=result["status"], strategySemanticsCertified=False)))
+            return 0
+        elif args.command == "upi-export":
+            from .upi import UpiError, UpiSession, export_preflop
+            if args.output.exists():
+                raise ValueError("UPI export output already exists")
+            session = None
+            try:
+                with UpiSession([str(args.engine.resolve())], cwd=args.engine.resolve().parent) as session:
+                    result = export_preflop(session, args.path)
+            except UpiError as error:
+                result = dict(status="upi-export-failed", error=str(error), strategySemanticsCertified=False)
+            result["transcript"] = session.transcript if session else []
+            with args.engine.open("rb") as engine:
+                result["engineSha256"] = hashlib.file_digest(engine, "sha256").hexdigest()
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            with args.output.open("x", encoding="utf-8") as output:
+                output.write(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
+            print(json.dumps(dict(output=str(args.output.resolve()), status=result["status"])))
+            return 0 if result["status"].startswith("exported-") else 2
         elif args.command == "probe-numerics":
             from .probe import probe_file
             blocks = args.hand_order_log.read_text(encoding="utf-8").split("__RIVERLINE_END__")
