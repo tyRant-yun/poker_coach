@@ -43,6 +43,23 @@ def main():
     oracle.add_argument("path", type=Path, help="recovered bundle directory")
     oracle.add_argument("reference", type=Path, help="real UPI export JSON")
     oracle.add_argument("--output", type=Path)
+    terminal = commands.add_parser("terminal-dataset", help="exact all-in regression data under explicit candidate-range assumptions")
+    terminal.add_argument("path", type=Path, help="full recovery receipt JSON")
+    terminal.add_argument("--table", type=Path, required=True)
+    terminal.add_argument("--class-order-log", type=Path, required=True)
+    terminal.add_argument("--hand-order-log", type=Path, required=True)
+    terminal.add_argument("--pio-evidence", type=Path, required=True)
+    terminal.add_argument("--enumeration-evidence", type=Path, required=True)
+    terminal.add_argument("--output", type=Path, required=True, help="new directory")
+    verify_terminal = commands.add_parser("verify-terminal", help="read-only exact terminal dataset qualification check")
+    verify_terminal.add_argument("path", type=Path)
+    verify_terminal.add_argument("--table", type=Path, required=True)
+    verify_terminal.add_argument("--class-order-log", type=Path, required=True)
+    verify_terminal.add_argument("--hand-order-log", type=Path, required=True)
+    verify_terminal.add_argument("--pio-evidence", type=Path, required=True)
+    verify_terminal.add_argument("--enumeration-evidence", type=Path, required=True)
+    verify_terminal.add_argument("--mixed-evidence", type=Path, required=True)
+    verify_terminal.set_defaults(output=None)
     args = parser.parse_args()
     try:
         if args.command == "compare-upi" and args.output and args.output.resolve() in {
@@ -52,6 +69,28 @@ def main():
                 p.resolve() for p in (args.path, getattr(args, "template", None),
                                       getattr(args, "hand_order_log", None), getattr(args, "reference", None)) if p is not None}:
             raise ValueError("output must not overwrite an input")
+        if args.command in ("terminal-dataset", "verify-terminal"):
+            from .exact_equity import EquityCounts
+            from .edge_dataset import build_dataset
+            classes = args.class_order_log.read_text(encoding="utf-8").split("__RIVERLINE_END__")[1].split()
+            hands = args.hand_order_log.read_text(encoding="utf-8").split("__RIVERLINE_END__")[2].split()
+            table = EquityCounts(args.table, classes, hands)
+            pio = json.loads(args.pio_evidence.read_text(encoding="utf-8"))
+            independent = json.loads(args.enumeration_evidence.read_text(encoding="utf-8"))
+            if args.command == "verify-terminal":
+                from .terminal_validation import qualify_dataset, verify_seal
+                verify_seal(args.path)
+                result = qualify_dataset(args.path, table, pio, independent,
+                                         json.loads(args.mixed_evidence.read_text(encoding="utf-8")), write=False)
+                print(json.dumps(dict(status=result["status"], cases=result["exactCases"],
+                                      handRows=result["exactHandRows"],
+                                      directMixedApiPassed=result["directMixedApiCasesPassedBothScales"],
+                                      directMixedApiTotal=result["directMixedApiCasesTotal"], sourceFrequencyCertified=False)))
+                return 0
+            result = build_dataset(args.path, table, args.output, pio, independent)
+            print(json.dumps(dict(output=str(args.output.resolve()), status=result["status"],
+                                  cases=result["cases"], handRows=result["handRows"], sourceFrequencyCertified=False)))
+            return 0
         if args.command == "catalog":
             from .catalog import scan_archive
             result = scan_archive(args.path)
@@ -123,7 +162,7 @@ def main():
                               "strategySemanticsCertified": False}, ensure_ascii=False))
         else:
             print(json.dumps(result, ensure_ascii=False, indent=2))
-    except (DecodeError, OSError, ValueError, ImportError, BadZipFile, KeyError, TypeError) as error:
+    except (DecodeError, OSError, ValueError, ImportError, BadZipFile, KeyError, TypeError, IndexError) as error:
         print(json.dumps({"ok": False, "error": str(error)}, ensure_ascii=False), file=sys.stderr)
         return 1
     return 1 if result.get("status") in ("failed", "mismatch") else 0

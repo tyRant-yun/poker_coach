@@ -1,0 +1,217 @@
+{
+  "date": "2026-12-01",
+  "status": "accepted-exact-model-oracle; source-policy-unverified",
+  "exactCases": 38,
+  "exactHandRows": 6422,
+  "reachableRows": 6403,
+  "counterfactualRows": 19,
+  "directApiCases": 31,
+  "directApiRows": 5239,
+  "directApiCasesTotal": 38,
+  "precisionWithheldCases": [
+    {
+      "source": "100bb_25x_ONLY_HU.cfr",
+      "path": "0.0.0.0.0",
+      "reason": "direct-mixed-api-precision-gate",
+      "errors": [
+        {
+          "scale": "original",
+          "maxEquityError": 1.2735910198125033e-06,
+          "maxEVErrorSourceChips": 0.0025471820396205658,
+          "passed": false
+        },
+        {
+          "scale": "max-normalized",
+          "maxEquityError": 5.407491706077572e-07,
+          "maxEVErrorSourceChips": 0.0010814983412501533,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "source": "100bb_25x_ONLY_HU.cfr",
+      "path": "0.0.0.0.1.0",
+      "reason": "direct-mixed-api-precision-gate",
+      "errors": [
+        {
+          "scale": "original",
+          "maxEquityError": 1.994691060103193e-06,
+          "maxEVErrorSourceChips": 0.00398938212022415,
+          "passed": false
+        },
+        {
+          "scale": "max-normalized",
+          "maxEquityError": 4.4830893991543164e-07,
+          "maxEVErrorSourceChips": 0.0008966178798317515,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "source": "HU_NoRake/100bb_HU.cfr",
+      "path": "0.3.0.0.1.0",
+      "reason": "direct-mixed-api-precision-gate",
+      "errors": [
+        {
+          "scale": "original",
+          "maxEquityError": 2.4160557465791044e-07,
+          "maxEVErrorSourceChips": 0.0004832111492731883,
+          "passed": true
+        },
+        {
+          "scale": "max-normalized",
+          "maxEquityError": 1.1732671164055297e-06,
+          "maxEVErrorSourceChips": 0.0023465342328847782,
+          "passed": false
+        }
+      ]
+    },
+    {
+      "source": "HU_NoRake/125bb_HU.cfr",
+      "path": "0.1.0.0.1.0",
+      "reason": "direct-mixed-api-precision-gate",
+      "errors": [
+        {
+          "scale": "original",
+          "maxEquityError": 1.4532954352164396e-06,
+          "maxEVErrorSourceChips": 0.003633238588037102,
+          "passed": false
+        },
+        {
+          "scale": "max-normalized",
+          "maxEquityError": 3.096909937938541e-07,
+          "maxEVErrorSourceChips": 0.0007742274843849373,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "source": "HU_NoRake/175bb_HU.cfr",
+      "path": "0.0.0.0.0.0",
+      "reason": "direct-mixed-api-precision-gate",
+      "errors": [
+        {
+          "scale": "original",
+          "maxEquityError": 2.833524091472306e-07,
+          "maxEVErrorSourceChips": 0.0009917334321016824,
+          "passed": true
+        },
+        {
+          "scale": "max-normalized",
+          "maxEquityError": 1.2275414590090516e-06,
+          "maxEVErrorSourceChips": 0.004296395106507589,
+          "passed": false
+        }
+      ]
+    },
+    {
+      "source": "HU_NoRake/175bb_HU.cfr",
+      "path": "0.2.0.0.0.0.0",
+      "reason": "direct-mixed-api-precision-gate",
+      "errors": [
+        {
+          "scale": "original",
+          "maxEquityError": 6.676427440066579e-07,
+          "maxEVErrorSourceChips": 0.002336749604069155,
+          "passed": true
+        },
+        {
+          "scale": "max-normalized",
+          "maxEquityError": 1.4976562968671558e-06,
+          "maxEVErrorSourceChips": 0.005241797038991081,
+          "passed": false
+        }
+      ]
+    },
+    {
+      "source": "HU_NoRake/87bb_HU.cfr",
+      "path": "0.2.0.0.0.0",
+      "reason": "direct-mixed-api-precision-gate",
+      "errors": [
+        {
+          "scale": "original",
+          "maxEquityError": 4.10239742565377e-07,
+          "maxEVErrorSourceChips": 0.0007138171520750802,
+          "passed": true
+        },
+        {
+          "scale": "max-normalized",
+          "maxEquityError": 1.2503656432460986e-06,
+          "maxEVErrorSourceChips": 0.002175636219334365,
+          "passed": false
+        }
+      ]
+    }
+  ],
+  "commercialReadPath": {
+    "cells": 28561,
+    "maxError": 1.0822044371749939e-07,
+    "independentAlgorithm": false
+  },
+  "independentAlgorithm": {
+    "selectedCells": 12,
+    "suitOrbits": 31,
+    "boardsEnumerated": 53081424,
+    "integerMismatches": 0,
+    "upstreamCommit": "9d1509fe5077d019825f833eed04b16d342dfda1"
+  },
+  "convexReconstructionMaxError": {
+    "numerator": "60269137690261657",
+    "denominator": "731322366813357000000000",
+    "approximate": 8.241117792263987e-08
+  },
+  "rakeWithheldNodes": 41,
+  "sourceFrequencyCertified": false,
+  "sourceEquilibriumCertified": false,
+  "admittedToProduct": false,
+  "tests": {
+    "command": "python -m unittest discover -s tests/pio_cfr -v",
+    "count": 69,
+    "lastCommand": "python -m unittest discover -s tests/pio_cfr -q",
+    "result": "69 passed"
+  },
+  "codeSha256": {
+    "research/pio_cfr/__init__.py": "9274123488a9c5d896254dd7c0c9a7b3fb030fcf44e9cdc5ea56fa7c03abb69c",
+    "research/pio_cfr/__main__.py": "d8ee5e01bd4caebf4c2c1df1addd0b3bc111e61ed2596b24ae07f65e4267a601",
+    "research/pio_cfr/catalog.py": "a3a8183a33b7b01da07f4af9f33a1c016a76073e9af309da86212707ae9a8718",
+    "research/pio_cfr/edge_dataset.py": "73c53f3313885464fa83d926486b51547d317f0b729a44c9fa73b139e544d395",
+    "research/pio_cfr/exact_equity.py": "905ac1775883549aca33e376eaf99ac1f4450a6721013957d3475c11d6418e88",
+    "research/pio_cfr/legacy.py": "e9e3dcc91c9e8b13fa3923bf8d1e8f4262aff865476e9682ea7f14dddc726aa5",
+    "research/pio_cfr/oracle.py": "d0d6f272c9a6affb1a3716c1d507255fd24cb2111c7c8ae34bdf55940da7d954",
+    "research/pio_cfr/probe.py": "d7c577e51aba18346327122b20325002685a619b526d395d552095dc5b345c3c",
+    "research/pio_cfr/reconstruct.py": "71c9f9118e13759f50c013ab8b6cd63b4fcb0616d04e13440a220ebed7bd6b39",
+    "research/pio_cfr/recovery.py": "4c58e026db189b6fd25bb49ad4cbcf6031bb41a76ec6db1d00648bab7ee9755e",
+    "research/pio_cfr/rules_gate.py": "7c7399d533effc9cecdf96efe847ff611cb7f205513aa23b16bbaf248b26fd45",
+    "research/pio_cfr/terminal_validation.py": "6896e280ee0c47faf2650e1a9ac00d65a214beb52344f37fc0a16ec2d9d79384",
+    "research/pio_cfr/upi.py": "615b7e90e1496ac21edcdb3f46aa902318d2922c066039a0b3380af8ce51274c",
+    "tests/pio_cfr/test_catalog.py": "c285ecaa15a8a56766a1ab64b38d18cc432e5f77cee26792872764fe5b9b42a3",
+    "tests/pio_cfr/test_cli.py": "07b6291ff4ad55a9da5700e6711db0b36d97fe06c2d4204b28b7e068637096bf",
+    "tests/pio_cfr/test_exact_equity.py": "56f1ea9e9e13ac4acd9ca69fd34d4bf726c0f33d83bdacaf9f14817e7814acec",
+    "tests/pio_cfr/test_legacy.py": "352e92a62b781a8f2bb5690a0051b69b1613bb6987e1892f4cfa9e88befe0d94",
+    "tests/pio_cfr/test_oracle.py": "6e4c0a6b4daf8db26cc2dec958d08331518fd55549b0082b75d42b882bcf93f7",
+    "tests/pio_cfr/test_probe.py": "1a1b56c8ed795e6b573722115ec27b79f968816117120d58a02b86ffa79064a6",
+    "tests/pio_cfr/test_reconstruct.py": "195482835967557a55cf4a7f29f110eb00c68e73fd512ad053f7a000fa361ee2",
+    "tests/pio_cfr/test_recovery.py": "2cd0c3ded1b40e1085fa9a162bb093a95ecdedac891a7f1d0ae00ee7fc2c9c8e",
+    "tests/pio_cfr/test_terminal_validation.py": "ac500cd1f7f8abed8ec70132bd11a92371906659b27316cd5cb174348a31271f",
+    "tests/pio_cfr/test_upi.py": "9907a585daf3a9e640b8b89fe78fd1de217b97ad96fb77594deafd0e0bcf90fa"
+  },
+  "localPacket": ".data/reference-candidates/pio-independent-20261201/qualified-terminal-v1",
+  "sealedFileCount": 18,
+  "packetManifestSha256": "c20649df99794574005baa065c2ce8c00019fb52eee951e901e15e3807ce1410",
+  "archive": {
+    "path": ".data/reference-candidates/pio-independent-20261201/pio-terminal-oracle-v1.zip",
+    "bytes": 2972690,
+    "sha256": "a5e32cf74b2605d1ff260add9be15f0989c47475ad28856095527d650e4256e5",
+    "sealedFiles": 18,
+    "restoreVerification": "passed",
+    "restoreDirectory": ".data/reference-candidates/pio-independent-20261201/restore-check-o3z56mpx"
+  },
+  "readOnlyCliVerification": {
+    "result": "passed",
+    "cases": 38,
+    "handRows": 6422,
+    "directMixedApiPassed": 31,
+    "directMixedApiTotal": 38,
+    "sourceFrequencyCertified": false
+  }
+}
