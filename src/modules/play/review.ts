@@ -41,6 +41,7 @@ export type ReviewInput = {
   chosen: GameAction;
 };
 export type ReviewNode = {
+  sourceTableContext?: import("./heads-up-context").HeadsUpTableContext;
   postflopModel?: "current-street-with-checkdown";
   heroInvestedBb?: number;
   botRange?: BotRangeEvidence;

@@ -889,11 +889,17 @@ export class AutoReviewService {
       return;
     }
     const config = botPostflopConfiguration(input, weights);
+    node.sourceTableContext = config.tableContext;
     const solved = await this.obtainSolution(
       config,
       token,
       { maxIterations: 100000, maxSeconds: node.street === 3 ? 30 : 180 },
-      hash([context.provider, result.sourceHash, result.rangeHash]),
+      hash([
+        context.provider,
+        result.sourceHash,
+        result.rangeHash,
+        config.tableContext,
+      ]),
       config.publicBetLock,
     );
     if (!solved || this.cancelled(token)) return;
@@ -986,7 +992,7 @@ export class AutoReviewService {
         ? " 当前街多尺度，后续街只过牌摊牌；这是该声明模型内的局部参考EV，不是完整翻后GTO。"
         : "") +
       (input.snapshot.players === 6
-        ? " 六人剩两人仅重建在池Bot的自有动作似然，未纳入其他弃牌者联合持牌相关性。"
+        ? ` 原六人桌位置：${config.tableContext.solverSeats[0].position}(OOP) 对 ${config.tableContext.solverSeats[1].position}(IP)，底池保留其他席位已投入的死钱。仅重建在池Bot的自有动作似然，未纳入其他弃牌者联合持牌相关性。`
         : "");
   }
   private async analyze(

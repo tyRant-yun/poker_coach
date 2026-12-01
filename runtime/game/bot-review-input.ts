@@ -1,7 +1,10 @@
 import type { ReviewInput } from "../../src/modules/play/review.ts";
 import type { CaseTree } from "../../src/modules/analysis/real-domain.ts";
 import { canonicalCombo } from "../../src/modules/play/strategy.ts";
-import { positions } from "../../src/modules/play/seating.ts";
+import {
+  headsUpSeats,
+  headsUpTableContext,
+} from "../../src/modules/play/heads-up-context.ts";
 export const BOT_RIVER_POT_FRACTIONS = [
   1 / 3,
   1 / 2,
@@ -12,13 +15,7 @@ export const BOT_RIVER_POT_FRACTIONS = [
   2,
 ] as const;
 export function localHeroPlayer(input: ReviewInput): 0 | 1 {
-  const s = input.snapshot,
-    order = positions(s.players),
-    labels = s.session?.positions ?? order;
-  const oop = s.active
-    .flatMap((a, i) => (a ? [i] : []))
-    .sort((a, b) => order.indexOf(labels[a]) - order.indexOf(labels[b]))[0];
-  return oop === s.hero ? 0 : 1;
+  return headsUpSeats(input.snapshot).hero;
 }
 export function uniformPublicRange(board: readonly string[]) {
   const deck = [..."23456789TJQKA"]
@@ -43,6 +40,9 @@ function decisionConfiguration(
     throw Error("需要已到达的翻牌、转牌或河牌节点");
   if (s.active.filter(Boolean).length !== 2)
     throw Error("多人联合Bot范围与求解尚未支持");
+  const tableContext = headsUpTableContext(s);
+  if (s.actor !== s.hero || input.chosen.actor !== s.hero)
+    throw Error("待评价行动与当前Hero行动者不一致");
   const other = s.active.findIndex((a, i) => a && i !== s.hero),
     hero = localHeroPlayer(input);
   const publicPending = Math.max(0, s.bets[other] - s.bets[s.hero]);
@@ -132,6 +132,7 @@ function decisionConfiguration(
   );
   const own = uniformPublicRange(s.board);
   return {
+    tableContext,
     hero,
     chosen,
     prefix,

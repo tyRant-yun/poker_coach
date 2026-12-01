@@ -218,6 +218,12 @@ test(
         ),
       );
       assert.equal(river.coverage?.source, "bot-policy");
+      assert.equal(river.sourceTableContext?.originPlayers, 2);
+      assert.equal(
+        river.sourceTableContext?.schema,
+        "heads-up-table-context/1",
+      );
+      assert.equal(river.sourceTableContext?.objective, "chipEV-local-model");
       assert(river.gapBb !== undefined);
       assert(river.botRange!.snapshots?.length);
       for (const street of [1, 2]) {
@@ -263,11 +269,17 @@ test(
         archived.nodes.find((n) => n.sequence === river.sequence)!.solutionId,
         originalSolution,
       );
+      assert.deepEqual(
+        archived.nodes.find((n) => n.sequence === river.sequence)!
+          .sourceTableContext,
+        river.sourceTableContext,
+      );
       // Represent a real legacy count-only report, while retaining its own fixed solution.
       const legacy = structuredClone(archived);
       for (const n of legacy.nodes) {
         delete n.botRange!.weights;
         delete n.botRange!.weightsSource;
+        delete n.sourceTableContext;
       }
       legacyDb = new DatabaseSync(
         join(service.store.directory, "hands.sqlite"),
@@ -282,6 +294,12 @@ test(
       const recoveredRange = recovered.nodes.find(
         (n) => n.sequence === river.sequence,
       )!.botRange!;
+      assert.equal(
+        recovered.nodes.find((n) => n.sequence === river.sequence)!
+          .sourceTableContext,
+        undefined,
+        "legacy reports keep unknown source-table context rather than inventing current metadata",
+      );
       assert.equal(recoveredRange.weightsSource, "fixed-solution");
       assert.deepEqual(
         Object.fromEntries(
