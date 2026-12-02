@@ -1,0 +1,190 @@
+{
+  "schema": "riverline-cfr-cache-model-comparison/1",
+  "models": [
+    {
+      "source": "100bb_25x_Limp.cfr",
+      "sourceSha256": "2ee5511cefb6fd95023a569aaec25b8abc54095c3ecbf96238665dd6619f1e57",
+      "cacheOffset": 53842,
+      "assumedBoard": [
+        "2s",
+        "2d",
+        "4s"
+      ],
+      "turnCanJam": [
+        true,
+        true
+      ],
+      "riverCanJam": [
+        true,
+        true
+      ],
+      "iterations": 150,
+      "stopReason": "quality-target",
+      "halfNashConvCentibb": 0.9958038330078125,
+      "memoryBytes": 210073312,
+      "elapsedMs": 44830,
+      "positiveCombos": [
+        1176,
+        1176
+      ],
+      "preflight": {
+        "ok": true,
+        "estimatedBytes": 210073312
+      },
+      "inputSha256": "f07b9ce8da391957d3c2071c6515d1de1a4119a91eacb6701e46c234b1ee6852",
+      "solutionSha256": "eb7ed3bcd0c45bf68805cc8b53b433c6353521882c3db2c3cefcc29f68df5094",
+      "physicalOrigin": "native expected winnings * bb/100 minus equal preflop/flop invested source chips",
+      "directRMSE": 6.394280588629448,
+      "directMaxAbsoluteResidual": 16.985040283203148,
+      "affineDiagnostics": [
+        {
+          "trainPlayer": 0,
+          "coefficients": [
+            1.0119463555951729,
+            -3.0727311345881976
+          ],
+          "heldoutRMSE": 3.648735001904667,
+          "heldoutMaxAbsoluteResidual": 15.322632716202918
+        },
+        {
+          "trainPlayer": 1,
+          "coefficients": [
+            1.0137173955325471,
+            -2.0441468187680343
+          ],
+          "heldoutRMSE": 3.129780999763591,
+          "heldoutMaxAbsoluteResidual": 10.647800873949961
+        }
+      ],
+      "valueSemanticsCertified": false,
+      "assumptions": [
+        "zero rake",
+        "candidate decoded ranges",
+        "saved turn/river menus apply to all legal public cards",
+        "local equilibrium newly computed, source strategy version unknown"
+      ],
+      "rangeWeightedMeans": [
+        {
+          "nativeGlobalSourceChips": 37.397337867952814,
+          "rawCurrent": 36.975003474021285,
+          "rawLater": 40.31511091841063
+        },
+        {
+          "nativeGlobalSourceChips": -37.39733318672584,
+          "rawCurrent": -36.97164481825366,
+          "rawLater": -35.482736377408145
+        }
+      ],
+      "conditionalGameValueBracket": {
+        "conditionalOnLaterPlanesBeingBR": true,
+        "lower": 35.482736377408145,
+        "upper": 40.31511091841063,
+        "nativeValue": 37.397335815429685,
+        "nativeInside": true,
+        "sourceCurrentSum": 0.0033586557676272832,
+        "sourceHalfNashConv": 2.4161872705012435,
+        "units": "source chips under direct unscaled cache hypothesis"
+      },
+      "targetReached": true
+    },
+    {
+      "source": "HU_NoRake/100bb_HU.cfr",
+      "sourceSha256": "64da6e054b9c4e29e2085e938b97749a52720691e0122711d2f28b2894112098",
+      "cacheOffset": 53626,
+      "assumedBoard": [
+        "2s",
+        "2d",
+        "Ts"
+      ],
+      "turnCanJam": [
+        false,
+        true
+      ],
+      "riverCanJam": [
+        true,
+        true
+      ],
+      "iterations": 140,
+      "stopReason": "quality-target",
+      "halfNashConvCentibb": 0.9139404296875,
+      "memoryBytes": 204786880,
+      "elapsedMs": 38642,
+      "positiveCombos": [
+        1176,
+        1138
+      ],
+      "preflight": {
+        "ok": true,
+        "estimatedBytes": 204786880
+      },
+      "inputSha256": "5350c8e1cc9f9b0a9c9be9704f34e1cec8316fb74ccc270aae8eccaecb48bba6",
+      "solutionSha256": "116c7c957d254f8096bc4ac1b41fe807345ef25b11c8bb22556734baded47f66",
+      "physicalOrigin": "native expected winnings * bb/100 minus equal preflop/flop invested source chips",
+      "directRMSE": 1.1374072821737353,
+      "directMaxAbsoluteResidual": 3.8730350494384993,
+      "affineDiagnostics": [
+        {
+          "trainPlayer": 0,
+          "coefficients": [
+            1.0016613038458377,
+            0.05840046793917124
+          ],
+          "heldoutRMSE": 1.24771579049039,
+          "heldoutMaxAbsoluteResidual": 3.3140761742314453
+        },
+        {
+          "trainPlayer": 1,
+          "coefficients": [
+            0.9994533433528148,
+            -0.4867211240001316
+          ],
+          "heldoutRMSE": 1.224078965992674,
+          "heldoutMaxAbsoluteResidual": 3.3991441277780083
+        }
+      ],
+      "valueSemanticsCertified": false,
+      "assumptions": [
+        "zero rake",
+        "candidate decoded ranges",
+        "saved turn/river menus apply to all legal public cards",
+        "local equilibrium newly computed, source strategy version unknown"
+      ],
+      "rangeWeightedMeans": [
+        {
+          "nativeGlobalSourceChips": -24.303185766526212,
+          "rawCurrent": -24.213684791652316,
+          "rawLater": -22.290176617680757
+        },
+        {
+          "nativeGlobalSourceChips": 24.30318545752435,
+          "rawCurrent": 24.23171842479568,
+          "rawLater": 25.937368379251932
+        }
+      ],
+      "conditionalGameValueBracket": {
+        "conditionalOnLaterPlanesBeingBR": true,
+        "lower": -25.937368379251932,
+        "upper": -22.290176617680757,
+        "nativeValue": -24.303190612792967,
+        "nativeInside": true,
+        "sourceCurrentSum": 0.01803363314336437,
+        "sourceHalfNashConv": 1.8235958807855877,
+        "units": "source chips under direct unscaled cache hypothesis"
+      },
+      "targetReached": true
+    }
+  ],
+  "sourceValueSemanticsCertified": false,
+  "hypotheses": [
+    "cache units=source chips with matched invested origin",
+    "planes 0/1 current values",
+    "planes 2/3 best response values"
+  ],
+  "qualification": "conditional compatibility evidence; original source strategy unavailable",
+  "codeSha256": "d78d4256ae451192162a6b2de5d1b1a95e4cec4d35d118590d6985d2c3c50c8f",
+  "bundle": {
+    "path": ".data/reference-candidates/pio-native-source-20261202/cache-unit-evidence.zip",
+    "bytes": 542592,
+    "sha256": "ad425b002f05cacabd5e4909fdc799e830441cf66a54cc5bbb34899679d6979c"
+  }
+}

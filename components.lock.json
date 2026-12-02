@@ -30,7 +30,7 @@
     },
     "solver": {
       "repository": "https://github.com/tyRant-yun/riverline-solver",
-      "commit": "4ec6f4a411afdb097c47b7edf2e89679334d534b",
+      "commit": "20c1799fca960ef87a9706b6d2b226ed9161df59",
       "ownership": "canonical-source-with-pinned-product-snapshot",
       "files": [
         {
@@ -226,7 +226,12 @@
         {
           "sourcePath": "engines/postflop/crates/riverline-solver/src/cfr_source.rs",
           "productPath": "engines/postflop/crates/riverline-solver/src/cfr_source.rs",
-          "sha256": "2e835991fec6697e285879781a5428aeeddaeb087f69ac59d85b2036e7d8101d"
+          "sha256": "3fd629d26533e529705837d46afb528b956345e3596219f383620b04575ea527"
+        },
+        {
+          "sourcePath": "engines/postflop/crates/riverline-solver/src/cfr_source/resolver.rs",
+          "productPath": "engines/postflop/crates/riverline-solver/src/cfr_source/resolver.rs",
+          "sha256": "4ed85cb6c4ad827d7c6ab0a370a407e222b882ad6a3553957467191502ad792d"
         },
         {
           "sourcePath": "engines/postflop/crates/riverline-solver/src/explicit.rs",
@@ -246,7 +251,7 @@
         {
           "sourcePath": "engines/postflop/crates/riverline-solver/src/main.rs",
           "productPath": "engines/postflop/crates/riverline-solver/src/main.rs",
-          "sha256": "10b7aa3cc9920b6ea009df90a056b26f8946c9c1051950f1894d6ea22a86e285"
+          "sha256": "a05378cfc49a615eab923b212d718deeac141b828729b17c7f11c57507f31150"
         },
         {
           "sourcePath": "engines/postflop/crates/riverline-solver/src/native_reader.rs",

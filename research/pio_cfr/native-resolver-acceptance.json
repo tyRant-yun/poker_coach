@@ -1,0 +1,129 @@
+{
+  "schema": "riverline-native-cfr-resolver-acceptance/1",
+  "solverCommit": "20c1799fca960ef87a9706b6d2b226ed9161df59",
+  "sourceBinarySha256": "9b8bce3c46b764ea65940f68c544223cb9c72bde4badbc8d056f0d6f18b66983",
+  "productBinarySha256": "dcdd370fd767cbf86e7182ce15e2a151d9198214039ced0b8d4d471c92e5fcec",
+  "sourceCasesAndNativeHashesMatchProduct": true,
+  "cases": [
+    {
+      "source": "100bb_25x_Limp.cfr",
+      "mode": "turn",
+      "sourceOffset": 75198,
+      "inputSha256": "3a1abf63a0da3d735615c5939e389b895f86b763fdc79d4884f01047ec97f5e7",
+      "nativeSha256": "dab4bc246ce5b15955de79f849502db9dc043a05be25a9fcac7689418fb5b2c3",
+      "halfNashConvCentibb": 0.9503173828125,
+      "iterations": 140,
+      "memoryBytes": 4600408,
+      "nativeBytes": 1794801,
+      "positiveCombos": [
+        1128,
+        1128
+      ],
+      "persistedRowsCompared": 6
+    },
+    {
+      "source": "100bb_25x_Limp.cfr",
+      "mode": "flop-cache",
+      "sourceOffset": 53842,
+      "inputSha256": "480d754a9035f080062fe3b5c48e6d7b9a2a126c75ab74d1beda49d02d15511e",
+      "nativeSha256": "dd320ad3cb99a5a2ba79e00daaa8b2a18756e7806c75ff50f673731cab5c78cf",
+      "halfNashConvCentibb": 0.9958038330078125,
+      "iterations": 150,
+      "memoryBytes": 210073312,
+      "nativeBytes": 91117579,
+      "positiveCombos": [
+        1176,
+        1176
+      ],
+      "persistedRowsCompared": 6
+    },
+    {
+      "source": "HU_NoRake/100bb_HU.cfr",
+      "mode": "turn",
+      "sourceOffset": 74982,
+      "inputSha256": "cad3d9a1c3411414940c5b8742650e45311e0756c40b2c735d7b3c3bdf876334",
+      "nativeSha256": "1f6bd796f6d984f013bb2579337f5636a53c38eca07da40d6305397ca71d9b8a",
+      "halfNashConvCentibb": 0.8142585754394531,
+      "iterations": 120,
+      "memoryBytes": 4488184,
+      "nativeBytes": 1750450,
+      "positiveCombos": [
+        1128,
+        1090
+      ],
+      "persistedRowsCompared": 6
+    },
+    {
+      "source": "HU_NoRake/100bb_HU.cfr",
+      "mode": "flop-cache",
+      "sourceOffset": 53626,
+      "inputSha256": "7391024f1ab80cd276f402547fa8bea0a5a4477e2927a581425ef458782a9912",
+      "nativeSha256": "6a2647454cb787e80a55dc0595c4ac46efc50218eabb8e2764a9c11581a7c1ed",
+      "halfNashConvCentibb": 0.9139404296875,
+      "iterations": 140,
+      "memoryBytes": 204786880,
+      "nativeBytes": 88917636,
+      "positiveCombos": [
+        1176,
+        1138
+      ],
+      "persistedRowsCompared": 6
+    }
+  ],
+  "refused": [
+    {
+      "case": "sha",
+      "error": "source SHA-256 mismatch"
+    },
+    {
+      "case": "memory",
+      "error": "budget-exceeded: estimated allocation"
+    },
+    {
+      "case": "iterations",
+      "error": "{\"exploitabilityCentibb\":2057.9892578125,\"iterations\":1}\nquality-insufficient: iteration limit reached"
+    },
+    {
+      "case": "assumptions",
+      "error": "continuation requires explicit zero-rake and saved-menu-for-all-cards assumptions"
+    },
+    {
+      "case": "observed-fee-adjustment",
+      "error": "unsupported continuation: terminal payoff has unidentified fee adjustment"
+    },
+    {
+      "case": "process-interruption",
+      "status": "incomplete-source-retained"
+    }
+  ],
+  "allSourceChecks": {
+    "preflopDecisionMenus": 270,
+    "rangeComboWeights": 45084,
+    "omittedStreetDecisions": 17,
+    "flopComboMenus": 2652,
+    "rawCacheSlots": 8
+  },
+  "sourceCount": 17,
+  "totalNodes": 2705057,
+  "gates": {
+    "rustTests": 26,
+    "pythonCfrTests": 104,
+    "componentFiles": 100,
+    "productProcessRecoveryMcpTests": 9,
+    "productBrowserJourney": 1,
+    "schemaEvidence": "19 unchanged contract schemas reused from native reader increment"
+  },
+  "limitations": [
+    "candidate preflop169 mapping and frequency codec",
+    "explicit zero rake, shared future menus for all legal cards",
+    "flop cutoff/turn entry, check-shove family only",
+    "original source policy and cache value semantics unqualified"
+  ],
+  "failedAudit": "v1 selected-subtree fee check admitted raked source. Fixed with whole-source terminal-payoff check and regression test.",
+  "bundle": {
+    "path": ".data/reference-candidates/pio-native-source-20261202/native-resolver-evidence.zip",
+    "bytes": 692590,
+    "sha256": "d5844bd42cee7dfbbd8534d8fd09003737fd154036e56cb8d796364047233a09"
+  },
+  "auditCodeSha256": "2d2e1de2a811b0bb9b92efe95292bb9b8d9082180a71dab878f04c919f7ce6fe"
+}
