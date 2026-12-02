@@ -1,0 +1,147 @@
+{
+  "solverCommit": "4ec6f4a411afdb097c47b7edf2e89679334d534b",
+  "sourceBinarySha256": "069417d8e5eadf3006f59eb6c4caa14da28e9fb297c599d329760f9d3152c758",
+  "productBinarySha256": "9d3e56af5abd0079b6415722b19c750d2c06d80ae42d47993c77834588023634",
+  "sourceCount": 17,
+  "totalNodes": 2705057,
+  "checks": {
+    "preflopDecisionMenus": 270,
+    "rangeComboWeights": 45084,
+    "omittedStreetDecisions": 17,
+    "flopComboMenus": 2652,
+    "rawCacheSlots": 8
+  },
+  "models": [
+    {
+      "source": "100bb_25x_Limp.cfr",
+      "sha256": "2ee5511cefb6fd95023a569aaec25b8abc54095c3ecbf96238665dd6619f1e57",
+      "offset": 75198,
+      "path": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        0,
+        1,
+        1,
+        0
+      ],
+      "board": [
+        "2s",
+        "2d",
+        "4s",
+        "As"
+      ],
+      "potCentibb": 8600,
+      "stackCentibb": 5700,
+      "turnCanJam": [
+        true,
+        true
+      ],
+      "riverCanJam": [
+        true,
+        true
+      ],
+      "comboSlotsPerPlayer": 1326,
+      "positiveCombos": [
+        1128,
+        1128
+      ],
+      "preflight": {
+        "ok": true,
+        "estimatedBytes": 4600408
+      },
+      "iterations": 140,
+      "stopReason": "quality-target",
+      "halfNashConvCentibb": 0.9503173828125,
+      "elapsedMs": 567,
+      "memoryBytes": 4600408,
+      "inputSha256": "149a624db167529da14d505172f716a51d3addb641c4588ee92daf30f7839586",
+      "solutionSha256": "b6e8b81d5a5308f882cc7e6929339babc9a380c639b271f2c0e64dd2f4e395b8",
+      "targetReached": true,
+      "assumptions": [
+        "zero rake",
+        "decoded candidate ranges",
+        "apply saved river menu to all legal river cards"
+      ],
+      "sourcePolicyRecovered": false,
+      "cacheValuesUsed": false
+    },
+    {
+      "source": "HU_NoRake/100bb_HU.cfr",
+      "sha256": "64da6e054b9c4e29e2085e938b97749a52720691e0122711d2f28b2894112098",
+      "offset": 74982,
+      "path": [
+        0,
+        0,
+        0,
+        1,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0
+      ],
+      "board": [
+        "2s",
+        "2d",
+        "Ts",
+        "As"
+      ],
+      "potCentibb": 9600,
+      "stackCentibb": 5200,
+      "turnCanJam": [
+        false,
+        true
+      ],
+      "riverCanJam": [
+        true,
+        true
+      ],
+      "comboSlotsPerPlayer": 1326,
+      "positiveCombos": [
+        1128,
+        1090
+      ],
+      "preflight": {
+        "ok": true,
+        "estimatedBytes": 4488184
+      },
+      "iterations": 120,
+      "stopReason": "quality-target",
+      "halfNashConvCentibb": 0.8142585754394531,
+      "elapsedMs": 356,
+      "memoryBytes": 4488184,
+      "inputSha256": "fa099d34c1a35737eae6c13c379cce2f4173917fda1fb216a7126d29e6f3b6fd",
+      "solutionSha256": "04e8c30f8f17cf0b9866837a04842d5e5f7165ef6488617f0713c69fecff4e57",
+      "targetReached": true,
+      "assumptions": [
+        "zero rake",
+        "decoded candidate ranges",
+        "apply saved river menu to all legal river cards"
+      ],
+      "sourcePolicyRecovered": false,
+      "cacheValuesUsed": false
+    }
+  ],
+  "bundle": {
+    "path": ".data/reference-candidates/pio-native-source-20261202/native-cfr-turn-evidence.zip",
+    "sha256": "1515a4f22dc5c5e935522d6f60f03bb8a0fc0764f974408a5768fb4269c03b61",
+    "bytes": 482831
+  },
+  "gates": {
+    "sourceRustTests": 25,
+    "sourceSchemaChecks": 19,
+    "productComponentFiles": 99,
+    "productProcessRecoveryMcpTests": 9,
+    "productBrowserJourney": 1,
+    "journeyStateSha256": "91d1c43004802cd49950d78eb11c8fa7d05da8ffffe219a8b13b2f561bc00903"
+  },
+  "code": {
+    "native_source_audit.py": "7c1e83e55979455303a3df97c6a701596092634bb3fcba268ab4f81b9d8e4d58",
+    "native_turn_resolve.py": "e801cf420bf6a1b431e65169f39d702e773a228675a9c82d597b527bad9c7f4b"
+  }
+}

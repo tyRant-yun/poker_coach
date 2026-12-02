@@ -93,3 +93,20 @@ python -m research.pio_cfr.hand_cashflow $root --class-order-log "$proof/class-o
 python -m research.pio_cfr.chance_kernel $root --class-order-log "$proof/class-order.log" --hand-order-log "$proof/hand-order.log" --output "$root/new-kernels.json"
 python -m unittest discover -s tests/pio_cfr -q
 ```
+
+## 原生打开与转牌重算
+
+2026-12-02。本增量主Agent串行实现，源仓分支为 `codex/cfr-source-reader`，固定提交 `4ec6f4a411afdb097c47b7edf2e89679334d534b`。Solver源仓新增 `query-cfr source.cfr batch.json` 命令，产品快照和组件锁已按该提交更新。读取时一次打开原件并保留字节，执行SHA、全部节点边界、投入、公牌、最小加注及EOF检查，再按公开路径或来源偏移查询。源代码及3个损坏/路径/手牌回归测试属于Solver源仓，独立比对和模型重算脚本属于产品研究目录。
+
+单批最多64条查询，子节点每页32条，范围每页64个组合。查询返回具体牌列、原始行动码/偏移、补余候选和分玩家到达因子，保留阻断、零到达、非法列及省略街状态。缓存返回四槽原始float32。输入上限512MiB、500万节点和256层，覆盖当前17份来源。组合范围依赖当前169类映射与动作码假说，使用者需进一步处理联合对手质量。
+
+| 实际验证 | 结果 |
+| --- | --- |
+| 全部17份原件 | 源仓和产品的可执行文件分别读取2705057节点、270个翻前决定菜单、45084个组合到达权重、2652个翻牌逐手菜单、8个原缓存槽及17个省略街决定。逐项对照封存Python索引、原始字节与既有单手牌追踪，两个可执行文件语义输出一致。 |
+| 原件到真实Solver | 两包各一份100BB，定位保存的首条转牌骨架，读回双方完整1326槽范围，取原件实际菜单生成profile7输入。在合法转牌上分别保留1128/1128和1128/1090个正范围组合，原件已存零到达保持零。旧源双方可全下，新源转牌BB仅过牌，SB可全下；两例河牌均可全下。 |
+| 局部重算质量 | 旧源 `2s2d4sAs`，根底池86BB、后手57BB，140迭代、half-NashConv 0.009503BB、内存4600408字节。新源 `2s2dTsAs`，底池96BB、后手52BB，120迭代、0.008143BB、4488184字节。二者达到预设0.01BB门，源仓和产品的模型输入、策略和EV逐项一致，仅运行耗时不同。 |
+| 重算假设 | 无抽水、候选范围及已存河牌菜单适用于全部合法河牌。固定上游真实DCFR求解，源缓存未参与校准。所选转牌As会阻断AsAh，重算输入按整张合法范围执行。原始未存策略版本与重算策略之间的差异仍待核对。 |
+| 源仓门 | Rust格式、Clippy、25个Rust测试及19个schema门通过。 |
+| 产品门 | 99个固定组件文件核对通过；真实进程/中断/恢复、profile7应用和真实MCP共9项通过。浏览器真实求解、范围派生、刷新/导出1项通过。首次隔离端口代理改写Host导致来源拒绝，临时测试代理改为保留Host后复验通过，产品权限合同保留。 |
+
+本地数据封存在 `.data/reference-candidates/pio-native-source-20261202/native-cfr-turn-evidence.zip`，内含原生核对报告、完整模型输入、重算结果与收据。小型[验收收据](../../research/pio_cfr/native-source-acceptance.json)记录精确提交、两套二进制摘要和数据摘要。原件格式语义未解释字段、缓存价值、源频率及省略街的原策略仍待验证，完整目标保持active。
