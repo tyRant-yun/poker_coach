@@ -88,7 +88,14 @@ def audit(exe, index, proof, trace_file):
             paged = values[len(decisions)+len(ranges):-1]
             assert [c["child"] for v in paged for c in v["children"]] == list(range(ancestor["children"]))
             assert paged[-1]["nextChildStart"] is None
-            assert values[-1]["strategyStorage"] == "omitted-in-save" and all("strategy" not in c for c in values[-1]["children"])
+            if omitted["header"]["children"] == 1:
+                assert values[-1]["strategyStorage"] == "single-action-no-array"
+                action = values[-1]["children"][0]["strategy"]
+                assert action["rawU16"] is None and action["candidateNumerator"] == 65535
+                assert action["origin"] == "only-legal-action"
+                assert action["candidateProbability"] == (None if values[-1]["hand"]["blocked"] else 1)
+            else:
+                assert values[-1]["strategyStorage"] == "omitted-in-save" and all("strategy" not in c for c in values[-1]["children"])
             totals["omittedStreetDecisions"] += 1
             if entry["identity"] in traces:
                 path = traces[entry["identity"]]["selectedFlopBranch"]["path"]

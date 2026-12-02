@@ -8,6 +8,33 @@ import subprocess
 import time
 
 
+def verify_inputs(exe, index, previous, output):
+    """A read-path change can reuse numerical gates when every input is equal."""
+    output.mkdir(exist_ok=False)
+    entries = {e["identity"]: e for e in json.loads(index.read_text(encoding="utf-8"))["files"]}
+    frozen = json.loads((previous / "receipt.json").read_text(encoding="utf-8"))
+    rows = []
+    for case in frozen["cases"]:
+        entry = entries[case["source"]]
+        name = f"{entry['sha256'][:12]}-{case['mode']}"
+        request = json.loads((previous / f"{name}-request.json").read_text(encoding="utf-8"))
+        request["limits"]["maxMemoryBytes"] = 1
+        qp, folder = output / f"{name}-request.json", output / name
+        qp.write_text(json.dumps(request), encoding="utf-8")
+        result = subprocess.run([exe, "resolve-cfr", entry["source"], qp, folder], capture_output=True, timeout=30)
+        assert result.returncode != 0 and b"budget-exceeded" in result.stderr
+        assert json.loads((folder / "STATUS.json").read_text())["status"] == "failed"
+        assert not (folder / "solution.bin").exists()
+        actual = json.loads((folder / "input.json").read_text(encoding="utf-8"))
+        expected = json.loads((previous / name / "input.json").read_text(encoding="utf-8"))
+        actual["limits"]["maxMemoryBytes"] = expected["limits"]["maxMemoryBytes"]
+        assert actual == expected, name
+        rows.append(dict(source=case["source"], mode=case["mode"],
+                         reusedQualifiedInputSha256=case["inputSha256"], everyModelFieldEqual=True))
+    return dict(binarySha256=hashlib.sha256(exe.read_bytes()).hexdigest(), cases=rows,
+                numericalGateReusedFrom=str(previous), reason="same generated model; read-only single-action query fix")
+
+
 def run(exe, index, traces, evidence, output):
     output.mkdir(exist_ok=False)
     entries = {e["identity"]: e for e in json.loads(index.read_text(encoding="utf-8"))["files"]}
@@ -132,5 +159,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("exe", "index", "traces", "evidence", "output"):
         parser.add_argument(key, type=Path)
+    parser.add_argument("--inputs-only", type=Path, help="reuse qualified models from this previous output directory")
     args = parser.parse_args()
-    run(args.exe, args.index, args.traces, args.evidence, args.output)
+    if args.inputs_only:
+        receipt = verify_inputs(args.exe, args.index, args.inputs_only, args.output)
+        with (args.output / "receipt.json").open("x", encoding="utf-8") as stream:
+            json.dump(receipt, stream, indent=2)
+            stream.write("\n")
+        print(json.dumps(dict(models=len(receipt["cases"]), everyModelFieldEqual=True)))
+    else:
+        run(args.exe, args.index, args.traces, args.evidence, args.output)

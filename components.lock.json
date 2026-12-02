@@ -30,7 +30,7 @@
     },
     "solver": {
       "repository": "https://github.com/tyRant-yun/riverline-solver",
-      "commit": "20c1799fca960ef87a9706b6d2b226ed9161df59",
+      "commit": "1bd0fcc2c467fe263e5d99e880e486de060be7fe",
       "ownership": "canonical-source-with-pinned-product-snapshot",
       "files": [
         {
@@ -226,7 +226,7 @@
         {
           "sourcePath": "engines/postflop/crates/riverline-solver/src/cfr_source.rs",
           "productPath": "engines/postflop/crates/riverline-solver/src/cfr_source.rs",
-          "sha256": "3fd629d26533e529705837d46afb528b956345e3596219f383620b04575ea527"
+          "sha256": "a8d42cbf9d86e4b6812c76d53609e75f65a83264e96c9e41c3d73de07bf4fe5e"
         },
         {
           "sourcePath": "engines/postflop/crates/riverline-solver/src/cfr_source/resolver.rs",

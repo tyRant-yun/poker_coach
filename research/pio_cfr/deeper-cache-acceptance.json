@@ -1,0 +1,132 @@
+{
+  "schema": "riverline-cfr-deeper-cache-acceptance/1",
+  "solverCommit": "1bd0fcc2c467fe263e5d99e880e486de060be7fe",
+  "sourceCount": 17,
+  "totalNodes": 2705057,
+  "cacheCountsByBoardCount": {
+    "0": 174,
+    "3": 45549,
+    "4": 65402
+  },
+  "cachedNumericChecks": {
+    "cacheBlocksChecked": 110951,
+    "cellsChecked": 588484104,
+    "zeroMaskMismatches": 0,
+    "outsideGlobalStackBounds": 0
+  },
+  "structuralReasons": {
+    "check-shove-structurally-supported": 11044,
+    "non-allin-attack": 34505
+  },
+  "distinctSourceTemplates": 612,
+  "structurallyCompatibleNonRakeLabelled": 7070,
+  "rawIdentity": {
+    "trainingFiles": 10,
+    "heldoutFiles": 7,
+    "trainingUniqueBoards": 862,
+    "publicRawCodes": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      6,
+      7,
+      8,
+      10,
+      11,
+      12,
+      14,
+      15,
+      16,
+      18,
+      19,
+      20,
+      22,
+      23,
+      24,
+      26,
+      27,
+      28,
+      30,
+      31,
+      32,
+      34,
+      35,
+      36,
+      38,
+      39,
+      40,
+      42,
+      43,
+      44,
+      46,
+      47,
+      48,
+      50,
+      51
+    ],
+    "uniquelyIdentified": 779,
+    "previousUniquePreserved": 741,
+    "newlyUnique": 38,
+    "stillAmbiguous": 547,
+    "candidateGroupSizes": {
+      "1": 779,
+      "12": 468,
+      "66": 66,
+      "13": 13
+    },
+    "heldout": {
+      "samples": 568,
+      "determinatePredictionsMatched": 753168,
+      "predictionsStillAmbiguous": 0,
+      "mismatches": 0,
+      "columnsWithoutCandidates": 0,
+      "firstMismatch": null
+    },
+    "heldoutNewBoards": 76,
+    "postLearningUPICompatibleColumns": 1326,
+    "postLearningUniqueMatches": 779,
+    "standardCardNamesCertified": false,
+    "rawOneAlwaysCooccursWithZero": true,
+    "AsAhBlockerIdentityStillAmbiguous": true,
+    "AhAdRawPairUniquelyIdentified": [
+      1,
+      2
+    ]
+  },
+  "nativeDeeperCacheFiles": 8,
+  "nativeSlotsCompared": 32,
+  "sourceAndProductQueryResultsEqual": true,
+  "forcedActionReachVerified": true,
+  "omittedMultipleActionStillUnknown": true,
+  "currentGates": {
+    "rustTests": 27,
+    "componentFiles": 100,
+    "allSourceReadChecks": {
+      "preflopDecisionMenus": 270,
+      "rangeComboWeights": 45084,
+      "omittedStreetDecisions": 17,
+      "flopComboMenus": 2652,
+      "rawCacheSlots": 8
+    },
+    "pythonCfrTests": 104
+  },
+  "reusedNumericalGate": {
+    "fromSolverCommit": "20c1799fca960ef87a9706b6d2b226ed9161df59",
+    "models": 4,
+    "everyGeneratedInputFieldEqual": true
+  },
+  "bundle": {
+    "path": ".data/reference-candidates/pio-native-source-20261202/deeper-cache-evidence.zip",
+    "bytes": 267490,
+    "sha256": "0d7d67653cc7f3c2c75886d7ff5b49a27c4de94cceeb089a977e21c93a20ab24"
+  },
+  "codeSha256": "338ee162917546bcc0a543c8f9b0fff07ed84eaeb759636dbb9497eddf85fab4",
+  "sourcePolicyCertified": false,
+  "valueSemanticsCertified": false,
+  "sourceBinarySha256": "9e779992b0d301b0be625f2a8de86ba1774f6a3dcd2941f34a354dd084059244",
+  "productBinarySha256": "bf3de1be9699d3ac889054eb4dd0211285b5f00a699876550e56ac21ebc44f8f",
+  "templateCountScope": "sum of per-source distinct hashes",
+  "distinctTemplatesAcrossSources": 545
+}
