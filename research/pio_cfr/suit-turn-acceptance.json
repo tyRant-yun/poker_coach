@@ -1,0 +1,176 @@
+{
+  "schema": "riverline-suit-turn-acceptance/1",
+  "date": "2026-12-02",
+  "productBaseCommit": "a0ce7e4",
+  "solverCommit": "1bd0fcc2c467fe263e5d99e880e486de060be7fe",
+  "python": "3.14.3",
+  "binarySha256": "bf3de1be9699d3ac889054eb4dd0211285b5f00a699876550e56ac21ebc44f8f",
+  "scriptSha256": "1609190b711d8fb3701976c58ad3a7dde12b9c72a625b26a62851fa9faf9b394",
+  "models": 9,
+  "qualityTargetCentibb": 0.1,
+  "isomorphism": [
+    {
+      "fixedProfile": false,
+      "rootValueDifferenceCentibb": 4.57763671875e-05,
+      "rootAllowedDifferenceCentibb": 0.4387786865234375,
+      "maxPerHandValueDifferenceCentibb": 0.0078125,
+      "comparedHandValues": 5858,
+      "unavailableZeroJointReachValues": 910
+    },
+    {
+      "fixedProfile": true,
+      "rootValueDifferenceCentibb": 0.0,
+      "rootAllowedDifferenceCentibb": 0.05,
+      "maxPerHandValueDifferenceCentibb": 0.0,
+      "comparedHandValues": 4512,
+      "unavailableZeroJointReachValues": 2256
+    }
+  ],
+  "independentEquityCases": 10,
+  "enumeratedRiverComparisons": 202268,
+  "maxEquityError": 6.581013223261323e-08,
+  "maxCallValueErrorCentibb": 0.0005161597697167508,
+  "futureChanceNodes": 190559,
+  "lowestUnusedCardMismatches": 0,
+  "menuCompatibility": [
+    {
+      "source": "100bb_25x_Limp.cfr",
+      "offset": 75198,
+      "turnCanJam": [
+        true,
+        true
+      ],
+      "riverCanJam": [
+        true,
+        true
+      ],
+      "nodeCount": 18
+    },
+    {
+      "source": "HU_NoRake/100bb_HU.cfr",
+      "offset": 74982,
+      "turnCanJam": [
+        false,
+        true
+      ],
+      "riverCanJam": [
+        true,
+        true
+      ],
+      "nodeCount": 15
+    }
+  ],
+  "tests": {
+    "command": "python -m unittest discover -s tests/pio_cfr -q",
+    "passed": 104
+  },
+  "sourcePolicyRecovered": false,
+  "sourceFrequencyCertified": false,
+  "evidenceFiles": [
+    {
+      "path": "2h/input.json",
+      "sha256": "f143f23cdf8f64b75279dffa22d62ba0a091742dbfc8fe2438db2ecb5722c9b7"
+    },
+    {
+      "path": "2h/solution.json",
+      "sha256": "886d4e46f8e23b9f37024c63b2eea5520acbafd955baa6bce34f51da844c66fc"
+    },
+    {
+      "path": "4h/input.json",
+      "sha256": "dead0709e5bc59ded1588309408677cf49d38608ab0bd55262d9f259bab7eecd"
+    },
+    {
+      "path": "4h/solution.json",
+      "sha256": "2c7a70077bd02a62569ecb91114c106e055834ae113a77798290fe30ada9fedd"
+    },
+    {
+      "path": "Ac/input.json",
+      "sha256": "6b9332d0bf303c498f7bea1a4d9b1eddc6c105b750b8a20b8118a98a28bc6262"
+    },
+    {
+      "path": "Ac/solution.json",
+      "sha256": "ef39b7b53f1bd09cfd572495c7e0fce120f645cc0bfac4ce808b8ac7bcb1f469"
+    },
+    {
+      "path": "analysis.json",
+      "sha256": "947518633e91ac6eda59a86f1d576750e072014a023d873b35e5750cb6151e99"
+    },
+    {
+      "path": "As/input.json",
+      "sha256": "d0e5b7f2257f7609752da9ce91524885c631470917d335b52f24d39af3ca4acd"
+    },
+    {
+      "path": "As/solution.json",
+      "sha256": "5729abd62f6f089d1fc070680b5c0e4b6b687938cd686812c929486dba07d0b1"
+    },
+    {
+      "path": "conditional-equity.json",
+      "sha256": "1a52817c5d43896840f5f2639fc3e843ec7b689fc1eb242d30af8d60a11fc1d4"
+    },
+    {
+      "path": "development-cases.json",
+      "sha256": "e3697ae52324b4ae3b43d64e88c66befd5cdb02156a8d6e1330557bf9bff564f"
+    },
+    {
+      "path": "independent-equity.json",
+      "sha256": "018fde05674d09a76b14132770d5bdb68b12dcca7bd8fe7cf02fc2c60a535e47"
+    },
+    {
+      "path": "intentionally-invalid-board-only-permutation.json",
+      "sha256": "11986c5351315903a8d15a4f42831f2d9be8312488c20078c91dd6a257d4cf04"
+    },
+    {
+      "path": "Jh/input.json",
+      "sha256": "118be3044c8a18cf3124f21f0ad314b78011db3f37e3ee40e64dad807fb2a9ce"
+    },
+    {
+      "path": "Jh/solution.json",
+      "sha256": "450d05b5bf22326f2cfe06b00f7de2b5298ac1550b2b87683889302f1b405f09"
+    },
+    {
+      "path": "Jh-fixed/input.json",
+      "sha256": "feb656d6af6bbf093153696d2dbd2cd3ed658cd12808802c8e80504b484efb03"
+    },
+    {
+      "path": "Jh-fixed/solution.json",
+      "sha256": "715bcabf6012672dfad698b2efb68606db3b82065a9658fe7de2b58b784d128c"
+    },
+    {
+      "path": "Jh-fixed-permuted/input.json",
+      "sha256": "b23bce41ef58de205ba5f3a565277eeaaa4ac816c01e92f2bf4a1a117922e55e"
+    },
+    {
+      "path": "Jh-fixed-permuted/solution.json",
+      "sha256": "770d3c082907e318ca5851e39e6f0cbd84a0efd52000986ac1decb4635c03e07"
+    },
+    {
+      "path": "Jh-permuted/input.json",
+      "sha256": "b9920bc1faafe858f375ff0d800b51a6b3f506d1b52b86c99d35f22e68c76412"
+    },
+    {
+      "path": "Jh-permuted/solution.json",
+      "sha256": "375382b6af9c0ee2364e9ac06a5a324650ac0aa16b52f2ca9bcfc6038e823b43"
+    },
+    {
+      "path": "Js/input.json",
+      "sha256": "42971708d95707a0260d89107e8d8be5e0da3d3c491a6cc041d61578bee6684a"
+    },
+    {
+      "path": "Js/solution.json",
+      "sha256": "82096f722011b7bdc63ad28d88357f2953996ae7414d34298b2594e30c4061f1"
+    },
+    {
+      "path": "plan.json",
+      "sha256": "c807548c5c94007606efef8368f9fb1ff8dfa5f11ea3975205df5cceb4993778"
+    },
+    {
+      "path": "template-audit.json",
+      "sha256": "a092ba58226e867292716815fa53c20588ae0821204c2edc4c82448d4979c831"
+    }
+  ],
+  "archive": {
+    "path": ".data/reference-candidates/pio-suit-turn-20261202/suit-turn-evidence.zip",
+    "sha256": "ba0f089d5652ee6f3151327345c14238bf7eb752eeced96cb661f636296559e9",
+    "bytes": 2399789
+  }
+}

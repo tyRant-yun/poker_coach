@@ -29,7 +29,8 @@ def menus(nodes, start, stack):
     node = nodes[start]
     flags = []
     for p, kind in enumerate(("BB/OOP","SB/IP")):
-        if node["kind"] != kind or node["strategyStorage"] != "omitted-in-save":
+        if (node["kind"] != kind or node["strategyStorage"] not in ("omitted-in-save", "single-action-no-array")
+                or (node["strategyStorage"] == "single-action-no-array" and node["childCount"] != 1)):
             raise ValueError("unexpected actor or stored strategy")
         actions = {c["action"]:c for c in node["children"]}
         if len(actions)!=node["childCount"] or set(actions) not in ({"check"},{"check","raise"}):
