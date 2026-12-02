@@ -24,7 +24,7 @@ Pio两包的[独立数值验收](task-packs/pio-independent-qualification-2026-1
 
 [频率核验后续](task-packs/pio-frequency-hypotheses-2026-12-01.md)聚焦跨街映射与翻后缓存原点；先验证新约束，再检验169到1326映射，禁止通过任意重排或改频率制造一致。
 
-[阻断指纹与单手牌研究](task-packs/pio-hand-identity-2026-12-01.md)已形成741个唯一编码对及具体查询；后续以终态价值锚点和花色关系约束剩余585列、缓存原点与169映射，仍不自动接纳频率。
+[手牌与收益验收](task-packs/pio-engine-compatibility-2026-12-01.md#手牌与收益验收)给出了有证据类型的完整1326列查询表。下一增量可直接在Solver源仓实现原件结构、已存动作码和组合查询，并用两份100BB的手牌回读做集成对照。缓存价值与169牌类继续独立验证。
 
 [CFR引擎兼容目标](task-packs/pio-engine-compatibility-2026-12-01.md)按完整打开/查询/价值/续街重建推进；已有终态枚举复用，先区分机会核/缓存版本，再在Solver源仓闭合真实来源读取及重建，不以诊断包装器替代目标。
 

@@ -53,3 +53,43 @@
 目标保持active。当前结构/手牌/策略解释仍部分认证；范围/缓存价值没有全资格；省略街重建尚未实现；Solver源打开/查询后端和产品接入尚未实现；UPI仅终态微树和若干读取路径有实测，并非完整命令兼容。因此不标完成，也没有满足blocked条件。
 
 下一条可区分实验仍可从现有原件和已枚举结果推进：检验代表机会核的阻断/权重归一化，以及缓存与当前/平均策略版本关系；不要重跑已保存的13.59亿次结果。数值合同闭合后，在Solver源仓实现真实来源打开到查询，再扩展缺街重建与集成门。不能把本轮诊断参数当成解码常数。
+
+## 机会核与缓存版本增量
+
+本次继续复用已封存1270作业。主Agent独占新增机会核实现、候选计划、数据和集成；先固定原scalar/均匀、按Hero可见牌归一化、按私牌对可见牌归一化，以及当前/最大响应缓存递推的可区分实验，不拟合任意牌面权重。
+
+两名子Agent本次仍只读：`pio_format_semantics` 独立审查现金流/归一化公式、找语义错误；`cfr_solver_contract` 审查当前源存储是否已有可用的量化/版本或字段对应证据。不得写主实现或共享生成文件，不递归委派。主Agent保留全部原始结果和失败解释，目标保持完整，不改变旧包资格。
+
+## 手牌与收益验收
+
+2026-12-02。原件、完整结果和来源SHA均在本地。可查询数据包位于 `.data/reference-candidates/pio-engine-compatibility-20261201/kernel-v1/hand-decoding-evidence.zip`。版本与结果指纹见[验收收据](../../research/pio_cfr/hand-cashflow-acceptance.json)。
+
+| 查询或检验 | 结果 |
+| --- | --- |
+| 从部分组合恢复整张表 | 741列的阻断指纹提供锚点。假定同一点数的四张牌连续编码，花色为编码模4。公共牌未用的两种花色互换时，合法私牌可对应到已知锚点。对剩余585列的全部候选逐一比较四个原始缓存槽，无需先命名其单位或读入UPI牌序。 |
+| 跨来源复核 | 四槽按各牌面各槽的合法列平均绝对值缩放。11份非抽水标签来源、6份抽水标签来源分别按平均绝对差排候选。两组各自585列均有唯一首选，逐列一致，585个编码对互异。留出组最小第一、第二名分差0.06652，首选误差与次选之比最大0.003714。仅训练和留出文件独立，部分翻牌纹理重叠。 |
+| 对花色误差的实测 | 对已知身份的可互换列做29458个合法对照，仅26个四槽完全相等。项目使用相似度和候选间距，保存每列结果。训练后才引入标准牌名，1326/1326与Free UPI组合顺序一致。不可见花色的原始编码命名仍依赖上述同点数排列假设。 |
+| 严格留出新牌面 | 从6份留出文件中去掉训练见过的翻牌，按公共牌去重，每个只取第一次观察。剩余76种新牌面，其中20种用齐可见三种花色，无法构造相应交换。其余牌面的比较仍令585列各自唯一首选，全部与训练结果相同。 |
+| 两份原件回读 | 新辨认的第1325列为原始对0、1，对应AsAh。旧源100BB在节点48250读到偏移50972、字节6f00、整数111。新无抽水100BB在节点42658读到偏移45380、字节7d47、整数18301。两份来源各自的公共行动路径和牌面见包中AsAh-traces.json。 |
+| 条件收益 | 旧Limp首个翻前出口的79个翻牌，针对AA、KK、QQ、AKs、AKo的2408个合法牌面与私牌组合。固定IP在BB过牌后全下，使用BB翻前到达、BB过牌、BB面对全下跟注三个范围因素，排除公私牌冲突。每个合法对手990种转河，合计2577017520次比较。所有2408条保留精确分数和现金流原点。 |
+| AsAd与AsAh同一节点 | 各投入43BB、剩余57BB、4s2s2d上BB过牌。AsAd全下时BB跟注37.1583%，被跟注权益62.1680%，全手牌净收益+36.0648BB，从当前决定的收益+79.0648BB。AsAh依次为36.4822%、60.4762%、+34.9566BB、+77.9566BB。零抽水和对手频率编码属于条件。过牌后槽1分别为491.81018、478.04553，单位未定，仍无法比较全下和过牌的EV。 |
+| 代表翻牌与牌类聚合 | 新增1138个AKs/AKo枚举作业，复用1270个AA/KK/QQ作业。2种权重×3种归一化×3种递推×2种牌类聚合共36种。用AA/KK拟合，共同尺度外推到QQ/AKs/AKo。固定原标量、当前策略和物理现金流时，按组合加总的留出最大误差33.41，按组合平均为1154.67，单位均为前缀缓存原单位。每牌面按Hero归一化会使双方采用不同机会测度，仅作诊断。 |
+| 缓存解释边界 | 以平面2/3为截止值、选择最佳响应、按原标量和组合加总时，六个留出值最大误差22.11。旧源79个翻牌的后两槽分别高于前两槽，各92904个正差、11850个阻断零差。翻前另有6个IP手牌类出现负差。仍无精确缓存递推或单位认证。 |
+
+验收环境为Windows、Python 3.14.3、NumPy 2.4.4，原生摊牌枚举沿用前述固定Rust构建。新增已知答案门覆盖双方机会分母、最佳响应选项、手牌阻断、条件跟注权益、两个现金流原点和零质量。冻结后104个CFR测试通过。源身份、585个逐列排名及两份实际回读均逐项保留。Solver原生来源后端、完整翻前策略认证与省略街重建仍待完成。
+
+### 复现
+
+以下命令从产品仓根目录运行，输出文件名须尚未存在。
+
+```powershell
+$base = '.data/reference-candidates'
+$proof = "$base/pio-independent-20261201/qualified-terminal-v1/proofs"
+$root = "$base/pio-engine-compatibility-20261201"
+$index = "$base/pio-usable-20261201/full-recovery-receipt.json"
+python -m research.pio_cfr.suit_identity $index "$base/pio-hand-identity-20261201/qualified-v3" --hand-order-log "$proof/hand-order.log" --output "$root/new-suit-map.json"
+python -m research.pio_cfr.hand_trace $index --table D:/piosolver/pf_tables.dat --class-order-log "$proof/class-order.log" --hand-order-log "$proof/hand-order.log" --column-map "$root/new-suit-map.json" --hand AsAh --output "$root/new-AsAh.json"
+python -m research.pio_cfr.hand_cashflow $root --class-order-log "$proof/class-order.log" --hand-order-log "$proof/hand-order.log" --output "$root/new-cashflow.json"
+python -m research.pio_cfr.chance_kernel $root --class-order-log "$proof/class-order.log" --hand-order-log "$proof/hand-order.log" --output "$root/new-kernels.json"
+python -m unittest discover -s tests/pio_cfr -q
+```

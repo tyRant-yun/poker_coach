@@ -1,0 +1,47 @@
+{
+  "schema": "riverline-cfr-hand-cashflow-acceptance/1",
+  "researchBaseline": "f030ecc",
+  "sources": 17,
+  "blockerUnique": 741,
+  "suitSupported": 585,
+  "novelBoardHoldout": {
+    "boards": 76,
+    "distinctUniqueAgreements": 585
+  },
+  "postLearningUPIMatches": 1326,
+  "nativeEnumerationJobs": 2408,
+  "nativeRunouts": 2577017520,
+  "conditionalHandShoves": 2408,
+  "kernelVariants": 36,
+  "cacheSemanticsCertified": false,
+  "preflop169OrderCertified": false,
+  "sourceFrequencyCertified": false,
+  "productAdmission": false,
+  "bundle": {
+    "relativePath": ".data/reference-candidates/pio-engine-compatibility-20261201/kernel-v1/hand-decoding-evidence.zip",
+    "bytes": 410935,
+    "sha256": "9933911ee56c5342800a9db1bd53448e7ee3d5c86ae2d5641246fe77c9adac0b",
+    "members": {
+      "hand-column-map.json": "0e71dc718b7c08066b5cfdc968abcc482f9317828da033871f960a261e2a7928",
+      "AsAh-traces.json": "e50f8f45456164b15f1766ebd9a8563c642ffb91aeab1357078d27ae0894f1a5",
+      "hand-cashflow.json": "1545d497b6ec9389a12699bd97583462c8cab5ce6c37a6b42332719decfb9891",
+      "kernel-comparisons.json": "64cbcbc93ad4331fda7dd96813d6289c52cae4da5fb9db3a0c8d4257e4175690",
+      "additional-plan.json": "1fc2459011a88e4b2234518cdfadeeee4090e22c1155e8d4f62f8ed1f5c161c8",
+      "enumeration-receipt.json": "66a9c46e5048e1dfffacf4774899ccca9ce280bdc8acbae5902d2b4c0d0e9f8d"
+    }
+  },
+  "computationInputs": {
+    "additional-equity.jsonl": "7e33c25b983fdd53155adbcddcbff4c746882c19397cdc29a87b68b6e7e3bd34",
+    "flop-equity-raw.jsonl": "8fa65fa98e1d335aad2808a43aa445f1ef312fd3b6717ea67022a2c642f69766",
+    "old-limp-graph.json.gz": "e0de865459a3277c89802240290d2b001aeb072db4869739c31c33d9a38189f5",
+    "anchor-plan.json": "f35f5ac0bc228735036fcf6215e560b0a8d8c291854ce88541794e00396adf6d"
+  },
+  "code": {
+    "suit_identity.py": "c4b57efd31402090a672cf66d7e93ce708d44c048ed82ca219275947024b8d60",
+    "hand_trace.py": "cf23357b49e45e40f1a827c3645df06f0910276876392b95ffde013b1830d51b",
+    "hand_cashflow.py": "5916f2afa1cd675f37f6c81f0def942a974642995ff7924cf8d8db3f7c572820",
+    "cache_anchor.py": "ec08c69729891ad5ae564fbbb496d757cf3cd0aa6ce6cc3eb0962cc1edd992f8",
+    "chance_kernel.py": "5a65546e6bf8727a81445b8ca36019f9f4d5b0ca708a902c5709a124afcb07d8"
+  },
+  "verification": "python -m unittest discover -s tests/pio_cfr -q: 104 passed; two source traces; subset holdout; byte-identical kernel recomputation"
+}

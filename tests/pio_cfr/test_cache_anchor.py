@@ -35,5 +35,14 @@ class CashflowRecurrenceTests(unittest.TestCase):
     def test_zero_compatible_reach_has_no_payoff_contribution(self):
         self.assertEqual(affine_cf(self.graph(),0,0,0,[1,0],[(0,1),(2,3)],[-1,-1]),(0.,0.,0.))
 
+    def test_best_response_chooses_one_action_against_whole_opponent_range(self):
+        graph = self.graph()
+        graph["nodes"][4]["cache"]["planes"].extend([[100, 0], [0, 100]])
+        arguments = (graph, 0, 0, 0, [0, 2], [(0, 1), (2, 3)], [-1, 1485])
+        jam = affine_cf(*arguments, best_response=True)
+        self.assertAlmostEqual(jam[0], 220 / 3)
+        self.assertEqual(jam[1:], (0., 0.))
+        self.assertEqual(affine_cf(*arguments, plane_offset=2, best_response=True), (0., 200., 2.))
+
 
 if __name__=='__main__':unittest.main()

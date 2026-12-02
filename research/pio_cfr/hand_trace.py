@@ -104,9 +104,15 @@ def future_skeleton(reader, cache_offset, pair):
                 sourceFuturePolicyRecovered=False)
 
 
-def trace_source(entry, collected, identity, table, hand, hero=1):
+def trace_source(entry, collected, identity, table, hand, hero=1, *, suit_lookup=None):
     pair = raw_pair_for_name(hand)
-    location = locate_pair(identity, pair)
+    if suit_lookup is None:
+        location = locate_pair(identity, pair)
+    else:
+        record = suit_lookup[tuple(pair)]
+        location = dict(rawCodes=pair, possibleColumns=[record["column"]],
+                        status="unique-source-column" if record["evidence"] == "blocker-unique"
+                        else "suit-supported-source-column", method=record["evidence"])
     label = hand_class(hand)
     class_column = table.classes.index(label)
     with CfrReader(entry["source"]) as reader:
@@ -152,7 +158,7 @@ def trace_source(entry, collected, identity, table, hand, hero=1):
                 bestActionUnderAssumptions="call" if ev > 0 else "fold" if ev < 0 else "indifferent",
                 assumption="zero rake; current169 mapping and decoded opponent reach factors", sourceEVRecovered=False))
         flop = None
-        if location["status"] == "unique-source-column":
+        if location["status"] in ("unique-source-column", "suit-supported-source-column"):
             combo_column = location["possibleColumns"][0]
             sample = next((s for s in collected["samples"] if not set(pair).intersection(s["boardCodes"])), None)
             if sample:
@@ -240,6 +246,8 @@ def main():
     parser.add_argument("--class-order-log", type=Path, required=True)
     parser.add_argument("--hand-order-log", type=Path, required=True)
     parser.add_argument("--hand", default="AsAd")
+    parser.add_argument("--column-map", type=Path,
+                        help="query both 100BB sources using a previously validated full suit/blocker mapping")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     try:
@@ -247,6 +255,32 @@ def main():
         classes = args.class_order_log.read_text(encoding="utf-8").split("__RIVERLINE_END__")[1].split()
         hands = args.hand_order_log.read_text(encoding="utf-8").split("__RIVERLINE_END__")[2].split()
         table = EquityCounts(args.table, classes, hands)
+        if args.column_map:
+            report = json.loads(args.column_map.read_text(encoding="utf-8"))
+            entries = json.loads(args.index.read_text(encoding="utf-8"))["files"]
+            if (report["schema"] != "riverline-cfr-suit-identity/1"
+                    or report["sourceHashes"] != {e["identity"]: e["sha256"] for e in entries}
+                    or len(report["columns"]) != len(hands)):
+                raise ValueError("column map does not cover the indexed sources")
+            lookup = {}
+            for i, (row, name) in enumerate(zip(report["columns"], hands)):
+                if (row["column"] != i or name != row["upiName"] or row["rawPair"] != raw_pair_for_name(name)
+                        or row["evidence"] not in ("blocker-unique", "blocker-and-suit-similarity")):
+                    raise ValueError("incomplete or inconsistent qualified hand lookup")
+                lookup[tuple(row["rawPair"])] = row
+            if len(lookup) != 1326:
+                raise ValueError("hand lookup is not bijective")
+            selected = [e for e in entries if e["identity"] in ("100bb_25x_Limp.cfr", "HU_NoRake/100bb_HU.cfr")]
+            if len(selected) != 2:
+                raise ValueError("two 100BB trace sources required")
+            traces = [trace_source(e, collect_source(e), None, table, args.hand, suit_lookup=lookup) for e in selected]
+            with args.output.open("x", encoding="utf-8") as stream:
+                json.dump(dict(columnMapSha256=hashlib.sha256(args.column_map.read_bytes()).hexdigest(),
+                               traces=traces), stream, indent=2)
+                stream.write("\n")
+            print(json.dumps(dict(hand=args.hand, column=lookup[tuple(raw_pair_for_name(args.hand))]["column"],
+                                  traceSources=len(traces))))
+            return 0
         identity, traces = run(args.index, table, hands, args.output, args.hand)
         print(json.dumps(dict(status=identity["status"], uniquelyIdentified=identity["mapping"]["uniquelyIdentified"],
             ambiguous=identity["mapping"]["ambiguous"], holdout=identity["heldout"], traceSources=len(traces))))

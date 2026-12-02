@@ -62,7 +62,7 @@ def extract_graph(entry):
                     scope="first preflop split; current class/combo interpretation; explicit zero rake")
 
 
-def affine_cf(graph, root, hero, column, opponent, pairs, twice_wins):
+def affine_cf(graph, root, hero, column, opponent, pairs, twice_wins, *, plane_offset=0, best_response=False):
     """Unnormalized opponent CF value; hero path probabilities multiply once."""
     nodes = graph["nodes"]
     if isinstance(next(iter(nodes)), str):
@@ -77,7 +77,7 @@ def affine_cf(graph, root, hero, column, opponent, pairs, twice_wins):
         if n["kind"] == 2:
             if n.get("cache") is None:
                 raise ValueError("missing cache at cutoff")
-            return (0., mass * n["cache"]["planes"][hero][column], mass * (1 if hero == 0 else -1))
+            return (0., mass * n["cache"]["planes"][hero + plane_offset][column], mass * (1 if hero == 0 else -1))
         if n["kind"] == 3:
             if n["action"] == "fold":
                 folder = nodes[n["parent"]]["kind"]
@@ -95,6 +95,11 @@ def affine_cf(graph, root, hero, column, opponent, pairs, twice_wins):
             return total, 0., 0.
         actor = n["kind"]
         result = [0., 0., 0.]
+        if actor == hero and best_response:
+            # Fixed test a=1,b=0. This does not fit units or assert that the
+            # source planes themselves are BR values.
+            alternatives = [visit(child, weights) for child in n["children"]]
+            return max(alternatives, key=lambda value: value[0] + value[1])
         for child in n["children"]:
             action = nodes[child]["childIndex"]
             policy = n["policyNumerators"][action]
