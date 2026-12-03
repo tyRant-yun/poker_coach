@@ -67,6 +67,34 @@ test("data enhanced SNG: preflop EV, fractional ranges, flop multi-size EV and e
   const preflop = report.nodes.find((n: any) => n.street === 0 && n.estimate),
     flop = report.nodes.find((n: any) => n.street === 1 && n.solutionId);
   expect(preflop?.estimate.samples).toBeGreaterThanOrEqual(16);
+  expect(report.preflopFlow?.length).toBeGreaterThanOrEqual(2);
+  expect(report.preflopFlow[0].action).toContain("limp");
+  await page
+    .getByLabel("复盘街道", { exact: true })
+    .getByRole("button", { name: /^翻前/ })
+    .click();
+  await expect(
+    page.getByLabel("真实行动EV比较", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByLabel("真实行动EV比较", { exact: true }),
+  ).toContainText("limp");
+  await expect(
+    page.getByLabel("四街决定EV差时间线").getByRole("button").first(),
+  ).not.toContainText("未评价");
+  await expect(page.getByLabel("本决定建议")).not.toContainText(
+    "暂无可用EV比较",
+  );
+  const flow = page.getByLabel("翻前行动范围筛选", { exact: true });
+  await flow.locator("summary").first().click();
+  await expect(flow).toContainText("Hero · 策略假设");
+  await expect(flow).toContainText("Bot · 实际策略");
+  for (const step of report.preflopFlow)
+    await expect(flow).toContainText(step.action);
+  await flow.locator("details summary").first().click();
+  await expect(
+    flow.getByLabel("筛选后的13×13牌类范围", { exact: true }).first(),
+  ).toBeVisible();
   expect(
     flop,
     JSON.stringify(

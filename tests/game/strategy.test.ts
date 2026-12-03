@@ -167,6 +167,34 @@ test("AF: unavailable is not zero loss, marked questions rank first, equal-value
   assert.equal(r.unknown, 1);
   assert.equal(r.priority, 2);
   assert.equal("totalLoss" in r, false);
+  const estimated = reportSummary({
+    ...report,
+    nodes: [
+      {
+        ...report.nodes[0],
+        gapBb: undefined,
+        status: "completed",
+        estimate: {
+          samples: 128,
+          model: "fixed-policy",
+          sourceHash: "source",
+          gapLowBb: 0,
+          gapHighBb: 2,
+        },
+      },
+    ],
+  });
+  assert.equal(estimated.estimated, 1);
+  assert.equal(
+    estimated.unknown,
+    0,
+    "computed uncertainty is not missing evaluation",
+  );
+  assert.equal(
+    estimated.evaluated,
+    0,
+    "uncertainty must not fabricate a definite EV loss",
+  );
   const a = decisionAdvice({
     ...report.nodes[0],
     gapBb: 0,

@@ -10,7 +10,60 @@ import { AnalysisService } from "../../runtime/service.ts";
 import { DiskStore } from "../../runtime/store.ts";
 import { Rules } from "../../runtime/game/rules.ts";
 import { autoConfiguration } from "../../src/modules/play/review.ts";
+import { preflopRangeFlow } from "../../runtime/game/preflop-flow.ts";
 import type { HandView } from "../../src/modules/play/domain.ts";
+
+test("limp/check flow preserves both actors' mixed weights without future board blockers", async () => {
+  const reference = referenceIdentity("old-limp", huSngReferenceId);
+  const { ownCards: _private, ...first } = {
+    ...JSON.parse(readFileSync("contracts/bot-golden.json", "utf8")),
+    contract: "riverline-bot/2",
+    startingStacks: [10000, 10000],
+  };
+  const second = {
+    ...first,
+    sequence: 1,
+    actor: 1,
+    playerId: "opponent-1",
+    stacks: [9900, 9900],
+    bets: [100, 100],
+    pot: 200,
+    history: [{ actor: 0, street: 0, kind: "call" }],
+    legal: [{ kind: "check" }, { kind: "raise", min: 200, max: 10000 }],
+  };
+  const flow = await preflopRangeFlow(
+    {
+      provider: huSngReferenceId,
+      reference,
+      opponent: 1,
+      deadCards: ["As", "Ks", "Qs"],
+      maxSeconds: 30,
+      observations: [],
+      publicObservations: [
+        { request: first, action: { kind: "call" } },
+        { request: second, action: { kind: "check" } },
+      ],
+    },
+    0,
+    () => false,
+  );
+  assert.deepEqual(
+    flow.map((s) => s.actor),
+    [0, 1],
+  );
+  assert.match(flow[0].action, /limp/);
+  assert.match(flow[1].action, /check/);
+  assert.equal(flow[0].modelledHero, true);
+  assert.equal(flow[1].modelledHero, false);
+  for (const step of flow) {
+    assert(step.weights, step.reason);
+    assert(Object.values(step.weights).some((w) => w > 0 && w < 1));
+    assert(
+      Object.keys(step.weights).some((c) => c.includes("As")),
+      "future flop must not remove preflop combinations",
+    );
+  }
+});
 
 test(
   "new reference keeps true fractional action reaches and history snapshots",

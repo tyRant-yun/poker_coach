@@ -154,14 +154,20 @@ export function ReviewActionChart({ node }: { node: ReviewNode }) {
                   ? node.actionAmountOffset / (node.bigBlind ?? 100)
                   : undefined);
               const name =
-                own === undefined
-                  ? actionName(action.action)
-                  : actionLabel(action.action, {
-                      bigBlind: node.bigBlind,
-                      potBb: node.potBb,
-                      investedBb: [own, own + node.callBb],
-                      actor: 0,
-                    });
+                node.street === 0 &&
+                /^call$/i.test(action.action) &&
+                node.limpAvailable
+                  ? "补齐盲注（limp）"
+                  : node.street === 0 && /^check$/i.test(action.action)
+                    ? "过牌（check）"
+                    : own === undefined
+                      ? actionName(action.action)
+                      : actionLabel(action.action, {
+                          bigBlind: node.bigBlind,
+                          potBb: node.potBb,
+                          investedBb: [own, own + node.callBb],
+                          actor: 0,
+                        });
               return (
                 <li
                   key={`${index}-${action.action}`}

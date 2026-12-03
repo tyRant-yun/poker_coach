@@ -142,6 +142,7 @@ export class GameService {
     handId: string,
     input: ReviewInput,
     cancelled: () => boolean = () => false,
+    includeDecision = true,
   ) {
     const hand = this.get(handId);
     demand(
@@ -253,11 +254,16 @@ export class GameService {
       }
     return {
       provider: provider!,
-      decisionRequest: this.botObservation({
-        ...hand,
-        actions: hand.actions.slice(0, input.sequence),
-        state: await this.replay(hand, hand.actions.slice(0, input.sequence)),
-      }),
+      decisionRequest: includeDecision
+        ? this.botObservation({
+            ...hand,
+            actions: hand.actions.slice(0, input.sequence),
+            state: await this.replay(
+              hand,
+              hand.actions.slice(0, input.sequence),
+            ),
+          })
+        : undefined,
       reference: hand.seating?.reference,
       ...(isReferenceBot(provider!) ? { publicObservations } : {}),
       opponent,
@@ -265,6 +271,32 @@ export class GameService {
       observations,
       maxSeconds: 30,
     };
+  }
+  async reviewPreflopContext(
+    handId: string,
+    cancelled: () => boolean = () => false,
+  ) {
+    const hand = this.get(handId);
+    demand(
+      hand.state.complete,
+      "完成本手后读取翻前范围",
+      "INFORMATION_RESTRICTED",
+    );
+    const nextStreet = hand.state.events.findIndex((e) => e.street > 0);
+    const sequence = nextStreet < 0 ? hand.actions.length : nextStreet;
+    const snapshot = this.project(hand, await this.replay(hand, []), []);
+    return this.reviewBotContext(
+      handId,
+      {
+        sequence,
+        snapshot,
+        root: snapshot,
+        prefix: [],
+        chosen: { actor: snapshot.hero, kind: "check" },
+      },
+      cancelled,
+      false,
+    );
   }
   async reviewInputs(handId: string): Promise<ReviewInput[]> {
     const hand = this.get(handId);

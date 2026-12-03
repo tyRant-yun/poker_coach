@@ -13,12 +13,18 @@ export function reportSummary(report: ReviewReport) {
   return {
     total: report.nodes.length,
     evaluated: evaluated.length,
+    estimated: report.nodes.filter(
+      (n) =>
+        n.estimate && n.status === "completed" && !Number.isFinite(n.gapBb),
+    ).length,
     pending: report.nodes.filter((n) =>
       ["queued", "running"].includes(n.status),
     ).length,
     unknown: report.nodes.filter(
       (n) =>
-        !Number.isFinite(n.gapBb) && !["queued", "running"].includes(n.status),
+        !Number.isFinite(n.gapBb) &&
+        !n.estimate &&
+        !["queued", "running"].includes(n.status),
     ).length,
     // Deliberately no total EV loss: independent local models are not one game.
     priority: [...report.nodes].sort(

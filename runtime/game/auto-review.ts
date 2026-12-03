@@ -24,6 +24,7 @@ import {
 } from "../../src/modules/play/review.ts";
 import { usesTurnPath } from "../../src/modules/analysis/real-domain.ts";
 import { evaluatePreflopActions } from "./preflop-rollout.ts";
+import { preflopRangeFlow } from "./preflop-flow.ts";
 import { queryReference } from "../bots/reference-query.ts";
 import { isReferenceBot } from "../../src/modules/play/seating.ts";
 import type {
@@ -982,7 +983,7 @@ export class AutoReviewService {
       if (estimate.pairedGap.lowBb > 0)
         node.gapBb = estimate.pairedGap.estimateBb;
       node.status = "completed";
-      node.reason = `按固定Bot策略和动作条件范围，重新抽取未知手牌/未来牌，使用${estimate.samples}组共同样本完整结算。当前BB下的模型EV估计；后续Hero也按同Bot策略，不是完整GTO。候选最佳与原行动差值区间[${estimate.pairedGap.lowBb.toFixed(3)}, ${estimate.pairedGap.highBb.toFixed(3)}] bb，区间含0不判确定错误。频率是该策略样本中的选择比例。`;
+      node.reason = `按固定Bot策略和动作条件范围，重新抽取未知手牌/未来牌，使用${estimate.samples}组共同样本完整结算。当前BB下的模型EV估计；后续Hero也按同Bot策略，不是完整GTO。候选最佳与原行动差值区间[${estimate.pairedGap.lowBb.toFixed(3)}, ${estimate.pairedGap.highBb.toFixed(3)}] bb，区间含0不判确定错误。${context.provider === "hu-cfr-reference/0.4" ? "频率来自固定策略的精确查询。" : "频率是该策略样本中的选择比例。"}`;
       return;
     }
     const config = botPostflopConfiguration(input, weights);
@@ -1248,6 +1249,26 @@ export class AutoReviewService {
       if (this.game.reviewProfile(report.handId).sng)
         report.referenceHash = null;
       if (report.target === "bot") {
+        if (
+          !report.preflopFlow &&
+          inputs.length &&
+          inputs[0].snapshot.session?.botId === "hu-cfr-reference/0.4"
+        ) {
+          try {
+            const context = await this.game.reviewPreflopContext(
+              report.handId,
+              () => this.cancelled(token),
+            );
+            report.preflopFlow = await preflopRangeFlow(
+              context,
+              inputs[0].snapshot.hero,
+              () => this.cancelled(token),
+            );
+          } catch (error) {
+            report.preflopFlowError = (error as Error).message;
+          }
+          if (this.cancelled(token)) return;
+        }
         for (const node of report.nodes) {
           if (node.status === "completed") continue;
           node.status = "queued";

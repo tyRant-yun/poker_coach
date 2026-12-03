@@ -45,6 +45,7 @@ export type ReviewInput = {
   chosen: GameAction;
 };
 export type ReviewNode = {
+  limpAvailable?: boolean;
   bigBlind?: number;
   estimate?: {
     samples: number;
@@ -110,6 +111,15 @@ export type ReviewNode = {
   turnPath?: import("../../../contracts/solver/turn.ts").TurnPath;
 };
 export type ReviewReport = {
+  preflopFlow?: {
+    sequence: number;
+    actor: number;
+    action: string;
+    modelledHero: boolean;
+    weights?: Record<string, number>;
+    reason?: string;
+  }[];
+  preflopFlowError?: string;
   deferred?: boolean;
   target?: ReviewTarget;
   version: "auto-review/1" | "auto-review/2" | "auto-review/3";
@@ -186,6 +196,8 @@ export function nodeFacts(input: ReviewInput): ReviewNode {
     contestablePot = s.pot - excess;
   return {
     sequence: input.sequence,
+    limpAvailable:
+      s.street === 0 && call > 0 && !s.events.some((e) => e.kind === "raise"),
     bigBlind: unit,
     street: s.street,
     chosen: input.chosen,

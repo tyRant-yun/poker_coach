@@ -80,6 +80,56 @@ async function fixture(dealer = 1): Promise<ReviewInput> {
   }
 }
 
+test("BB facing a limp receives a real check EV and raise alternatives", async () => {
+  const input = await fixture(1);
+  const rules = new Rules();
+  try {
+    const holes = ["Ac", "Ad", "7c", "2h"];
+    const deck = [
+      ...holes,
+      ...[..."23456789TJQKA"]
+        .flatMap((r) => [..."cdhs"].map((s) => r + s))
+        .filter((c) => !holes.includes(c)),
+    ];
+    const state = await rules.replay({
+      players: 2,
+      deck,
+      actions: [{ actor: 1, kind: "call" }],
+      stacks: [200, 200],
+    });
+    const snapshot = {
+      ...input.snapshot,
+      ...state,
+      hero: 0,
+      heroCards: ["Ac", "Ad"],
+      revealed: [[], []],
+    };
+    const result = await evaluatePreflopActions({
+      input: {
+        ...input,
+        snapshot,
+        sequence: 1,
+        chosen: { actor: 0, kind: "check" },
+      },
+      opponentWeights: { "7c2h": 1 },
+      provider: "baseline-heuristic/1",
+      samples: 16,
+      maxSeconds: 30,
+    });
+    assert(
+      Number.isFinite(result.actions.find((a) => a.action === "check")?.evBb),
+    );
+    assert.equal(result.actions[result.chosenIndex].action, "check");
+    assert(result.actions.some((a) => a.action.startsWith("Raise ")));
+    assert(
+      !result.actions.some((a) => a.action === "call"),
+      "BB check must not be relabelled as limp/call",
+    );
+  } finally {
+    rules.close();
+  }
+});
+
 test("real PokerKit common-deal rollouts preserve sunk origin and physical seats; hidden/revealed data is not observed", async () => {
   const input = await fixture(0);
   const original = BotRegistry.prototype.decide;

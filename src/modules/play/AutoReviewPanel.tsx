@@ -265,6 +265,11 @@ export function AutoReviewPanel({
         <span>
           未评价<strong>{summary?.unknown ?? "准备中"}</strong>
         </span>
+        {!!summary?.estimated && (
+          <span>
+            模型已估计 · 差异未确定<strong>{summary.estimated}</strong>
+          </span>
+        )}
       </div>
       <p className={s.boundary}>
         EV差基于每个决定的参考模型；未知不记为零，各节点差值不累加为整手损失。
@@ -286,7 +291,9 @@ export function AutoReviewPanel({
                 <span>
                   {["queued", "running"].includes(n.status)
                     ? "待分析"
-                    : "未评价"}
+                    : n.estimate
+                      ? "已估计 · 差异未确定"
+                      : "未评价"}
                 </span>
               ) : (
                 <>
@@ -370,12 +377,52 @@ export function AutoReviewPanel({
               disabled={selectionBusy}
               onClick={() => onSelect(n.sequence)}
             >
-              决策 {n.sequence + 1} · {actionName(n.kind)}
+              决策 {n.sequence + 1} ·{" "}
+              {n.street === 0 &&
+              n.kind === "call" &&
+              !hand.events.slice(0, n.sequence).some((e) => e.kind === "raise")
+                ? "补齐盲注（limp）"
+                : actionName(n.kind)}
               {n.amount ? ` ${n.amount / (hand.sng?.bigBlind ?? 100)} bb` : ""}
               {n.marked ? " · 疑问" : ""}
             </button>
           ))}
       </div>
+      {street === 0 && !!report?.preflopFlow?.length && (
+        <details aria-label="翻前行动范围筛选">
+          <summary>翻前行动范围筛选 · limp / check / 加注</summary>
+          <p>
+            按公开翻前行动逐步筛选行动方的范围；每一步仅使用此前公开信息，不使用翻牌。Hero范围是同一固定策略下的模型假设，不代表你的真实打法。此处查看后续翻前动作，不改变下方原决策的EV。
+          </p>
+          {report.preflopFlow.map((step) => (
+            <div key={step.sequence}>
+              <strong>
+                行动 {step.sequence + 1} ·{" "}
+                {step.modelledHero ? "Hero · 策略假设" : "Bot · 实际策略"} ·{" "}
+                {step.action}
+              </strong>
+              {step.weights ? (
+                <BotRangeDetails
+                  weights={step.weights}
+                  board={[]}
+                  title={`${step.action}后的行动方范围`}
+                />
+              ) : (
+                <p>{step.reason}</p>
+              )}
+            </div>
+          ))}
+        </details>
+      )}
+      {street === 0 &&
+        botTarget &&
+        !report?.preflopFlow?.length &&
+        !busyReport && (
+          <p>
+            {report?.preflopFlowError ??
+              "此报告未保存完整翻前行动范围；重新分析可生成 limp、check 等逐步筛选。行动前对手尚未行动时，全组合先验属于正常状态。"}
+          </p>
+        )}
       {!hand.decisions.some((n) => n.street === street) && (
         <p>该街没有 Hero 决策（未到达该街、已弃牌或已全下）。</p>
       )}
@@ -421,6 +468,19 @@ export function AutoReviewPanel({
             <small>
               赔率未计后续下注、权益实现、抽水与多人边池，不能单独判断该跟注是否盈利。
             </small>
+          )}
+          {node.street === 0 && node.actions && (
+            <ReviewActionChart
+              node={{
+                ...node,
+                limpAvailable:
+                  node.limpAvailable ??
+                  (node.callBb > 0 &&
+                    !hand.events
+                      .slice(0, node.sequence)
+                      .some((e) => e.kind === "raise")),
+              }}
+            />
           )}
           {node.botRange && (
             <div className={s.rangeOverview} aria-label="Bot范围匹配与筛选">
@@ -603,7 +663,9 @@ export function AutoReviewPanel({
               当前街多尺度局部参考；后续街过牌摊牌，不等于完整翻后GTO。
             </p>
           )}
-          {node.actions && <ReviewActionChart node={node} />}
+          {node.street !== 0 && node.actions && (
+            <ReviewActionChart node={node} />
+          )}
           {node.solutionId && (
             <SolvedRangeComparison
               key={`${report?.reportId}:${node.sequence}`}
@@ -635,11 +697,13 @@ export function AutoReviewPanel({
           {advice && (
             <div className={s.advice} aria-label="本决定建议">
               <strong>
-                {node.actions?.length && node.gapBb !== undefined
-                  ? node.gapBb < 0.01
-                    ? "当前模型下行动价值接近"
-                    : `优先比较 ${actionName(node.actions.reduce((a, b) => (a.evBb > b.evBb ? a : b)).action, hand.sng?.bigBlind ?? 100)}`
-                  : "此节点暂无可用EV比较"}
+                {node.estimate
+                  ? advice.title
+                  : node.actions?.length && node.gapBb !== undefined
+                    ? node.gapBb < 0.01
+                      ? "当前模型下行动价值接近"
+                      : `优先比较 ${actionName(node.actions.reduce((a, b) => (a.evBb > b.evBb ? a : b)).action, hand.sng?.bigBlind ?? 100)}`
+                    : "此节点暂无可用EV比较"}
               </strong>
               {node.actions && (
                 <p>
