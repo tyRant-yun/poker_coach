@@ -1012,3 +1012,19 @@
   gap: 10px;
   font-size: 12px;
 }
+
+.sngProgress {
+  display: grid;
+  gap: 6px;
+  padding: 16px 18px;
+  margin-bottom: 16px;
+  background: #e8f3ee;
+  border: 1px solid #9cc6b5;
+  border-radius: 10px;
+}
+.sngProgress > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  font-weight: 600;
+}

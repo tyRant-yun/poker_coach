@@ -34,6 +34,7 @@ export function PlayPage() {
     [snapshot, setSnapshot] = useState<HandView>(),
     [decision, setDecision] = useState<number>(),
     [raise, setRaise] = useState(""),
+    [mode, setMode] = useState<"practice" | "sng">("practice"),
     [players, setPlayers] = useState<2 | 6>(6),
     [stackBb, setStackBb] = useState<TrainingDepth>(100),
     [positionMode, setPositionMode] = useState<"rotate" | "fixed" | "random">(
@@ -111,6 +112,15 @@ export function PlayPage() {
     if (id) {
       const current = await gameCall<HandView>("game_get", { handId: id });
       setHand(current);
+      setMode(current.sng ? "sng" : "practice");
+      setPlayers(current.players);
+      setStackBb(current.stackBb ?? 100);
+      setPositionMode(current.session?.mode ?? "rotate");
+      setFixedPosition(current.session?.fixedPosition ?? 0);
+      setBotId(current.session?.botId ?? "baseline-heuristic/1");
+      setReferenceScenario(
+        current.session?.reference?.scenarioId ?? "old-limp",
+      );
     }
   }
   useEffect(() => {
@@ -132,6 +142,7 @@ export function PlayPage() {
           const h = await gameCall<HandView>("game_get", { handId: id });
           if (alive) {
             setHand(h);
+            setMode(h.sng ? "sng" : "practice");
             setPlayers(h.players);
             setStackBb(h.stackBb ?? 100);
             setPositionMode(h.session?.mode ?? "rotate");
@@ -199,21 +210,13 @@ export function PlayPage() {
     setShowCompletedTable(false);
     if (settings.current) settings.current.open = false;
     const origin = route.current;
-    const next =
-      hand?.complete &&
-      players === hand.players &&
-      stackBb === (hand.stackBb ?? 100) &&
-      hand.session &&
-      positionMode === hand.session.mode &&
-      fixedPosition === hand.session.fixedPosition &&
-      botId === hand.session.botId &&
-      (botId !== huReferenceId ||
-        referenceScenario === hand.session.reference?.scenarioId);
+    const next = canContinue;
     const h = await gameCall<HandView>(
       next ? "game_next" : "game_create",
       next
-        ? { handId: hand.id }
+        ? { handId: hand!.id }
         : {
+            mode,
             players,
             stackBb,
             positionMode,
@@ -224,6 +227,7 @@ export function PlayPage() {
     );
     setSnapshot(undefined);
     setDecision(undefined);
+    setRaise("");
     await playback.play(h, () => setHand(h));
     if (!mounted.current || route.current !== origin) return;
     navigate(`/play?hand=${h.id}`);
@@ -244,7 +248,11 @@ export function PlayPage() {
     if (!hand) return;
     const extra =
       a.kind === "raise"
-        ? { amount: parseAmount(raise || String(a.min! / 100)) }
+        ? {
+            amount: hand.sng
+              ? parseChips(raise || String(a.min!))
+              : parseAmount(raise || String(a.min! / 100)),
+          }
         : {};
     const h = await gameCall<HandView>("game_act", {
       handId: hand.id,
@@ -359,12 +367,43 @@ export function PlayPage() {
     feedbackMode = !reviewMode && !!hand?.complete && !playback.playing,
     raiseAction = hand?.legal.find((a) => a.kind === "raise"),
     callAction = hand?.legal.find((a) => a.kind === "call");
+  const bigBlind = view?.sng?.bigBlind ?? 100;
+  const amount = (n: number) =>
+    view?.sng
+      ? `${n} 筹码（${(n / bigBlind).toFixed(2)} bb）`
+      : `${(n / 100).toFixed(n % 100 ? 2 : 0)} bb`;
+  const canContinue = !!(
+    hand?.complete &&
+    hand.session &&
+    mode === (hand.sng ? "sng" : "practice") &&
+    (!hand.sng || hand.sng.status === "playing") &&
+    players === hand.players &&
+    stackBb === (hand.stackBb ?? 100) &&
+    positionMode === hand.session.mode &&
+    fixedPosition === hand.session.fixedPosition &&
+    botId === hand.session.botId &&
+    (botId !== huReferenceId ||
+      referenceScenario === hand.session.reference?.scenarioId)
+  );
+  const nextLabel = canContinue
+    ? "下一手"
+    : hand?.sng && mode === "sng"
+      ? "按设置新开一场 SNG"
+      : hand?.sng
+        ? "按设置新建练习"
+        : mode === "sng"
+          ? "按设置新开一场 SNG"
+          : "下一手";
+  const raiseUnit = hand?.sng ? 1 : 100;
+
   return (
     <main className={`${s.page} ${!reviewMode ? s.practice : ""}`}>
       <ProductNav />
       <div className={s.heading}>
         <div>
-          <h1>{reviewMode ? "手牌复盘" : "整手练习"}</h1>
+          <h1>
+            {reviewMode ? "手牌复盘" : mode === "sng" ? "单挑 SNG" : "整手练习"}
+          </h1>
           <p hidden={!reviewMode}>
             {reviewMode
               ? "选一手牌，回到当时的决定。"
@@ -375,11 +414,45 @@ export function PlayPage() {
           <div className={s.start}>
             <>
               <label>
+                <span className={s.settingLabel}>模式</span>
+                <select
+                  aria-label="对局模式"
+                  value={mode}
+                  disabled={
+                    loading ||
+                    busy ||
+                    playback.playing ||
+                    (!!hand && !hand.complete)
+                  }
+                  onChange={(e) => {
+                    const selectedMode = e.target.value as "practice" | "sng";
+                    setMode(selectedMode);
+                    if (selectedMode === "sng") {
+                      setPlayers(2);
+                      setStackBb(100);
+                      setPositionMode("rotate");
+                      setFixedPosition(0);
+                      if (
+                        ![
+                          "baseline-heuristic/1",
+                          "hu-v2.2.2-experimental",
+                        ].includes(botId)
+                      )
+                        setBotId("baseline-heuristic/1");
+                    }
+                  }}
+                >
+                  <option value="practice">普通练习</option>
+                  <option value="sng">HU 连续筹码 SNG</option>
+                </select>
+              </label>
+              <label>
                 <span className={s.settingLabel}>桌型</span>
                 <select
                   aria-label="桌型"
                   value={players}
                   disabled={
+                    mode === "sng" ||
                     loading ||
                     busy ||
                     playback.playing ||
@@ -404,6 +477,7 @@ export function PlayPage() {
                   value={stackBb}
                   disabled={
                     loading ||
+                    mode === "sng" ||
                     players !== 2 ||
                     busy ||
                     playback.playing ||
@@ -430,7 +504,7 @@ export function PlayPage() {
                   onClick={() => void run(create)}
                   disabled={loading || busy}
                 >
-                  开始练习
+                  {mode === "sng" ? "开始 SNG" : "开始练习"}
                 </button>
               )}
             </>
@@ -490,6 +564,7 @@ export function PlayPage() {
                 位置安排
                 <select
                   aria-label="位置安排"
+                  disabled={mode === "sng"}
                   value={positionMode}
                   onChange={(e) =>
                     setPositionMode(e.target.value as typeof positionMode)
@@ -531,7 +606,8 @@ export function PlayPage() {
                     .filter(
                       (b) =>
                         b.id !== "baseline-heuristic/1" &&
-                        b.tableSizes.includes(players),
+                        b.tableSizes.includes(players) &&
+                        (mode !== "sng" || b.id === "hu-v2.2.2-experimental"),
                     )
                     .map((b) => (
                       <option key={b.id} value={b.id} disabled={!b.available}>
@@ -583,7 +659,9 @@ export function PlayPage() {
                     : botId === "sixmax-reference/0.2"
                       ? "六人0.2限100BB无抽水；固定基础对手门通过，整体强度未认证。"
                       : "基础对手使用轻量启发式，未作GTO声明。"}{" "}
-                更改设置将在下一手建立新会话。
+                {mode === "sng"
+                  ? "单挑每方初始10000筹码（100BB），按钮轮转，每10手升盲；下一手保留剩余筹码，一方筹码归零结束。更改设置将新开一场。"
+                  : "更改设置后将按设置新建练习会话。"}
               </p>
             </fieldset>
           </details>
@@ -644,7 +722,9 @@ export function PlayPage() {
             ? "完成第一手后，在这里回看你的决定。"
             : loading
               ? "正在读取手牌…"
-              : `每手 ${stackBb} bb · 无抽水`}
+              : mode === "sng"
+                ? "HU SNG · 每方10000筹码 · 每10手升盲 · 无抽水"
+                : `每手 ${stackBb} bb · 无抽水`}
         </div>
       )}
       {view && (
@@ -672,13 +752,57 @@ export function PlayPage() {
                   <small>
                     {h.net === null
                       ? "继续练习后复盘"
-                      : `${h.net >= 0 ? "+" : ""}${amount(h.net)}`}
+                      : h.sng
+                        ? `${h.net >= 0 ? "+" : ""}${h.net} 筹码`
+                        : `${h.net >= 0 ? "+" : ""}${(h.net / 100).toFixed(h.net % 100 ? 2 : 0)} bb`}
                   </small>
                 </button>
               ))}
             </aside>
           )}
           <section className={s.main}>
+            {view.sng && (
+              <section
+                className={s.sngProgress}
+                aria-label="SNG 比赛进度"
+                aria-live="polite"
+              >
+                <strong>
+                  {view.sng.status === "won"
+                    ? "SNG 获胜"
+                    : view.sng.status === "lost"
+                      ? "SNG 落败"
+                      : "HU SNG 进行中"}
+                </strong>
+                <span>
+                  第 {view.sng.level} 级 · 盲注 {view.sng.smallBlind}/
+                  {view.sng.bigBlind} 筹码
+                </span>
+                <span>
+                  本场第 {view.session?.handIndex ?? 1} 手 · 已完成{" "}
+                  {view.sng.handsPlayed} 手
+                </span>
+                <span>
+                  每10手升盲 · 下一手保留筹码 · 金额中的 bb 按当前大盲换算
+                </span>
+                <div>
+                  {view.stacks.map((stack, seat) => (
+                    <span key={seat}>
+                      {seat === view.hero ? "Hero" : "Bot"}：{amount(stack)} ·
+                      赢手 {view.sng!.wins[seat] ?? 0}
+                    </span>
+                  ))}
+                </div>
+                {view.sng.status === "playing" && (
+                  <small>
+                    {view.complete && view.sng.handsPlayed % 10 === 0
+                      ? "下一手升盲"
+                      : `距下次升盲还需完成 ${10 - (view.sng.handsPlayed % 10)} 手${!view.complete ? "（含本手）" : ""}`}
+                    ；手中筹码不含已投入底池。
+                  </small>
+                )}
+              </section>
+            )}
             {feedbackMode && (
               <div className={s.result} aria-label="本手结果">
                 <strong>
@@ -693,7 +817,7 @@ export function PlayPage() {
                   disabled={loading || busy}
                   onClick={() => void run(create)}
                 >
-                  下一手
+                  {nextLabel}
                 </button>
                 <button
                   aria-expanded={showCompletedTable}
@@ -969,15 +1093,17 @@ export function PlayPage() {
                   {raiseAction && (
                     <>
                       <label>
-                        下注/加注至 bb
+                        下注/加注至 {hand?.sng ? "筹码" : "bb"}
                         <input
-                          aria-label="下注/加注至 bb"
+                          aria-label={
+                            hand?.sng ? "下注/加注至筹码" : "下注/加注至 bb"
+                          }
                           type="number"
-                          step="0.01"
-                          min={raiseAction.min! / 100}
-                          max={raiseAction.max! / 100}
+                          step={hand?.sng ? "1" : "0.01"}
+                          min={raiseAction.min! / raiseUnit}
+                          max={raiseAction.max! / raiseUnit}
                           value={raise}
-                          placeholder={String(raiseAction.min! / 100)}
+                          placeholder={String(raiseAction.min! / raiseUnit)}
                           onChange={(e) => setRaise(e.target.value)}
                         />
                       </label>
@@ -991,7 +1117,7 @@ export function PlayPage() {
                       <button
                         disabled={busy}
                         onClick={() => {
-                          setRaise(String(raiseAction.max! / 100));
+                          setRaise(String(raiseAction.max! / raiseUnit));
                         }}
                       >
                         填入全下额
@@ -1027,7 +1153,7 @@ export function PlayPage() {
                         disabled={loading || playback.playing || busy}
                         onClick={() => void run(create)}
                       >
-                        下一手
+                        {nextLabel}
                       </button>
                     </>
                   )}
@@ -1135,8 +1261,10 @@ export function PlayPage() {
                 <details>
                   <summary>练习设置</summary>
                   <p>
-                    每手重置到 {view.stackBb ?? 100}{" "}
-                    bb；无抽水。位置与对手按本会话设置，手后反馈保留你的原始选择。实验候选的整体强度尚未认证。
+                    {view.sng
+                      ? "HU SNG 保留剩余筹码，每10手升盲，直至一方筹码归零；无抽水。"
+                      : `每手重置到 ${view.stackBb ?? 100} bb；无抽水。`}
+                    位置与对手按本会话设置，手后反馈保留你的原始选择。实验候选的整体强度尚未认证。
                   </p>
                 </details>
               </>
@@ -1181,7 +1309,7 @@ function frameText(frame?: import("./domain").PublicFrame) {
   if (frame.kind === "player-acted") {
     const action = frame.view.events.at(-1);
     return action
-      ? `${actionName(action.kind)}${frame.amount ? ` ${amount(frame.amount)}` : ""}`
+      ? `${actionName(action.kind)}${frame.amount ? ` ${frame.view.sng ? `${frame.amount} 筹码（${(frame.amount / frame.view.sng.bigBlind).toFixed(2)} bb）` : amount(frame.amount)}` : ""}`
       : "行动已提交";
   }
   return (
@@ -1203,4 +1331,10 @@ function parseAmount(text: string) {
   if (!/^\d+(?:\.\d{1,2})?$/.test(text)) throw Error("金额最多两位小数");
   const [whole, fraction = ""] = text.split(".");
   return Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
+}
+
+function parseChips(text: string) {
+  if (!/^\d+$/.test(text) || !Number.isSafeInteger(Number(text)))
+    throw Error("筹码金额必须为整数");
+  return Number(text);
 }

@@ -1127,6 +1127,17 @@ export class AutoReviewService {
           ? (this.strategies?.reference(inputs[0])?.summary.hash ?? null)
           : null;
       report.nodes = inputs.map(nodeFacts);
+      if (this.game.reviewProfile(report.handId).sng) {
+        report.referenceHash = null;
+        for (const node of report.nodes) {
+          node.status = "unsupported";
+          node.reason =
+            "SNG连续筹码与升盲尚未接入匹配的动作EV模型；保留原始决定，不套用固定深度参考或记为零损失。";
+        }
+        report.status = "completed";
+        this.save(report);
+        return;
+      }
       if (report.target === "bot") {
         for (const node of report.nodes) {
           node.status = "queued";

@@ -28,8 +28,12 @@ def replay(data):
     stacks = data.get("stacks", [10000] * count)
     if len(stacks) != count or any(type(x) is not int or x <= 0 for x in stacks):
         raise ValueError("Invalid stacks")
+    small_blind, big_blind = data.get("smallBlind", 50), data.get("bigBlind", 100)
+    if (type(small_blind) is not int or type(big_blind) is not int
+            or not 2 <= big_blind <= 20000 or 2 * small_blind != big_blind):
+        raise ValueError("Invalid blinds")
     state = NoLimitTexasHoldem.create_state(
-        AUTOMATIONS, True, 0, (50, 100), 100, tuple(stacks), count,
+        AUTOMATIONS, True, 0, (small_blind, big_blind), big_blind, tuple(stacks), count,
         mode=Mode.CASH_GAME,
     )
     cursor = 0

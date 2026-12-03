@@ -3,8 +3,6 @@ import { positions, streetNames } from "./domain";
 import type { HandView, PublicFrame } from "./domain";
 import s from "./PracticeTable.module.css";
 
-const amount = (n: number) => `${(n / 100).toFixed(n % 100 ? 2 : 0)} bb`;
-
 export function PracticeTable({
   view,
   hidden,
@@ -18,6 +16,8 @@ export function PracticeTable({
   frame?: PublicFrame;
   frameLabel?: string;
 }) {
+  const unit = view.sng?.bigBlind ?? 100;
+  const amount = (n: number) => `${(n / unit).toFixed(n % unit ? 2 : 0)} bb`;
   const actor = thinking ?? view.actor;
   return (
     <div

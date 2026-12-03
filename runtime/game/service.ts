@@ -37,8 +37,14 @@ import {
 } from "../../src/modules/play/stack-profile.ts";
 import type { TrainingDepth } from "../../src/modules/play/stack-profile.ts";
 import type { ReviewInput } from "../../src/modules/play/review.ts";
+import {
+  sngHandSchema,
+  sngLevel,
+  type SngHand,
+} from "../../src/modules/play/sng.ts";
 
 type Hand = {
+  sng?: SngHand;
   stackBb?: TrainingDepth;
   seating?: Seating;
   botDecisions?: BotDecisionRecord[];
@@ -121,6 +127,7 @@ export class GameService {
       players: hand.players,
       stackBb: hand.stackBb ?? 100,
       botId: hand.seating?.botId,
+      sng: !!hand.sng,
     };
   }
   async reviewBotContext(
@@ -276,6 +283,28 @@ export class GameService {
     };
     return {
       ...safe,
+      ...(hand.sng
+        ? {
+            sng: {
+              ...hand.sng,
+              status:
+                state.complete && state.stacks.some((n) => n === 0)
+                  ? state.stacks[hand.hero] > 0
+                    ? ("won" as const)
+                    : ("lost" as const)
+                  : ("playing" as const),
+              wins: hand.sng.priorWins.map(
+                (n, p) =>
+                  n +
+                  (state.complete &&
+                  state.payoffs[hand.seating!.ruleToPhysical.indexOf(p)] > 0
+                    ? 1
+                    : 0),
+              ),
+              handsPlayed: hand.seating!.handIndex - (state.complete ? 0 : 1),
+            },
+          }
+        : {}),
       ...(state === hand.state && actions === hand.actions && hand.transition
         ? { transition: hand.transition }
         : {}),
@@ -326,12 +355,23 @@ export class GameService {
       ),
     };
   }
+  private ruleSetup(hand: Hand) {
+    return hand.sng
+      ? {
+          stacks: hand.seating!.ruleToPhysical.map(
+            (p) => hand.sng!.startingStacks[p],
+          ),
+          smallBlind: hand.sng.smallBlind,
+          bigBlind: hand.sng.bigBlind,
+        }
+      : { stacks: Array(hand.players).fill(startingChips(hand.stackBb)) };
+  }
   private async replay(hand: Hand, actions = hand.actions) {
     return this.rules.replay({
       players: hand.players,
       deck: hand.deck,
       actions,
-      stacks: Array(hand.players).fill(startingChips(hand.stackBb)),
+      ...this.ruleSetup(hand),
     });
   }
   private async bots(hand: Hand) {
@@ -382,12 +422,14 @@ export class GameService {
       ownCards: s.holes[actor],
       board: s.board,
       stacks: view.stacks,
-      startingStacks: Array(hand.players).fill(startingChips(hand.stackBb)),
+      startingStacks:
+        hand.sng?.startingStacks ??
+        Array(hand.players).fill(startingChips(hand.stackBb)),
       bets: view.bets,
       active: view.active,
       pot: s.pot,
-      smallBlind: 50,
-      bigBlind: 100,
+      smallBlind: hand.sng?.smallBlind ?? 50,
+      bigBlind: hand.sng?.bigBlind ?? 100,
       handIndex: hand.seating?.handIndex ?? hand.number,
       history: view.events,
       legal: s.legal,
@@ -397,6 +439,9 @@ export class GameService {
   }
   private summary(hand: Hand): HandSummary {
     return {
+      ...(hand.sng
+        ? { sng: { bigBlind: hand.sng.bigBlind, level: hand.sng.level } }
+        : {}),
       ...(hand.seating
         ? {
             position: seatContext(hand.seating).positions[
@@ -553,6 +598,7 @@ export class GameService {
         let players = arg.players ?? 6;
         let stackBb = arg.stackBb ?? 100;
         let previousLayout: Seating | undefined;
+        let previousHand: Hand | undefined;
         if (name === "game_next") {
           const previous = this.get(arg.handId);
           demand(previous.state.complete, "请先完成当前这手牌");
@@ -563,6 +609,7 @@ export class GameService {
             .get() as { id: string };
           demand(latest.id === previous.id, "请从最近一手继续会话，或新建练习");
           previousLayout = previous.seating;
+          previousHand = previous;
         }
         const unfinished = this.db
           .prepare("SELECT document FROM hands ORDER BY number DESC LIMIT 1")
@@ -578,10 +625,35 @@ export class GameService {
               .get() as { n: number }
           ).n,
         );
+        const sngMode =
+          name === "game_next"
+            ? !!previousHand?.sng
+            : gameSchemas.game_create.parse(input).mode === "sng";
+        demand(
+          !sngMode || (players === 2 && stackBb === 100),
+          "SNG仅支持单挑，每人100BB起步",
+        );
+        const selectedBot =
+          previousLayout?.botId ?? arg.botId ?? "baseline-heuristic/1";
+        demand(
+          !sngMode ||
+            ["baseline-heuristic/1", "hu-v2.2.2-experimental"].includes(
+              selectedBot,
+            ),
+          "SNG支持基础对手或HU Bot 2.2.2；固定100BB参考候选尚不支持连续筹码",
+        );
+        if (sngMode && previousHand)
+          demand(
+            previousHand.state.stacks.every((n) => n > 0),
+            "本场SNG已结束，请新开一场",
+            "TOO_LATE",
+          );
         const seating = makeSeating(
           players,
           {
-            positionMode: previousLayout?.mode ?? arg.positionMode ?? "rotate",
+            positionMode: sngMode
+              ? "rotate"
+              : (previousLayout?.mode ?? arg.positionMode ?? "rotate"),
             fixedPosition:
               previousLayout?.fixedPosition ?? arg.fixedPosition ?? 0,
             botId: previousLayout?.botId ?? arg.botId ?? "baseline-heuristic/1",
@@ -611,6 +683,21 @@ export class GameService {
         );
         await this.providers.warm(seating.botId, seating.reference);
         const hand: Hand = {
+          ...(sngMode
+            ? {
+                sng: {
+                  version: "sng/1" as const,
+                  ...sngLevel(seating.handIndex),
+                  startingStacks: previousHand
+                    ? (this.project(previousHand).stacks as [number, number])
+                    : ([10000, 10000] as [number, number]),
+                  priorWins: previousHand
+                    ? (this.project(previousHand).sng!.wins as [number, number])
+                    : ([0, 0] as [number, number]),
+                  ...(previousHand ? { previousHandId: previousHand.id } : {}),
+                },
+              }
+            : {}),
           stackBb,
           seating,
           botDecisions: [],
@@ -650,7 +737,7 @@ export class GameService {
         );
         const replayed = await this.rules.replay({
           players: hand.players,
-          stacks: Array(hand.players).fill(startingChips(hand.stackBb)),
+          ...this.ruleSetup(hand),
           deck: hand.deck,
           actions: hand.actions.slice(0, t!.toAction),
           trace: {
@@ -911,7 +998,7 @@ export class GameService {
             .object({
               actor: z.number().int().min(0).max(5),
               kind: z.enum(["fold", "check", "call", "raise"]),
-              amount: z.number().int().positive().max(10000).optional(),
+              amount: z.number().int().positive().max(20000).optional(),
             })
             .strict();
         const bundle = z
@@ -928,6 +1015,7 @@ export class GameService {
                         revision: z.number().int().nonnegative(),
                         players: z.union([z.literal(2), z.literal(6)]),
                         stackBb: stackBbSchema.optional(),
+                        sng: sngHandSchema.optional(),
                         hero: z.number().int().min(0).max(5),
                         deck: z.array(card).length(52),
                         actions: z.array(action).max(300),
@@ -990,6 +1078,62 @@ export class GameService {
           );
           if (hand.seating)
             validateSeating(hand.seating, hand.players, hand.hero);
+          if (hand.sng) {
+            demand(
+              hand.players === 2 &&
+                (hand.stackBb ?? 100) === 100 &&
+                hand.seating?.mode === "rotate" &&
+                ["baseline-heuristic/1", "hu-v2.2.2-experimental"].includes(
+                  hand.seating.botId,
+                ),
+              "SNG备份模式或对手无效",
+            );
+            const level = sngLevel(hand.seating!.handIndex);
+            demand(
+              hash(level) ===
+                hash({
+                  level: hand.sng.level,
+                  smallBlind: hand.sng.smallBlind,
+                  bigBlind: hand.sng.bigBlind,
+                }) &&
+                hand.sng.startingStacks.reduce((a, b) => a + b, 0) === 20000,
+              "SNG盲注或总筹码不一致",
+            );
+            if (hand.seating!.handIndex === 1) {
+              demand(
+                !hand.sng.previousHandId &&
+                  hash(hand.sng.startingStacks) === hash([10000, 10000]) &&
+                  hash(hand.sng.priorWins) === hash([0, 0]),
+                "SNG初始筹码或战绩无效",
+              );
+            } else {
+              const previous = bundle.payload.hands.find(
+                (h) => h.id === hand.sng!.previousHandId,
+              ) as Hand | undefined;
+              demand(
+                previous?.sng &&
+                  previous.state.complete &&
+                  previous.state.stacks.every((n) => n > 0) &&
+                  previous.number < hand.number &&
+                  previous.seating?.sessionId === hand.seating!.sessionId &&
+                  previous.seating.handIndex + 1 === hand.seating!.handIndex &&
+                  previous.seating.botId === hand.seating!.botId &&
+                  previous.seating.heroSeat === hand.seating!.heroSeat &&
+                  hash(previous.seating.playerIds) ===
+                    hash(hand.seating!.playerIds) &&
+                  (previous.seating.dealerSeat + 1) % 2 ===
+                    hand.seating!.dealerSeat,
+                "SNG前后手连接无效",
+              );
+              demand(
+                hash(this.project(previous!).stacks) ===
+                  hash(hand.sng.startingStacks) &&
+                  hash(this.project(previous!).sng!.wins) ===
+                    hash(hand.sng.priorWins),
+                "SNG结转筹码或战绩不一致",
+              );
+            }
+          }
           if (hand.botDecisions)
             demand(
               hand.botDecisions.every(

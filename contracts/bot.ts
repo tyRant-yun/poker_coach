@@ -21,8 +21,8 @@ export const botRequestSchema = z
     bets: z.array(chips).min(2).max(6),
     active: z.array(z.boolean()).min(2).max(6),
     pot: chips,
-    smallBlind: z.literal(50),
-    bigBlind: z.literal(100),
+    smallBlind: z.number().int().positive().max(10000),
+    bigBlind: z.number().int().min(2).max(20000),
     handIndex: z.number().int().positive(),
     history: z
       .array(
@@ -54,6 +54,14 @@ export const botRequestSchema = z
   })
   .strict()
   .superRefine((v, ctx) => {
+    if (
+      v.smallBlind * 2 !== v.bigBlind ||
+      (v.contract === "riverline-bot/1" && v.bigBlind !== 100)
+    )
+      ctx.addIssue({
+        code: "custom",
+        message: "盲注必须为1:2，旧v1合同保持50/100",
+      });
     if (
       v.contract === "riverline-bot/1"
         ? v.startingStacks !== undefined

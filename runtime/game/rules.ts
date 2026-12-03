@@ -13,6 +13,8 @@ export type RuleInput = {
   deck: string[];
   actions: GameAction[];
   stacks?: number[];
+  smallBlind?: number;
+  bigBlind?: number;
   trace?: {
     afterActions: number;
     includeInitial: boolean;

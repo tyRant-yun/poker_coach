@@ -24,8 +24,8 @@ export function baselineAction(s: BotRequest) {
   if (
     call &&
     s.legal.some((a) => a.kind === "fold") &&
-    ((call.amount! > 150 && strength < 0.45 && noise < 0.65) ||
-      (call.amount! > 2000 && strength < 0.8))
+    ((call.amount! > 1.5 * s.bigBlind && strength < 0.45 && noise < 0.65) ||
+      (call.amount! > 20 * s.bigBlind && strength < 0.8))
   )
     return { kind: "fold" as const };
   return { kind: check ? ("check" as const) : ("call" as const) };

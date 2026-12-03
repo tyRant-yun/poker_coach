@@ -9,6 +9,7 @@ import {
   strategyPackSchema,
 } from "./strategy";
 import type { SeatContext } from "./seating";
+import type { SngView } from "./sng";
 
 const identity = { handId: z.string().min(1) };
 const write = baseInput.required({ requestId: true, expectedRevision: true });
@@ -73,6 +74,7 @@ export const gameSchemas = {
       botId: botIdSchema.default("baseline-heuristic/1"),
       referenceScenario: referenceScenarioSchema.optional(),
       stackBb: stackBbSchema.default(100),
+      mode: z.enum(["practice", "sng"]).default("practice"),
     })
     .strict(),
   game_next: write.extend(identity).strict(),
@@ -81,7 +83,7 @@ export const gameSchemas = {
       ...identity,
       handRevision: z.number().int().nonnegative(),
       kind: z.enum(["fold", "check", "call", "raise"]),
-      amount: z.number().int().positive().max(10000).optional(),
+      amount: z.number().int().positive().max(20000).optional(),
     })
     .strict(),
   game_mark: write
@@ -167,6 +169,7 @@ export type RuleView = {
   events: (GameAction & { street: number })[];
 };
 export type HandView = Omit<RuleView, "holes" | "shown"> & {
+  sng?: SngView;
   stackBb?: TrainingDepth;
   session?: SeatContext;
   botDecisions?: BotDecisionRecord[];
@@ -235,6 +238,7 @@ export type RuleTrace = {
   nextOffset: number | null;
 };
 export type HandSummary = {
+  sng?: { bigBlind: number; level: number };
   stackBb?: TrainingDepth;
   position?: string;
   sessionId?: string;
