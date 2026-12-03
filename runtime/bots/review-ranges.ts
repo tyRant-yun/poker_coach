@@ -12,6 +12,7 @@ import type { BotRequest } from "../../contracts/bot.ts";
 import { botRequestSchema } from "../../contracts/bot.ts";
 import { baselineAction } from "./baseline.ts";
 import { botCatalog } from "./registry.ts";
+import { huReferenceId } from "../../src/modules/play/seating.ts";
 import { hash } from "../store.ts";
 import { validateRangeSnapshots } from "./range-snapshots.ts";
 import type {
@@ -158,6 +159,12 @@ export async function replayBotRange(
       provider,
       status: "unavailable",
       reason: "当手固定Bot策略包未安装或校验失败",
+    };
+  if (provider === huReferenceId)
+    return {
+      provider,
+      status: "unavailable",
+      reason: "该参考候选的手后范围接入尚未完成，当前不计算Bot条件行动EV",
     };
   // Verify before copying, then import only the pinned sources into a clean directory.
   // The live HU installation may contain legitimate bytecode caches; leave it intact.

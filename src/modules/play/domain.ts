@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { baseInput } from "../analysis/domain";
-import { botIdSchema } from "./seating";
+import { botIdSchema, referenceScenarioSchema } from "./seating";
 import { stackBbSchema } from "./stack-profile";
 import type { TrainingDepth } from "./stack-profile";
 import {
@@ -71,6 +71,7 @@ export const gameSchemas = {
       positionMode: z.enum(["rotate", "fixed", "random"]).default("rotate"),
       fixedPosition: z.number().int().min(0).max(5).default(0),
       botId: botIdSchema.default("baseline-heuristic/1"),
+      referenceScenario: referenceScenarioSchema.optional(),
       stackBb: stackBbSchema.default(100),
     })
     .strict(),

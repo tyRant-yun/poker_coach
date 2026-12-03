@@ -1,4 +1,8 @@
-import { botSupportsTable } from "../../src/modules/play/seating.ts";
+import {
+  botSupportsTable,
+  huReferenceId,
+} from "../../src/modules/play/seating.ts";
+import { referenceIdentity } from "../bots/hu-reference-package.ts";
 import { randomInt, randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
@@ -343,6 +347,7 @@ export class GameService {
       const reply = await this.providers.decide(
         botId,
         this.botObservation(hand),
+        hand.seating?.reference,
       );
       const action: GameAction = { actor, ...reply.action };
       (hand.botDecisions ??= []).push({
@@ -490,6 +495,7 @@ export class GameService {
         positionMode?: "rotate" | "fixed" | "random";
         fixedPosition?: number;
         botId?: Seating["botId"];
+        referenceScenario?: "old-limp" | "new-no-rake";
         position?: string;
         street?: number;
         markedOnly?: boolean;
@@ -579,16 +585,31 @@ export class GameService {
             fixedPosition:
               previousLayout?.fixedPosition ?? arg.fixedPosition ?? 0,
             botId: previousLayout?.botId ?? arg.botId ?? "baseline-heuristic/1",
+            ...((previousLayout?.botId ?? arg.botId) === huReferenceId
+              ? {
+                  reference:
+                    previousLayout?.reference ??
+                    referenceIdentity(arg.referenceScenario ?? "old-limp"),
+                }
+              : {}),
           },
           previousLayout,
         );
         demand(players === 2 || stackBb === 100, "六人桌当前只支持100BB");
         demand(botSupportsTable(seating.botId, players), "对手不支持当前桌型");
         demand(
+          seating.botId !== huReferenceId || stackBb === 100,
+          "参考候选仅支持HU100BB",
+        );
+        demand(
+          !arg.referenceScenario || seating.botId === huReferenceId,
+          "参考场景仅适用于参考候选",
+        );
+        demand(
           botCatalog().some((b) => b.id === seating.botId && b.available),
           "对手发行包或运行环境不可用，请检查固定Bot包和Python环境",
         );
-        await this.providers.warm(seating.botId);
+        await this.providers.warm(seating.botId, seating.reference);
         const hand: Hand = {
           stackBb,
           seating,

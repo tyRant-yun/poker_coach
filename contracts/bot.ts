@@ -95,7 +95,7 @@ export const botRequestSchema = z
       ctx.addIssue({ code: "custom", message: "合法动作边界不一致" });
   });
 export type BotRequest = z.infer<typeof botRequestSchema>;
-export const botReplySchema = z
+const legacyBotReplySchema = z
   .object({
     requestId: z.string().uuid(),
     handId: z.string().uuid(),
@@ -112,4 +112,35 @@ export const botReplySchema = z
     fallback: z.string().max(120).nullable(),
   })
   .strict();
+const sha = z.string().regex(/^[0-9a-f]{64}$/);
+export const referencePolicySchema = z
+  .object({
+    origin: z.enum(["cfr-preflop", "frozen-core", "legal-safe"]),
+    blueprintId: z.enum(["old-limp", "new-no-rake"]),
+    blueprintSha256: sha,
+    treeHash: sha,
+    sourceSha256: sha,
+    nodeOffset: z.number().int().min(0).max(536870912).nullable(),
+    coreFallback: z.string().nullable(),
+  })
+  .strict();
+const referenceReplySchema = legacyBotReplySchema
+  .extend({
+    source: z.literal("hu-cfr-reference/0.1"),
+    fallback: z.string().max(240).nullable(),
+    policy: referencePolicySchema,
+    switchPoint: z
+      .object({
+        sequence: z.number().int().nonnegative(),
+        street: z.number().int().min(0).max(3),
+        reason: z.string(),
+      })
+      .strict()
+      .nullable(),
+  })
+  .strict();
+export const botReplySchema = z.union([
+  legacyBotReplySchema,
+  referenceReplySchema,
+]);
 export type BotReply = z.infer<typeof botReplySchema>;

@@ -4,12 +4,18 @@ import {
   seatingSchema,
 } from "../../src/modules/play/seating.ts";
 import type { Seating } from "../../src/modules/play/seating.ts";
+import {
+  huReferenceId,
+  type ReferenceIdentity,
+} from "../../src/modules/play/seating.ts";
+import { validateReferenceIdentity } from "../bots/hu-reference-package.ts";
 export function makeSeating(
   players: 2 | 6,
   config: {
     positionMode: "rotate" | "fixed" | "random";
     fixedPosition: number;
     botId: Seating["botId"];
+    reference?: ReferenceIdentity;
   },
   previous?: Seating,
 ): Seating {
@@ -34,6 +40,7 @@ export function makeSeating(
     dealerSeat,
     heroSeat,
     botId: config.botId,
+    ...(config.reference ? { reference: config.reference } : {}),
     ruleToPhysical: Array.from(
       { length: players },
       (_, r) => (dealerSeat - (players - 1) + r + players) % players,
@@ -47,6 +54,7 @@ export function makeSeating(
 }
 export function validateSeating(value: unknown, players: number, hero: number) {
   const s = seatingSchema.parse(value);
+  if (s.reference) validateReferenceIdentity(s.reference);
   if (
     s.ruleToPhysical.length !== players ||
     s.playerIds.length !== players ||
@@ -59,7 +67,8 @@ export function validateSeating(value: unknown, players: number, hero: number) {
     s.ruleToPhysical[hero] !== s.heroSeat ||
     s.ruleToPhysical[players - 1] !== s.dealerSeat ||
     s.playerIds[s.heroSeat] !== "hero" ||
-    !botSupportsTable(s.botId, players)
+    !botSupportsTable(s.botId, players) ||
+    (s.botId === huReferenceId) !== !!s.reference
   )
     throw Error("座位映射不一致");
   const expected = Array.from(

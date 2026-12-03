@@ -7,6 +7,15 @@ import type { BotRequest, BotReply } from "../../contracts/bot.ts";
 import { baselineAction } from "./baseline.ts";
 import { hash } from "../store.ts";
 import {
+  huReferenceId,
+  type ReferenceIdentity,
+} from "../../src/modules/play/seating.ts";
+import {
+  referenceAdapter,
+  referenceCatalog,
+  verifyReferencePackage,
+} from "./hu-reference-package.ts";
+import {
   sixmaxId,
   sixmaxAdapterDir,
   sixmaxPackageDir,
@@ -71,6 +80,17 @@ export function botCatalog() {
         : "运行 npm run bot:setup 安装固定本地候选",
     },
     {
+      id: huReferenceId,
+      name: "HU 范围参考 Bot",
+      version: "0.1.0",
+      tableSizes: [2],
+      available:
+        existsSync(python()) && referenceCatalog().some((s) => s.available),
+      status: "experimental",
+      description: "100BB参考候选；翻前按场景混频，翻后使用基础策略",
+      scenarios: referenceCatalog(),
+    },
+    {
       id: sixmaxId,
       name: "六人 Bot 0.2",
       version: "0.2.0",
@@ -88,7 +108,9 @@ export class HuWorker {
     private command?: { binary: string; args: string[] },
     private provider:
       | "hu-v2.2.2-experimental"
-      | typeof sixmaxId = "hu-v2.2.2-experimental",
+      | typeof sixmaxId
+      | typeof huReferenceId = "hu-v2.2.2-experimental",
+    private reference?: ReferenceIdentity,
   ) {}
   private child?: ChildProcessWithoutNullStreams;
   private ready?: Promise<void>;
@@ -105,9 +127,24 @@ export class HuWorker {
     const child = spawn(
       this.command?.binary ?? python(),
       this.command?.args ??
-        (this.provider === sixmaxId
-          ? ["-B", "-u", join(sixmaxAdapterDir, "worker.py"), sixmaxPackageDir]
-          : ["-u", "engines/bot/worker.py", packageDir]),
+        (this.provider === huReferenceId
+          ? [
+              "-B",
+              "-u",
+              join(referenceAdapter, "worker.py"),
+              "--package",
+              verifyReferencePackage(this.reference!),
+              "--manifest-sha256",
+              this.reference!.manifestSha256,
+            ]
+          : this.provider === sixmaxId
+            ? [
+                "-B",
+                "-u",
+                join(sixmaxAdapterDir, "worker.py"),
+                sixmaxPackageDir,
+              ]
+            : ["-u", "engines/bot/worker.py", packageDir]),
       {
         windowsHide: true,
         stdio: ["pipe", "pipe", "pipe"],
@@ -141,7 +178,15 @@ export class HuWorker {
             if (
               !["riverline-bot/1", "riverline-bot/2"].includes(r.contract) ||
               r.source !== this.provider ||
-              (this.provider === sixmaxId && r.contract !== "riverline-bot/2")
+              (this.provider !== "hu-v2.2.2-experimental" &&
+                r.contract !== "riverline-bot/2") ||
+              (this.provider === huReferenceId &&
+                (!this.reference ||
+                  r.testOnly !== false ||
+                  r.scenarioId !== this.reference.scenarioId ||
+                  r.treeHash !== this.reference.treeHash ||
+                  r.sourceSha256 !== this.reference.sourceSha256 ||
+                  r.blueprintSha256 !== this.reference.blueprintSha256))
             )
               throw Error("Bot预热合同或来源不符");
             clearTimeout(timer);
@@ -160,6 +205,22 @@ export class HuWorker {
           const result = botReplySchema.parse(r.reply);
           if (result.requestId !== p.id || result.source !== this.provider)
             throw Error("Bot响应身份或来源不匹配");
+          if (result.source === huReferenceId) {
+            const ref = this.reference!;
+            if (
+              result.policy.blueprintId !== ref.scenarioId ||
+              result.policy.blueprintSha256 !== ref.blueprintSha256 ||
+              result.policy.treeHash !== ref.treeHash ||
+              result.policy.sourceSha256 !== ref.sourceSha256 ||
+              (result.fallback === null
+                ? result.switchPoint !== null ||
+                  result.policy.origin !== "cfr-preflop" ||
+                  result.policy.nodeOffset === null
+                : !result.switchPoint ||
+                  result.switchPoint.reason !== result.fallback)
+            )
+              throw Error("参考Bot策略身份不符");
+          }
           clearTimeout(p.timer);
           this.pending = undefined;
           p.resolve(result);
@@ -203,7 +264,16 @@ export class HuWorker {
     this.pending?.reject(Error("Bot进程关闭"));
     if (this.pending) clearTimeout(this.pending.timer);
     this.pending = undefined;
-    this.child?.kill();
+    if (
+      this.provider === huReferenceId &&
+      this.child?.pid &&
+      process.platform === "win32"
+    )
+      spawn("taskkill", ["/PID", String(this.child.pid), "/T", "/F"], {
+        windowsHide: true,
+        stdio: "ignore",
+      }).on("error", () => {});
+    else this.child?.kill();
     this.child = undefined;
     this.ready = undefined;
   }
@@ -214,6 +284,7 @@ export class SixmaxWorker extends HuWorker {
   }
 }
 export class BotRegistry {
+  private references = new Map<string, HuWorker>();
   constructor(
     private hu: Pick<HuWorker, "start" | "decide" | "close"> = new HuWorker(),
     private sixmax: Pick<
@@ -221,11 +292,22 @@ export class BotRegistry {
       "start" | "decide" | "close"
     > = new SixmaxWorker(),
   ) {}
-  async warm(id: string) {
+  private referenceWorker(ref?: ReferenceIdentity) {
+    if (!ref) throw Error("缺少固定参考场景");
+    verifyReferencePackage(ref);
+    let worker = this.references.get(ref.manifestSha256);
+    if (!worker) {
+      worker = new HuWorker(undefined, huReferenceId, ref);
+      this.references.set(ref.manifestSha256, worker);
+    }
+    return worker;
+  }
+  async warm(id: string, reference?: ReferenceIdentity) {
+    if (id === huReferenceId) await this.referenceWorker(reference).start();
     if (id === "hu-v2.2.2-experimental") await this.hu.start();
     if (id === sixmaxId) await this.sixmax.start();
   }
-  async decide(id: string, raw: BotRequest) {
+  async decide(id: string, raw: BotRequest, reference?: ReferenceIdentity) {
     const input = botRequestSchema.parse(raw),
       start = performance.now();
     if (id === "baseline-heuristic/1")
@@ -237,16 +319,24 @@ export class BotRegistry {
     try {
       if (
         (id === "hu-v2.2.2-experimental" && input.originPlayers !== 2) ||
+        (id === huReferenceId &&
+          (input.originPlayers !== 2 ||
+            input.contract !== "riverline-bot/2" ||
+            input.startingStacks?.some((s) => s !== 10000))) ||
         (id === sixmaxId &&
           (input.originPlayers !== 6 ||
             input.contract !== "riverline-bot/2" ||
             input.startingStacks?.some((s) => s !== 10000))) ||
-        !["hu-v2.2.2-experimental", sixmaxId].includes(id)
+        !["hu-v2.2.2-experimental", sixmaxId, huReferenceId].includes(id)
       )
         throw Error("不支持的Bot桌型或深度");
-      const result = await (id === sixmaxId ? this.sixmax : this.hu).decide(
-        input,
-      );
+      const result = await (
+        id === huReferenceId
+          ? this.referenceWorker(reference)
+          : id === sixmaxId
+            ? this.sixmax
+            : this.hu
+      ).decide(input);
       if (
         result.requestId !== input.requestId ||
         result.source !== id ||
@@ -255,6 +345,15 @@ export class BotRegistry {
         result.sequence !== input.sequence
       )
         throw Error("Bot结果已过期");
+      if (
+        result.source === huReferenceId &&
+        result.fallback !== null &&
+        (result.policy.origin === "cfr-preflop" ||
+          !result.switchPoint ||
+          result.switchPoint.sequence > input.sequence ||
+          result.switchPoint.street > input.street)
+      )
+        throw Error("参考Bot回退身份不符");
       const legal = input.legal.find((a) => a.kind === result.action.kind);
       if (
         !legal ||
@@ -268,7 +367,7 @@ export class BotRegistry {
         action: result.action,
         executed: result.source,
         elapsedMs: performance.now() - start,
-        ...(result.fallback ? { fallback: result.fallback } : {}),
+        ...(result.fallback ? { fallback: result.fallback.slice(0, 120) } : {}),
       };
     } catch (e) {
       const safe =
@@ -290,5 +389,7 @@ export class BotRegistry {
   close() {
     this.hu.close();
     this.sixmax.close();
+    for (const worker of this.references.values()) worker.close();
+    this.references.clear();
   }
 }

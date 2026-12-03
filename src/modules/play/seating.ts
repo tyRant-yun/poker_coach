@@ -6,7 +6,24 @@ export const botIdSchema = z.enum([
   "baseline-heuristic/1",
   "hu-v2.2.2-experimental",
   "sixmax-reference/0.2",
+  "hu-cfr-reference/0.1",
 ]);
+export const huReferenceId = "hu-cfr-reference/0.1" as const;
+export const referenceScenarioSchema = z.enum(["old-limp", "new-no-rake"]);
+export const referenceIdentitySchema = z
+  .object({
+    scenarioId: referenceScenarioSchema,
+    manifestSha256: z.string().regex(/^[0-9a-f]{64}$/),
+    blueprintSha256: z.string().regex(/^[0-9a-f]{64}$/),
+    treeHash: z.string().regex(/^[0-9a-f]{64}$/),
+    sourceSha256: z.string().regex(/^[0-9a-f]{64}$/),
+  })
+  .strict();
+export type ReferenceIdentity = z.infer<typeof referenceIdentitySchema>;
+export const referenceScenarioNames = {
+  "old-limp": "2.5BB 开池 · 含跟入",
+  "new-no-rake": "2 / 2.5 / 3BB 多尺度开池",
+} as const;
 export const seatingSchema = z
   .object({
     version: z.literal("seating/1"),
@@ -19,6 +36,7 @@ export const seatingSchema = z
     ruleToPhysical: z.array(z.number().int().min(0).max(5)).min(2).max(6),
     playerIds: z.array(z.string().min(1)).min(2).max(6),
     botId: botIdSchema,
+    reference: referenceIdentitySchema.optional(),
   })
   .strict();
 export type Seating = z.infer<typeof seatingSchema>;
@@ -35,5 +53,5 @@ export function seatContext(layout: Seating): SeatContext {
 
 export const botSupportsTable = (id: string, players: number) =>
   id === "baseline-heuristic/1" ||
-  (id === "hu-v2.2.2-experimental" && players === 2) ||
+  (["hu-v2.2.2-experimental", huReferenceId].includes(id) && players === 2) ||
   (id === "sixmax-reference/0.2" && players === 6);

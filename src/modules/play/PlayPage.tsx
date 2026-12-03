@@ -1,4 +1,8 @@
-import { botSupportsTable } from "./seating";
+import {
+  botSupportsTable,
+  huReferenceId,
+  referenceScenarioNames,
+} from "./seating";
 import { openReviewResearch, returnKey } from "./research-navigation";
 import { useEffect, useState, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -37,6 +41,8 @@ export function PlayPage() {
     ),
     [fixedPosition, setFixedPosition] = useState(0),
     [botId, setBotId] = useState("baseline-heuristic/1"),
+    [referenceScenario, setReferenceScenario] =
+      useState<keyof typeof referenceScenarioNames>("old-limp"),
     [bots, setBots] = useState<
       {
         id: string;
@@ -44,6 +50,7 @@ export function PlayPage() {
         available: boolean;
         tableSizes: number[];
         description: string;
+        scenarios?: { id: string; available: boolean }[];
       }[]
     >([]),
     [busy, setBusy] = useState(false),
@@ -130,6 +137,9 @@ export function PlayPage() {
             setPositionMode(h.session?.mode ?? "rotate");
             setFixedPosition(h.session?.fixedPosition ?? 0);
             setBotId(h.session?.botId ?? "baseline-heuristic/1");
+            setReferenceScenario(
+              h.session?.reference?.scenarioId ?? "old-limp",
+            );
             if (reviewMode && h.complete) {
               const explicit =
                 requestedDecision !== null
@@ -193,15 +203,24 @@ export function PlayPage() {
       hand?.complete &&
       players === hand.players &&
       stackBb === (hand.stackBb ?? 100) &&
-      (!hand.session ||
-        (positionMode === hand.session.mode &&
-          fixedPosition === hand.session.fixedPosition &&
-          botId === hand.session.botId));
+      hand.session &&
+      positionMode === hand.session.mode &&
+      fixedPosition === hand.session.fixedPosition &&
+      botId === hand.session.botId &&
+      (botId !== huReferenceId ||
+        referenceScenario === hand.session.reference?.scenarioId);
     const h = await gameCall<HandView>(
       next ? "game_next" : "game_create",
       next
         ? { handId: hand.id }
-        : { players, stackBb, positionMode, fixedPosition, botId },
+        : {
+            players,
+            stackBb,
+            positionMode,
+            fixedPosition,
+            botId,
+            ...(botId === huReferenceId ? { referenceScenario } : {}),
+          },
     );
     setSnapshot(undefined);
     setDecision(undefined);
@@ -395,7 +414,11 @@ export function PlayPage() {
                   }
                 >
                   {trainingDepths.map((depth) => (
-                    <option key={depth} value={depth}>
+                    <option
+                      key={depth}
+                      value={depth}
+                      disabled={botId === huReferenceId && depth !== 100}
+                    >
                       {depth} BB
                     </option>
                   ))}
@@ -498,7 +521,10 @@ export function PlayPage() {
                 <select
                   aria-label="对手"
                   value={botId}
-                  onChange={(e) => setBotId(e.target.value)}
+                  onChange={(e) => {
+                    setBotId(e.target.value);
+                    if (e.target.value === huReferenceId) setStackBb(100);
+                  }}
                 >
                   <option value="baseline-heuristic/1">基础对手</option>
                   {bots
@@ -514,12 +540,49 @@ export function PlayPage() {
                     ))}
                 </select>
               </label>
+              {botId === huReferenceId && (
+                <label
+                  style={{ flexWrap: "wrap", minWidth: 0, maxWidth: "100%" }}
+                >
+                  参考场景
+                  <select
+                    aria-label="参考场景"
+                    value={referenceScenario}
+                    style={{ minWidth: 0, maxWidth: "100%" }}
+                    onChange={(e) =>
+                      setReferenceScenario(
+                        e.target.value as keyof typeof referenceScenarioNames,
+                      )
+                    }
+                  >
+                    {Object.entries(referenceScenarioNames).map(
+                      ([id, name]) => (
+                        <option
+                          key={id}
+                          value={id}
+                          disabled={
+                            !bots
+                              .find((b) => b.id === huReferenceId)
+                              ?.scenarios?.some(
+                                (s) => s.id === id && s.available,
+                              )
+                          }
+                        >
+                          {name}
+                        </option>
+                      ),
+                    )}
+                  </select>
+                </label>
+              )}
               <p>
-                {botId === "hu-v2.2.2-experimental"
-                  ? "HU 2.2.2为固定本地候选，整体强度未证明。"
-                  : botId === "sixmax-reference/0.2"
-                    ? "六人0.2限100BB无抽水；固定基础对手门通过，整体强度未认证。"
-                    : "基础对手使用轻量启发式，未作GTO声明。"}{" "}
+                {botId === huReferenceId
+                  ? `HU 参考候选限100BB；${referenceScenarioNames[referenceScenario]}。翻前参考所选场景，翻后使用基础策略，整体强度未认证。`
+                  : botId === "hu-v2.2.2-experimental"
+                    ? "HU 2.2.2为固定本地候选，整体强度未证明。"
+                    : botId === "sixmax-reference/0.2"
+                      ? "六人0.2限100BB无抽水；固定基础对手门通过，整体强度未认证。"
+                      : "基础对手使用轻量启发式，未作GTO声明。"}{" "}
                 更改设置将在下一手建立新会话。
               </p>
             </fieldset>
@@ -720,11 +783,13 @@ export function PlayPage() {
             {view.session && (
               <p className={s.opponent}>
                 对手：
-                {view.session.botId === "hu-v2.2.2-experimental"
-                  ? "HU Bot 2.2.2 · 实验候选"
-                  : view.session.botId === "sixmax-reference/0.2"
-                    ? "六人 Bot 0.2 · 实验候选"
-                    : "基础对手"}{" "}
+                {view.session.botId === huReferenceId
+                  ? `HU 参考候选 · ${view.session.reference ? referenceScenarioNames[view.session.reference.scenarioId] : "参考场景未记录"} · 翻后基础策略`
+                  : view.session.botId === "hu-v2.2.2-experimental"
+                    ? "HU Bot 2.2.2 · 实验候选"
+                    : view.session.botId === "sixmax-reference/0.2"
+                      ? "六人 Bot 0.2 · 实验候选"
+                      : "基础对手"}{" "}
                 · 本会话第 {view.session.handIndex} 手
                 {view.session.mode !== "rotate"
                   ? ` · ${view.session.mode === "fixed" ? "指定位置练习" : "随机位置练习"}`
@@ -970,9 +1035,11 @@ export function PlayPage() {
               )}
             {!!view.botDecisions?.some((d) => d.fallback) && (
               <p role="status" className={s.opponent}>
-                本手有对手回退：
-                {view.botDecisions.filter((d) => d.fallback).at(-1)?.fallback}
-                。已记录实际执行版本。
+                {view.session?.botId === huReferenceId &&
+                view.botDecisions.filter((d) => d.fallback).at(-1)?.fallback ===
+                  "postflop-frozen-core"
+                  ? "本手翻后已使用基础策略，实际执行版本已记录。"
+                  : `本手有对手回退：${view.botDecisions.filter((d) => d.fallback).at(-1)?.fallback}。已记录实际执行版本。`}
               </p>
             )}
             {!!view.botDecisions?.length && (
