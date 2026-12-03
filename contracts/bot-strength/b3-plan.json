@@ -1,0 +1,48 @@
+{
+  "contract": "riverline-hu-strength-plan/1",
+  "id": "HU-B3-20261203",
+  "status": "design-frozen-before-new-evaluation",
+  "productBaseCommit": "84b49ab",
+  "botBaseCommit": "243f3cb1b99813afba507a12f4484fdae69cd190",
+  "productionBaselineCommit": "4f70442b31c416b618a4b37a223524f46be532b8",
+  "solverBaseCommit": "5c674866f746005ee3000e0eaf5ab5f0989e17f3",
+  "rules": {"players": 2, "stackBb": 100, "rake": "zero", "ante": 0, "budgetMs": 100},
+  "opponents": ["hu-v2.2.2-experimental", "independent-structured-style/1"],
+  "experiments": [
+    {
+      "id": "B3A-blueprint-choice",
+      "control": "immutable-0.1-old-limp",
+      "treatment": "immutable-0.1-new-no-rake",
+      "changedFactor": "complete-preflop-blueprint-scenario",
+      "seeds": [6120301, 6120307, 6120311, 6120313, 6120317],
+      "pairsPerSeedPerOpponent": 200,
+      "pairsPerOpponent": 1000,
+      "actualHandsTotal": 8000
+    },
+    {
+      "id": "B3B-terminal-dominance",
+      "control": "immutable-0.1-old-limp",
+      "treatment": "new-0.2-old-limp-river-fold-to-call-guard",
+      "changedFactor": "river-base-fold-to-call-only-when-exhaustively-proved-nonlosing",
+      "seeds": [6120323, 6120329, 6120331, 6120337, 6120341],
+      "pairsPerSeedPerOpponent": 200,
+      "pairsPerOpponent": 1000,
+      "actualHandsTotal": 8000,
+      "preflopRandomnessFamily": "hu-cfr-reference/0.1",
+      "outsideGuardActionParityRequired": true
+    }
+  ],
+  "pairingUnit": "one shuffled deck averaged over both physical-seat rotations; both arms share deck, positions and opponent random draws",
+  "statistics": "report each opponent delta BB/100, paired-deal sample count, 95% interval, per-seed values and treatment trigger rate; exploratory, no pooled universal-strength claim",
+  "stoppingRule": "exact registered count per experiment, no result-dependent extension, no changing strategy after seeing evaluation",
+  "registrationRule": "freeze source/package/opponent/rules/oracle hashes in an immutable run registration before each experiment; this design is not a completed run registration",
+  "terminalGuard": {
+    "eligibility": "supported HU100BB no-rake river, two active players, valid call, base action fold",
+    "proof": "enumerate every opponent pair excluding board and own cards; prove hero never loses using actual best-five-of-seven ranks",
+    "callMinusFoldLowerBoundCentibb": "floor(minEquity*(potBeforeCall+amountToCall))-amountToCall",
+    "minimumPositiveMarginCentibb": 1,
+    "incompleteProofBehavior": "preserve baseline action; never classify partial enumeration or timeout as nonlosing",
+    "forbiddenChanges": ["raises", "preflop", "flop", "turn", "other baseline calls/checks", "source blueprint frequencies", "frozen five-file core"]
+  },
+  "promotion": "no automatic product/provider/default replacement; insufficient natural triggers or inconclusive independent-opponent evidence keeps strengthVerified=false"
+}
