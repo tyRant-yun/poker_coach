@@ -37,7 +37,7 @@ test(
       maxSeconds: 30,
     });
     assert.equal(range.status, "unavailable");
-    assert.match(range.reason ?? "", /手后范围接入尚未完成/);
+    assert.match(range.reason ?? "", /固定场景身份或完整公开前缀/);
     const golden = JSON.parse(
       readFileSync("contracts/bot-golden.json", "utf8"),
     );

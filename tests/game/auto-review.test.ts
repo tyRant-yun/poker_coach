@@ -117,7 +117,9 @@ test(
         { actor: 0, kind: "raise", amount: 100 },
         { actor: 1, kind: "raise", amount: 200 },
       ];
-      assert.throws(() => autoConfiguration(altered, "standard"), /再加注/);
+      const expanded = autoConfiguration(altered, "standard");
+      assert("turn" in expanded.config);
+      assert.equal(expanded.config.turn.kind, "hu-wide-postflop/7");
       assert.equal(
         actionIndex(["Check", "Bet(500)", "AllIn(1000)"], {
           actor: 0,
@@ -163,7 +165,7 @@ test(
       );
       assert.equal(
         report.nodes.filter((n) => n.status === "completed").length,
-        2,
+        3,
         JSON.stringify(report),
       );
       assert.equal(report.nodes[0].gapBb, undefined);
@@ -178,12 +180,12 @@ test(
         const q = await call<{
           items: { actionEvBb: number[]; allocation: number[] }[];
         }>(
-          node.street === 2
+          node.postflopModel
             ? "real_turn_solution_query"
             : "real_solution_query",
           {
             solutionId: node.solutionId,
-            path: node.street === 2 ? node.turnPath : node.path,
+            path: node.postflopModel ? node.turnPath : node.path,
             player: node.player,
             combos: [snapshot.heroCards.join("")],
             inRangeOnly: false,

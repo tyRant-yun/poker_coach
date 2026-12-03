@@ -761,11 +761,22 @@ export class AnalysisService {
         }
       }
       const reply = await this.game!.execute(name as GameTool, raw);
+      if (reply.ok && ["game_create", "game_next"].includes(name)) {
+        this.autoReview!.deferForPlay();
+        reply.revision = this.state.revision;
+      }
       if (reply.ok && ["game_act", "game_create", "game_next"].includes(name)) {
         const hand = reply.data as { id: string; complete: boolean };
         if (hand.complete) {
           try {
-            this.autoReview!.enqueue(hand.id);
+            this.autoReview!.enqueue(
+              hand.id,
+              "standard",
+              false,
+              false,
+              undefined,
+              true,
+            );
           } catch {
             /* A full queue must never reject a saved action. Opening review retries registration. */
           }

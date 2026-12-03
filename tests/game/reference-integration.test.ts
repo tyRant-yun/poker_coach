@@ -1,0 +1,177 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, mkdtempSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { referenceIdentity } from "../../runtime/bots/hu-reference-package.ts";
+import { replayBotRange } from "../../runtime/bots/review-ranges.ts";
+import { huSngReferenceId } from "../../src/modules/play/seating.ts";
+import { AnalysisService } from "../../runtime/service.ts";
+import { DiskStore } from "../../runtime/store.ts";
+import { Rules } from "../../runtime/game/rules.ts";
+import { autoConfiguration } from "../../src/modules/play/review.ts";
+import type { HandView } from "../../src/modules/play/domain.ts";
+
+test(
+  "new reference keeps true fractional action reaches and history snapshots",
+  { timeout: 45000 },
+  async () => {
+    const reference = referenceIdentity("old-limp", huSngReferenceId);
+    const { ownCards: _private, ...request } = {
+      ...JSON.parse(readFileSync("contracts/bot-golden.json", "utf8")),
+      contract: "riverline-bot/2",
+      startingStacks: [10000, 10000],
+    };
+    const observation = {
+      request,
+      action: { kind: "call" },
+      executed: huSngReferenceId,
+    };
+    const result = await replayBotRange({
+      provider: huSngReferenceId,
+      reference,
+      opponent: request.actor,
+      deadCards: [],
+      maxSeconds: 30,
+      observations: [observation],
+      publicObservations: [{ request, action: observation.action }],
+    });
+    assert.equal(result.status, "available", result.reason);
+    assert(Object.values(result.weights!).some((w) => w > 0 && w < 1));
+    assert(
+      result.snapshots!.some(
+        (s) =>
+          s.kind === "action" &&
+          Object.values(s.weights ?? {}).some((w) => w > 0 && w < 1),
+      ),
+    );
+    assert(
+      result.snapshots!.every((s) =>
+        s.combos.every((c) => (s.weights?.[c] ?? 0) > 0),
+      ),
+    );
+  },
+);
+
+test(
+  "new SNG provider produces honest preflop model EV instead of blanket unsupported",
+  { timeout: 120000 },
+  async () => {
+    const directory = mkdtempSync(join(tmpdir(), "reference-ev-"));
+    const service = new AnalysisService(new DiskStore(directory));
+    const call = async <T>(
+      tool: string,
+      input: Record<string, unknown> = {},
+    ): Promise<T> => {
+      const r = await service.executeAsync(tool, {
+        workspaceId: "local",
+        requestId: crypto.randomUUID(),
+        expectedRevision: service.state.revision,
+        ...input,
+      });
+      assert(r.ok, JSON.stringify(r));
+      return r.data as T;
+    };
+    try {
+      let h = await call<HandView>("game_create", {
+        players: 2,
+        mode: "sng",
+        botId: huSngReferenceId,
+        referenceScenario: "old-limp",
+      });
+      assert.equal(h.session!.botId, huSngReferenceId);
+      assert(h.legal.some((a) => a.kind === "fold"));
+      h = await call("game_act", {
+        handId: h.id,
+        handRevision: h.revision,
+        kind: "fold",
+      });
+      assert(h.complete);
+      let report: any;
+      for (let i = 0; i < 1000; i++) {
+        report = await call("game_review_report", { handId: h.id });
+        if (report.status === "completed" || report.status === "failed") break;
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      assert.equal(report.status, "completed", JSON.stringify(report));
+      const n = report.nodes[0];
+      assert.equal(n.status, "completed", n.reason);
+      assert.equal(n.quality, "model-estimate");
+      assert(n.estimate.samples >= 16);
+      assert(n.actions.length >= 4);
+      assert(
+        n.actions.every(
+          (a: any) =>
+            Number.isFinite(a.evBb) && Number.isFinite(a.standardErrorBb),
+        ),
+      );
+      assert.equal(n.actions.find((a: any) => a.action === "Fold").evBb, 0);
+      assert(n.botRange.status === "available");
+    } finally {
+      service.close();
+      rmSync(directory, { recursive: true, force: true });
+    }
+  },
+);
+
+test("standard flop fallback uses current-street multi-size model, exact original action and no Hero leak", async () => {
+  const rules = new Rules();
+  try {
+    const head = [
+      "Ac",
+      "Ad",
+      "Kh",
+      "Kd",
+      "7c",
+      "2c",
+      "3d",
+      "8s",
+      "9c",
+      "Jh",
+      "Ts",
+      "4h",
+    ];
+    const deck = [
+      ...head,
+      ...[..."23456789TJQKA"]
+        .flatMap((r) => [..."cdhs"].map((s) => r + s))
+        .filter((c) => !head.includes(c)),
+    ];
+    const state = await rules.replay({
+      players: 2,
+      deck,
+      actions: [
+        { actor: 1, kind: "call" },
+        { actor: 0, kind: "check" },
+      ],
+    });
+    const { holes, shown: _shown, ...safe } = state;
+    const snapshot: HandView = {
+      ...safe,
+      id: crypto.randomUUID(),
+      number: 1,
+      revision: 0,
+      hero: 0,
+      heroCards: holes[0],
+      revealed: [],
+      marks: [],
+      decisions: [],
+    };
+    const c = autoConfiguration(
+      {
+        snapshot,
+        root: snapshot,
+        prefix: [],
+        sequence: 2,
+        chosen: { actor: 0, kind: "check" },
+      },
+      "standard",
+    );
+    assert("turn" in c.config);
+    assert.equal(c.config.turn?.kind, "hu-wide-postflop/7");
+    assert(c.config.turn!.treeLines.length >= 5);
+    assert.deepEqual(c.config.turn!.riverBets, [0, 0]);
+  } finally {
+    rules.close();
+  }
+});

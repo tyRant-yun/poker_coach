@@ -3,6 +3,7 @@ import { join, resolve, relative, isAbsolute } from "node:path";
 import { hash } from "../store.ts";
 import {
   huReferenceId,
+  huSngReferenceId,
   referenceScenarioNames,
   type ReferenceIdentity,
 } from "../../src/modules/play/seating.ts";
@@ -30,11 +31,34 @@ const releases = {
       "64da6e054b9c4e29e2085e938b97749a52720691e0122711d2f28b2894112098",
   },
 } as const;
+const sngDigests = {
+  "old-limp":
+    "d61f7e907004e22ea63185611c017c75f384c172d0aeac883846d12e7437db93",
+  "new-no-rake":
+    "e3261603010a26546b28f4d5be1f0d42ffe873f65cb6fe09eb7b9f8b2b86525d",
+} as const;
+export const sngReferenceAdapter = resolve(
+  "engines/bot-hu-sng/hu_cfr_effective",
+);
+export const referenceProvider = (identity: ReferenceIdentity) =>
+  identity.manifestSha256 === sngDigests[identity.scenarioId]
+    ? huSngReferenceId
+    : huReferenceId;
+export const referenceWorkerPath = (identity: ReferenceIdentity) =>
+  join(
+    referenceProvider(identity) === huSngReferenceId
+      ? sngReferenceAdapter
+      : referenceAdapter,
+    "worker.py",
+  );
 
 export function validateReferenceIdentity(identity: ReferenceIdentity) {
   const fixed = {
     scenarioId: identity.scenarioId,
     ...releases[identity.scenarioId],
+    ...(referenceProvider(identity) === huSngReferenceId
+      ? { manifestSha256: sngDigests[identity.scenarioId] }
+      : {}),
   };
   if (!releases[identity.scenarioId] || hash(identity) !== hash(fixed))
     throw Error("参考场景固定身份不符");
@@ -43,8 +67,11 @@ export function validateReferenceIdentity(identity: ReferenceIdentity) {
 export function verifyReferencePackage(identity: ReferenceIdentity) {
   const fixed = validateReferenceIdentity(identity);
   const directory = resolve(
-    process.env.RIVERLINE_HU_REFERENCE_DIRECTORY ??
-      ".data/reference-candidates/hu-experience-bot-20261202/packages-b1-final",
+    referenceProvider(identity) === huSngReferenceId
+      ? (process.env.RIVERLINE_HU_SNG_REFERENCE_DIRECTORY ??
+          ".data/reference-candidates/hu-effective-bot-v04-20261203")
+      : (process.env.RIVERLINE_HU_REFERENCE_DIRECTORY ??
+          ".data/reference-candidates/hu-experience-bot-20261202/packages-b1-final"),
     identity.scenarioId,
   );
   const data = readFileSync(join(directory, "manifest.json"));
@@ -52,9 +79,12 @@ export function verifyReferencePackage(identity: ReferenceIdentity) {
     throw Error("参考Bot包缺失或摘要不符");
   const m = JSON.parse(data.toString("utf8"));
   if (
-    m.provider !== huReferenceId ||
+    m.provider !== referenceProvider(identity) ||
     m.testOnly !== false ||
-    m.sourceCommit !== "4f70442b31c416b618a4b37a223524f46be532b8" ||
+    m.sourceCommit !==
+      (referenceProvider(identity) === huSngReferenceId
+        ? "ec8ed0de50dd759b45ac35887b35167ce6f6a232"
+        : "4f70442b31c416b618a4b37a223524f46be532b8") ||
     m.blueprint.id !== identity.scenarioId ||
     m.blueprint.sha256 !== fixed.blueprintSha256 ||
     m.blueprint.treeHash !== fixed.treeHash ||
@@ -90,8 +120,11 @@ export function verifyReferencePackage(identity: ReferenceIdentity) {
       throw Error("参考Bot文件损坏");
   }
   if (
-    hash(readFileSync(join(referenceAdapter, "worker.py"))) !==
-    m.files["worker.py"]
+    readFileSync(referenceWorkerPath(identity), "utf8").replaceAll(
+      "\r\n",
+      "\n",
+    ) !==
+    readFileSync(join(directory, "worker.py"), "utf8").replaceAll("\r\n", "\n")
   )
     throw Error("参考Bot适配器版本不符");
   return directory;
@@ -99,16 +132,23 @@ export function verifyReferencePackage(identity: ReferenceIdentity) {
 
 export function referenceIdentity(
   scenarioId: keyof typeof releases,
+  provider: string = huReferenceId,
 ): ReferenceIdentity {
-  const identity = { scenarioId, ...releases[scenarioId] };
+  const identity = {
+    scenarioId,
+    ...releases[scenarioId],
+    ...(provider === huSngReferenceId
+      ? { manifestSha256: sngDigests[scenarioId] }
+      : {}),
+  };
   verifyReferencePackage(identity);
   return identity;
 }
-export function referenceCatalog() {
+export function referenceCatalog(provider: string = huReferenceId) {
   return (Object.keys(releases) as (keyof typeof releases)[]).map((id) => {
     let available = false;
     try {
-      referenceIdentity(id);
+      referenceIdentity(id, provider);
       available = true;
     } catch {
       /* Explicitly unavailable. */

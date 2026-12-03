@@ -7,8 +7,14 @@ export const botIdSchema = z.enum([
   "hu-v2.2.2-experimental",
   "sixmax-reference/0.2",
   "hu-cfr-reference/0.1",
+  "hu-cfr-reference/0.4",
 ]);
 export const huReferenceId = "hu-cfr-reference/0.1" as const;
+export const huSngReferenceId = "hu-cfr-reference/0.4" as const;
+export const isReferenceBot = (
+  id: string,
+): id is typeof huReferenceId | typeof huSngReferenceId =>
+  id === huReferenceId || id === huSngReferenceId;
 export const referenceScenarioSchema = z.enum(["old-limp", "new-no-rake"]);
 export const referenceIdentitySchema = z
   .object({
@@ -53,5 +59,6 @@ export function seatContext(layout: Seating): SeatContext {
 
 export const botSupportsTable = (id: string, players: number) =>
   id === "baseline-heuristic/1" ||
-  (["hu-v2.2.2-experimental", huReferenceId].includes(id) && players === 2) ||
+  (["hu-v2.2.2-experimental", huReferenceId, huSngReferenceId].includes(id) &&
+    players === 2) ||
   (id === "sixmax-reference/0.2" && players === 6);

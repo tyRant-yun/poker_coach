@@ -12,7 +12,12 @@ import type { BotRequest } from "../../contracts/bot.ts";
 import { botRequestSchema } from "../../contracts/bot.ts";
 import { baselineAction } from "./baseline.ts";
 import { botCatalog } from "./registry.ts";
-import { huReferenceId } from "../../src/modules/play/seating.ts";
+import {
+  huReferenceId,
+  isReferenceBot,
+  type ReferenceIdentity,
+} from "../../src/modules/play/seating.ts";
+import { queryReference } from "./reference-query.ts";
 import { hash } from "../store.ts";
 import { validateRangeSnapshots } from "./range-snapshots.ts";
 import type {
@@ -20,6 +25,18 @@ import type {
   BotRangeSnapshot,
 } from "../../src/modules/play/review.ts";
 export type BotRangeContext = {
+  decisionRequest?: BotRequest;
+  reference?: ReferenceIdentity;
+  publicObservations?: {
+    request: Omit<BotRequest, "ownCards">;
+    action: { kind: string; amount?: number };
+    execution?: {
+      origin: string;
+      coreFallback: string | null;
+      fallback: string | null;
+    };
+    guardExecution?: { status: string };
+  }[];
   provider: string;
   opponent: number;
   deadCards: string[];
@@ -48,7 +65,21 @@ export async function replayBotRange(
   if (
     observations.some(
       (o) =>
-        o.executed !== provider || (o.fallback && o.fallback !== "size_capped"),
+        o.executed !== provider ||
+        (o.fallback &&
+          o.fallback !== "size_capped" &&
+          !(
+            isReferenceBot(provider) &&
+            [
+              "postflop-frozen-core",
+              "unsupported-depth",
+              "unsupported-blinds",
+              "off-tree",
+              "source-menu-not-legal",
+              "unavailable-source-policy",
+              "low-budget",
+            ].includes(o.fallback)
+          )),
     )
   )
     return {
@@ -160,11 +191,124 @@ export async function replayBotRange(
       status: "unavailable",
       reason: "当手固定Bot策略包未安装或校验失败",
     };
+  if (
+    isReferenceBot(provider) &&
+    context.reference &&
+    context.publicObservations
+  ) {
+    try {
+      const raw = await queryReference(
+        context.reference,
+        {
+          op: "bot-ranges",
+          observations: context.publicObservations,
+          board: deadCards,
+          ...(provider !== huReferenceId
+            ? { applySeats: [context.opponent] }
+            : {}),
+        },
+        cancelled,
+        context.maxSeconds,
+      );
+      if (
+        raw.provider !== provider ||
+        raw.status === "unavailable" ||
+        !Array.isArray(raw.comboOrder) ||
+        raw.comboOrder.length !== 1326
+      )
+        throw Error(raw.reason ?? "参考范围身份或组合表无效");
+      const dealer = context.publicObservations[0]?.request.dealerSeat ?? 1;
+      const role = context.opponent === dealer ? 1 : 0;
+      const convert = (factors: unknown, board: string[]) => {
+        if (!Array.isArray(factors) || factors.length !== 1326)
+          throw Error("参考范围概率长度无效");
+        const weights: Record<string, number> = {};
+        raw.comboOrder.forEach((combo: string, i: number) => {
+          const w = factors[i];
+          if (
+            typeof w !== "number" ||
+            !Number.isFinite(w) ||
+            w < 0 ||
+            w > 1 ||
+            !/^(?:[2-9TJQKA][cdhs]){2}$/.test(combo) ||
+            combo.slice(0, 2) === combo.slice(2)
+          )
+            throw Error("参考范围概率无效");
+          if (
+            w > 0 &&
+            !board.includes(combo.slice(0, 2)) &&
+            !board.includes(combo.slice(2))
+          )
+            weights[combo] = w;
+        });
+        return weights;
+      };
+      const weights = convert(raw.factorsBB_SB?.[role], deadCards);
+      if (!Object.keys(weights).length)
+        throw Error("该公开路径在固定Bot策略下零到达");
+      const deck = [..."23456789TJQKA"].flatMap((r) =>
+        [..."cdhs"].map((s) => r + s),
+      );
+      const prior: Record<string, number> = {};
+      for (let a = 0; a < deck.length; a++)
+        for (let b = a + 1; b < deck.length; b++) prior[deck[a] + deck[b]] = 1;
+      const snapshots: BotRangeSnapshot[] = [
+        {
+          kind: "prior",
+          street: 0,
+          board: [],
+          combos: Object.keys(prior),
+          weights: prior,
+        },
+      ];
+      for (const step of raw.snapshots ?? []) {
+        if (step.actor !== context.opponent || step.applied === false) continue;
+        const observation = context.publicObservations.find(
+          (o) => o.request.sequence === step.sequence,
+        );
+        if (!observation) throw Error("范围快照行动前缀无效");
+        const board = observation.request.board;
+        const w = convert(step.weightsBB_SB?.[role], board);
+        snapshots.push({
+          kind: "action",
+          sequence: step.sequence,
+          street: observation.request.street,
+          board: [...board],
+          combos: Object.keys(w),
+          weights: w,
+        });
+      }
+      snapshots.push({
+        kind: "board",
+        street: deadCards.length ? deadCards.length - 2 : 0,
+        board: [...deadCards],
+        combos: Object.keys(weights),
+        weights,
+      });
+      return {
+        provider,
+        status: "available",
+        weights,
+        snapshots,
+        positiveCombos: Object.keys(weights).length,
+        candidateCount: Object.keys(weights).length,
+        rangeHash: hash(weights),
+        sourceHash: context.reference.manifestSha256,
+        method: "integrated-policy-probabilities-complete-public-prefix",
+      };
+    } catch (error) {
+      return {
+        provider,
+        status: "unavailable",
+        reason: (error as Error).message,
+      };
+    }
+  }
   if (provider === huReferenceId)
     return {
       provider,
       status: "unavailable",
-      reason: "该参考候选的手后范围接入尚未完成，当前不计算Bot条件行动EV",
+      reason: "旧牌谱缺少固定场景身份或完整公开前缀，不能可靠重建该参考Bot范围",
     };
   // Verify before copying, then import only the pinned sources into a clean directory.
   // The live HU installation may contain legitimate bytecode caches; leave it intact.

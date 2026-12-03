@@ -8,10 +8,13 @@ import { baselineAction } from "./baseline.ts";
 import { hash } from "../store.ts";
 import {
   huReferenceId,
+  huSngReferenceId,
+  isReferenceBot,
   type ReferenceIdentity,
 } from "../../src/modules/play/seating.ts";
 import {
-  referenceAdapter,
+  referenceProvider,
+  referenceWorkerPath,
   referenceCatalog,
   verifyReferencePackage,
 } from "./hu-reference-package.ts";
@@ -87,8 +90,20 @@ export function botCatalog() {
       available:
         existsSync(python()) && referenceCatalog().some((s) => s.available),
       status: "experimental",
-      description: "100BB参考候选；翻前按场景混频，翻后使用基础策略",
+      description: "固定100BB翻前蓝图；翻后复用原HU 2.2.2策略",
       scenarios: referenceCatalog(),
+    },
+    {
+      id: huSngReferenceId,
+      name: "HU 数据增强 Bot",
+      version: "0.4.0",
+      tableSizes: [2],
+      available:
+        existsSync(python()) &&
+        referenceCatalog(huSngReferenceId).some((s) => s.available),
+      status: "experimental",
+      description: "真实翻前混频＋原HU 2.2.2续街与河牌保护；支持连续筹码和升盲",
+      scenarios: referenceCatalog(huSngReferenceId),
     },
     {
       id: sixmaxId,
@@ -109,7 +124,8 @@ export class HuWorker {
     private provider:
       | "hu-v2.2.2-experimental"
       | typeof sixmaxId
-      | typeof huReferenceId = "hu-v2.2.2-experimental",
+      | typeof huReferenceId
+      | typeof huSngReferenceId = "hu-v2.2.2-experimental",
     private reference?: ReferenceIdentity,
   ) {}
   private child?: ChildProcessWithoutNullStreams;
@@ -127,11 +143,11 @@ export class HuWorker {
     const child = spawn(
       this.command?.binary ?? python(),
       this.command?.args ??
-        (this.provider === huReferenceId
+        (isReferenceBot(this.provider)
           ? [
               "-B",
               "-u",
-              join(referenceAdapter, "worker.py"),
+              referenceWorkerPath(this.reference!),
               "--package",
               verifyReferencePackage(this.reference!),
               "--manifest-sha256",
@@ -180,7 +196,7 @@ export class HuWorker {
               r.source !== this.provider ||
               (this.provider !== "hu-v2.2.2-experimental" &&
                 r.contract !== "riverline-bot/2") ||
-              (this.provider === huReferenceId &&
+              (isReferenceBot(this.provider) &&
                 (!this.reference ||
                   r.testOnly !== false ||
                   r.scenarioId !== this.reference.scenarioId ||
@@ -196,7 +212,8 @@ export class HuWorker {
           const p = this.pending;
           if (!p) return;
           if (!r.ok) {
-            if (r.requestId !== p.id) throw Error("Bot错误身份不匹配");
+            if (r.requestId !== undefined && r.requestId !== p.id)
+              throw Error("Bot错误身份不匹配");
             clearTimeout(p.timer);
             this.pending = undefined;
             p.reject(Error(r.error));
@@ -205,7 +222,7 @@ export class HuWorker {
           const result = botReplySchema.parse(r.reply);
           if (result.requestId !== p.id || result.source !== this.provider)
             throw Error("Bot响应身份或来源不匹配");
-          if (result.source === huReferenceId) {
+          if ("policy" in result) {
             const ref = this.reference!;
             if (
               result.policy.blueprintId !== ref.scenarioId ||
@@ -226,6 +243,11 @@ export class HuWorker {
           p.resolve(result);
         } catch (e) {
           no(e);
+          if (this.pending) {
+            clearTimeout(this.pending.timer);
+            this.pending.reject(e as Error);
+            this.pending = undefined;
+          }
           this.close();
         }
       });
@@ -265,7 +287,7 @@ export class HuWorker {
     if (this.pending) clearTimeout(this.pending.timer);
     this.pending = undefined;
     if (
-      this.provider === huReferenceId &&
+      isReferenceBot(this.provider) &&
       this.child?.pid &&
       process.platform === "win32"
     )
@@ -297,13 +319,13 @@ export class BotRegistry {
     verifyReferencePackage(ref);
     let worker = this.references.get(ref.manifestSha256);
     if (!worker) {
-      worker = new HuWorker(undefined, huReferenceId, ref);
+      worker = new HuWorker(undefined, referenceProvider(ref), ref);
       this.references.set(ref.manifestSha256, worker);
     }
     return worker;
   }
   async warm(id: string, reference?: ReferenceIdentity) {
-    if (id === huReferenceId) await this.referenceWorker(reference).start();
+    if (isReferenceBot(id)) await this.referenceWorker(reference).start();
     if (id === "hu-v2.2.2-experimental") await this.hu.start();
     if (id === sixmaxId) await this.sixmax.start();
   }
@@ -327,11 +349,16 @@ export class BotRegistry {
           (input.originPlayers !== 6 ||
             input.contract !== "riverline-bot/2" ||
             input.startingStacks?.some((s) => s !== 10000))) ||
-        !["hu-v2.2.2-experimental", sixmaxId, huReferenceId].includes(id)
+        ![
+          "hu-v2.2.2-experimental",
+          sixmaxId,
+          huReferenceId,
+          huSngReferenceId,
+        ].includes(id)
       )
         throw Error("不支持的Bot桌型或深度");
       const result = await (
-        id === huReferenceId
+        isReferenceBot(id)
           ? this.referenceWorker(reference)
           : id === sixmaxId
             ? this.sixmax
@@ -346,7 +373,7 @@ export class BotRegistry {
       )
         throw Error("Bot结果已过期");
       if (
-        result.source === huReferenceId &&
+        "policy" in result &&
         result.fallback !== null &&
         (result.policy.origin === "cfr-preflop" ||
           !result.switchPoint ||
@@ -367,6 +394,16 @@ export class BotRegistry {
         action: result.action,
         executed: result.source,
         elapsedMs: performance.now() - start,
+        ...("policy" in result
+          ? {
+              audit: {
+                origin: result.policy.origin,
+                coreFallback: result.policy.coreFallback,
+                guardStatus:
+                  "guard" in result ? result.guard.status : undefined,
+              },
+            }
+          : {}),
         ...(result.fallback ? { fallback: result.fallback.slice(0, 120) } : {}),
       };
     } catch (e) {

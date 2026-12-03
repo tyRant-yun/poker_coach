@@ -31,6 +31,17 @@ export function reportSummary(report: ReviewReport) {
 }
 
 export function decisionAdvice(node: ReviewNode) {
+  if (node.estimate && node.actions?.length) {
+    const best = node.actions.reduce((a, b) => (a.evBb > b.evBb ? a : b));
+    return {
+      title:
+        node.estimate.gapLowBb > 0
+          ? `优先比较 ${best.action}`
+          : "候选动作的模型价值接近或尚不能区分",
+      detail: node.reason,
+      evidence: [node.estimate.sourceHash, `samples:${node.estimate.samples}`],
+    };
+  }
   if (!node.actions?.length || node.gapBb === undefined)
     return {
       title: "暂不评价行动对错",

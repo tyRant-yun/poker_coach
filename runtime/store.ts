@@ -17,6 +17,14 @@ import {
   ftruncateSync,
 } from "node:fs";
 import { journalRecords } from "./journal.ts";
+import { applyStateDelta, diffState } from "./state-delta.ts";
+import {
+  checkpointJournal,
+  loadJournalCheckpoint,
+  journalRolloverBytes,
+  journalRolloverRecords,
+  type JournalArchive,
+} from "./journal-checkpoint.ts";
 import { resolve, join } from "node:path";
 import type {
   Artifact,
@@ -83,6 +91,10 @@ export class DiskStore {
   private lock: string;
   private descriptor: number;
   private closed = false;
+  private journalState!: RuntimeState;
+  private journalChecksum = "";
+  private archives: JournalArchive[] = [];
+  private recordsSinceCheckpoint = 0;
   constructor(directory: string, workspaceId = "local") {
     this.directory = resolve(directory);
     mkdirSync(this.directory, { recursive: true });
@@ -106,11 +118,21 @@ export class DiskStore {
     try {
       this.state = emptyState(workspaceId);
       const journal = join(this.directory, "journal.jsonl");
+      const checkpoint = loadJournalCheckpoint(
+        this.directory,
+        workspaceId,
+        contractVersion,
+        hash,
+      );
+      if (checkpoint) {
+        this.state = checkpoint.state as RuntimeState;
+        this.archives = checkpoint.archives;
+      }
       if (existsSync(journal)) {
-        let validEnd = 0,
+        let validEnd = checkpoint?.offset ?? 0,
           addNewline = false,
           partialTail = false;
-        for (const entry of journalRecords(journal)) {
+        for (const entry of journalRecords(journal, 65536, validEnd)) {
           const { line } = entry;
           if (!line) {
             validEnd = entry.end;
@@ -118,18 +140,43 @@ export class DiskStore {
           }
           try {
             const record = JSON.parse(line) as {
+              version?: number;
+              revision?: number;
+              baseChecksum?: string;
+              patch?: unknown;
               checksum: string;
               state: RuntimeState;
             };
+            let recovered: RuntimeState;
+            if (record.version === 2) {
+              if (
+                Object.keys(record).sort().join(",") !==
+                  "baseChecksum,checksum,patch,revision,version" ||
+                record.revision !== this.state.revision + 1 ||
+                record.baseChecksum !== hash(this.state)
+              )
+                throw Error("journal delta base/sequence");
+              recovered = applyStateDelta(
+                this.state,
+                record.patch,
+              ) as RuntimeState;
+              if (recovered.revision !== record.revision)
+                throw Error("journal delta revision");
+            } else {
+              if (record.version !== undefined)
+                throw Error("journal unknown version");
+              recovered = record.state;
+            }
             if (
-              record.checksum !== hash(record.state) ||
-              record.state.workspaceId !== workspaceId ||
-              record.state.contractVersion !== contractVersion
+              record.checksum !== hash(recovered) ||
+              recovered.workspaceId !== workspaceId ||
+              recovered.contractVersion !== contractVersion
             )
               throw Error("journal validation");
-            if (record.state.revision !== this.state.revision + 1)
+            if (recovered.revision !== this.state.revision + 1)
               throw Error("journal sequence");
-            this.state = record.state;
+            this.state = recovered;
+            this.recordsSinceCheckpoint++;
             validEnd = entry.end;
             addNewline = !entry.terminated;
           } catch {
@@ -161,6 +208,23 @@ export class DiskStore {
           }
         }
       }
+      this.journalState = JSON.parse(
+        JSON.stringify(this.state),
+      ) as RuntimeState;
+      this.journalChecksum = hash(this.journalState);
+      if (
+        existsSync(journal) &&
+        (lstatSync(journal).size >= journalRolloverBytes ||
+          this.recordsSinceCheckpoint >= journalRolloverRecords)
+      ) {
+        this.archives = checkpointJournal(
+          this.directory,
+          this.journalState,
+          this.archives,
+          hash,
+        );
+        this.recordsSinceCheckpoint = 0;
+      }
     } catch (error) {
       this.close();
       throw error;
@@ -168,17 +232,68 @@ export class DiskStore {
   }
   commit(next: RuntimeState) {
     if (this.closed) throw Error("存储已关闭");
-    next.revision = this.state.revision + 1;
-    const line = JSON.stringify({ checksum: hash(next), state: next }) + "\n";
-    const journal = join(this.directory, "journal.jsonl");
-    appendFileSync(journal, line);
-    const fd = openSync(journal, "r+");
+    next.revision = this.journalState.revision + 1;
+    const clean = JSON.parse(JSON.stringify(next)) as RuntimeState;
+    if (
+      clean.workspaceId !== this.journalState.workspaceId ||
+      clean.contractVersion !== contractVersion
+    )
+      throw Error("journal state identity mismatch");
+    const checksum = hash(clean);
+    let patch;
     try {
-      fsyncSync(fd);
-    } finally {
-      closeSync(fd);
+      patch = diffState(this.journalState, clean);
+    } catch (error) {
+      // A valid bulk import can exceed the bounded operation count. Preserve it
+      // as one checked root replacement rather than discarding data or relaxing
+      // the delta decoder's limits. JSON/pollution errors still propagate.
+      if (
+        !(error instanceof Error) ||
+        !error.message.includes("more than 100000 operations")
+      )
+        throw error;
+      patch = [{ op: "set" as const, path: [], value: clean }];
     }
-    this.state = next;
+    const line =
+      JSON.stringify({
+        version: 2,
+        revision: clean.revision,
+        baseChecksum: this.journalChecksum,
+        checksum,
+        patch,
+      }) + "\n";
+    const journal = join(this.directory, "journal.jsonl");
+    try {
+      appendFileSync(journal, line);
+      const fd = openSync(journal, "r+");
+      try {
+        fsyncSync(fd);
+      } finally {
+        closeSync(fd);
+      }
+      this.state = next;
+      this.journalState = clean;
+      this.journalChecksum = checksum;
+      this.recordsSinceCheckpoint++;
+      if (
+        lstatSync(journal).size >= journalRolloverBytes ||
+        this.recordsSinceCheckpoint >= journalRolloverRecords
+      ) {
+        this.archives = checkpointJournal(
+          this.directory,
+          clean,
+          this.archives,
+          hash,
+        );
+        this.recordsSinceCheckpoint = 0;
+      }
+    } catch (error) {
+      // Publication/truncate/fsync may have succeeded before the error. Reopen
+      // from checked on-disk metadata; never keep writing with stale archive/base
+      // bookkeeping after an uncertain IO result.
+      this.close();
+      throw error;
+    }
   }
   putBytes(bytes: Buffer): { hash: string; bytes: number } {
     const digest = hash(bytes),

@@ -1,5 +1,5 @@
 import { cancelAutoReports } from "../helpers/cancel-auto-reports";
-import { test, expect, type APIRequestContext } from "@playwright/test";
+import { test, expect, type APIRequestContext } from "./test";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { strategyFixture } from "../helpers/strategy-fixture";

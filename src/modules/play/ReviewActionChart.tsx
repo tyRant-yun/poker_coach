@@ -52,8 +52,11 @@ export function ReviewActionChart({ node }: { node: ReviewNode }) {
   const position = (value: number) => 4 + ((value - min) / (max - min)) * 92;
   const zero = position(0);
   const ready =
-    node.quality === "target-met" || node.quality === "source-declared";
+    node.quality === "target-met" ||
+    node.quality === "source-declared" ||
+    node.quality === "model-estimate";
   const metric = mode === "gap" ? "距最佳行动的EV差" : "行动EV";
+  const frequencyLabel = node.estimate ? "固定策略频率" : "同解频率";
 
   return (
     <section
@@ -61,6 +64,13 @@ export function ReviewActionChart({ node }: { node: ReviewNode }) {
       aria-label="真实行动EV比较"
       aria-describedby={`${id}-help`}
     >
+      {node.estimate && (
+        <p role="status">
+          固定策略模型估计 · {node.estimate.samples}组共同样本；差值区间{" "}
+          {node.estimate.gapLowBb.toFixed(3)}～
+          {node.estimate.gapHighBb.toFixed(3)} bb。区间含0时不判确定错误。
+        </p>
+      )}
       <div className={s.heading}>
         <h4>行动比较</h4>
         <fieldset className={s.switch}>
@@ -89,7 +99,8 @@ export function ReviewActionChart({ node }: { node: ReviewNode }) {
       </div>
       <p id={`${id}-help`} className={s.help}>
         默认把本模型最佳行动设为 0，其余显示相差多少
-        bb；切换「行动EV」可看真实正负值。同解频率是该模型采用此行动的比例，并非对手频率或胜率。
+        bb；切换「行动EV」可看真实正负值。{frequencyLabel}
+        是该模型采用此行动的比例，并非对手频率或胜率。
         尺度同时标注底池比例和精确金额；加注比例按跟注后底池计算，受最小加注与有效筹码限制。
       </p>
       {!ready && (
@@ -105,7 +116,7 @@ export function ReviewActionChart({ node }: { node: ReviewNode }) {
           <div className={s.columnHead} aria-hidden="true">
             <span>候选行动</span>
             <span>{metric}（bb）</span>
-            <span>同解频率</span>
+            <span>{frequencyLabel}</span>
           </div>
           <div className={s.axisRow}>
             <span className={s.axisLabel}>{metric} · bb</span>
@@ -140,12 +151,13 @@ export function ReviewActionChart({ node }: { node: ReviewNode }) {
               const own =
                 node.heroInvestedBb ??
                 (node.actionAmountOffset !== undefined
-                  ? node.actionAmountOffset / 100
+                  ? node.actionAmountOffset / (node.bigBlind ?? 100)
                   : undefined);
               const name =
                 own === undefined
                   ? actionName(action.action)
                   : actionLabel(action.action, {
+                      bigBlind: node.bigBlind,
                       potBb: node.potBb,
                       investedBb: [own, own + node.callBb],
                       actor: 0,
@@ -214,10 +226,12 @@ export function ReviewActionChart({ node }: { node: ReviewNode }) {
                   </div>
                   <div
                     className={s.frequency}
-                    aria-label={`${name}的同解频率 ${percent(action.frequency)}`}
+                    aria-label={`${name}的${frequencyLabel} ${percent(action.frequency)}`}
                   >
                     <span>
-                      <span className={s.frequencyLabel}>同解频率 </span>
+                      <span className={s.frequencyLabel}>
+                        {frequencyLabel}{" "}
+                      </span>
                       <strong>{percent(action.frequency)}</strong>
                     </span>
                     <div className={s.frequencyTrack} aria-hidden="true">

@@ -19,6 +19,7 @@ import type { TurnPath } from "../../../contracts/solver/turn";
 import { researchExamples } from "./research-examples";
 
 import type { Reply, Ref } from "./domain";
+import { usesTurnPath } from "./real-domain";
 import type {
   CaseTree,
   RealCase,
@@ -89,7 +90,7 @@ const initial = {
   pot: "10",
   stack: "10",
   betPercent: "100",
-  model: "simple",
+  model: "explicit",
   flopOop: "1",
   flopIp: "1",
   turnOop: "5",
@@ -311,12 +312,7 @@ function ResearchPage() {
     [showAll, setShowAll] = useState(false),
     [queryTick, setQueryTick] = useState(0),
     [hero, setHero] = useState("AdAc");
-  const activePath =
-    solution?.queryModel?.startsWith("native-turn") ||
-    solution?.queryModel?.startsWith("native-flop") ||
-    solution?.queryModel === "native-postflop-paged/7"
-      ? turnPath
-      : path;
+  const activePath = usesTurnPath(solution?.queryModel) ? turnPath : path;
   const query =
     resultQuery &&
     solution &&
@@ -1463,18 +1459,10 @@ function ResearchPage() {
             .filter((step) => step.kind === "deal")
             .map((step) => (step.kind === "deal" ? step.card : "")),
         ].join(" ");
-  const currentPath =
-    solution?.queryModel?.startsWith("native-turn") ||
-    solution?.queryModel?.startsWith("native-flop") ||
-    solution?.queryModel === "native-postflop-paged/7"
-      ? turnPath
-      : path;
+  const currentPath = usesTurnPath(solution?.queryModel) ? turnPath : path;
   // Multi-street profiles have no reraises. Matched earlier-street investments
   // are sunk in potBb; their action amounts start again at zero each street.
-  const multiStreet =
-    solution?.queryModel?.startsWith("native-turn") ||
-    solution?.queryModel?.startsWith("native-flop") ||
-    solution?.queryModel === "native-postflop-paged/7";
+  const multiStreet = usesTurnPath(solution?.queryModel);
   const sunkBb =
     multiStreet && solution?.queryModel !== "native-postflop-paged/7" && query
       ? Math.min(...query.node.investedBb)
@@ -1866,13 +1854,16 @@ function ResearchPage() {
             <p>
               Hero{" "}
               <ComboCards combo={practiceSource.snapshot.heroCards.join("")} />{" "}
-              · 当时底池 {practiceSource.snapshot.pot / 100} bb
+              · 当时底池{" "}
+              {practiceSource.snapshot.pot /
+                (practiceSource.snapshot.sng?.bigBlind ?? 100)}{" "}
+              bb
             </p>
             <p>
               {practiceSource.snapshot.events
                 .map(
                   (a) =>
-                    `座位 ${a.actor + 1} ${a.kind}${a.amount ? ` ${a.amount / 100} bb` : ""}`,
+                    `座位 ${a.actor + 1} ${a.kind}${a.amount ? ` ${a.amount / (practiceSource.snapshot.sng?.bigBlind ?? 100)} bb` : ""}`,
                 )
                 .join(" → ") || "翻前首个决策"}
             </p>
@@ -1884,6 +1875,13 @@ function ResearchPage() {
                 : "输入范围属于局部研究假设，忽略弃牌私牌相关性；结果不代表整手或六人均衡。"}
             </p>
           </details>
+          {practiceSource.snapshot.sng && (
+            <p>
+              原手牌金额按当手大盲 {practiceSource.snapshot.sng.bigBlind}{" "}
+              筹码换算；研究工作台沿用固定求解单位，每100筹码记为1
+              bb。返回复盘后仍按当手大盲显示。
+            </p>
+          )}
           <label>
             研究问题
             <textarea

@@ -147,8 +147,34 @@ const referenceReplySchema = legacyBotReplySchema
       .nullable(),
   })
   .strict();
+const sngReferenceReplySchema = referenceReplySchema
+  .extend({
+    source: z.literal("hu-cfr-reference/0.4"),
+    guard: z
+      .object({
+        status: z.string(),
+        cached: z.boolean().optional(),
+        triggered: z.boolean(),
+        complete: z.boolean(),
+        canLose: z.boolean().nullable(),
+        opponentCombosChecked: z.number().int().min(0).max(1326),
+        minEquity: z.number().min(0).max(1).nullable(),
+        lowerBoundCentibb: z.number().int().nullable(),
+        cache: z
+          .object({
+            entries: z.number().int().nonnegative(),
+            accountedBytes: z.number().int().nonnegative(),
+            maxEntries: z.number().int().positive(),
+            maxBytes: z.number().int().positive(),
+          })
+          .strict(),
+      })
+      .strict(),
+  })
+  .strict();
 export const botReplySchema = z.union([
   legacyBotReplySchema,
   referenceReplySchema,
+  sngReferenceReplySchema,
 ]);
 export type BotReply = z.infer<typeof botReplySchema>;

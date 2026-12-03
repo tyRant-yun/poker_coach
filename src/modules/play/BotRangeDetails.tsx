@@ -60,7 +60,6 @@ export function BotRangeDetails({
   const allKept = classes.flatMap((hand) =>
     hand.combos.filter((combo) => combo.weight > 0),
   );
-  const maximum = Math.max(0, ...allKept.map((combo) => combo.weight));
   const totalWeight = allKept.reduce((sum, combo) => sum + combo.weight, 0);
   const chosenClass = classes.find((hand) => hand.label === selected);
   const shown = chosenClass ? chosenClass.combos : allKept;
@@ -91,19 +90,19 @@ export function BotRangeDetails({
           </p>
           <p className={s.explanation}>
             这是所选时点条件范围的相对似然权重，不是 Solver
-            动作混合频率，也不是已知的对手私牌。保留权重以本范围最大权重为
-            100%；本范围占比为该组合权重占总权重的比例。
+            当前节点的动作频率，也不是已知的对手私牌。累计到达权重保留实际小数概率；
+            本范围占比是该组合权重占总权重的比例。
           </p>
           <p className={s.legend}>
-            格内数字：保留数 / 公共牌兼容数。浅 →
-            深：该牌类兼容组合的平均保留权重。 只排除公共牌冲突，不排除 Hero
+            格内百分比：该牌类兼容组合的平均累计到达权重；下方保留组合计数。浅 →
+            深表示权重增加，混合策略不会压成全选。只排除公共牌冲突，不排除 Hero
             私牌。
           </p>
           <div className={s.matrix} aria-label="筛选后的13×13牌类范围">
             {classes.map((hand) => {
               const heat =
-                maximum > 0 && hand.compatible > 0
-                  ? hand.weight / hand.compatible / maximum
+                hand.compatible > 0
+                  ? Math.min(1, hand.weight / hand.compatible)
                   : 0;
               return (
                 <button
@@ -125,7 +124,7 @@ export function BotRangeDetails({
                 >
                   <span>{hand.label}</span>
                   <small>
-                    {hand.kept}/{hand.compatible}
+                    {percent(heat)} · {hand.kept}/{hand.compatible}
                   </small>
                 </button>
               );
@@ -150,16 +149,14 @@ export function BotRangeDetails({
               <>
                 <div className={s.columnHead} aria-hidden="true">
                   <span>花色组合</span>
-                  <span>保留权重</span>
+                  <span>累计到达权重</span>
                   <span>本范围占比</span>
                 </div>
                 {visible.map(({ combo, blocked, weight }) => (
                   <div key={combo} className={s.row}>
                     <ComboCards combo={combo} />
                     <span aria-label={`${combo} 保留权重`}>
-                      {blocked
-                        ? "—"
-                        : percent(maximum > 0 ? weight / maximum : 0)}
+                      {blocked ? "—" : percent(weight)}
                     </span>
                     <span aria-label={`${combo} 本范围占比`}>
                       {blocked

@@ -22,6 +22,10 @@ import {
   nodeFacts,
   actionIndex,
 } from "../../src/modules/play/review.ts";
+import { usesTurnPath } from "../../src/modules/analysis/real-domain.ts";
+import { evaluatePreflopActions } from "./preflop-rollout.ts";
+import { queryReference } from "../bots/reference-query.ts";
+import { isReferenceBot } from "../../src/modules/play/seating.ts";
 import type {
   RangeProfile,
   ReviewInput,
@@ -131,15 +135,25 @@ export class AutoReviewService {
     force = false,
     useLatestReference = false,
     requestedTarget?: ReviewTarget,
+    deferred = false,
   ) {
     let existing = this.read(handId);
-    if (existing && !force) return existing;
+    if (existing && !force) {
+      if (existing.deferred && !deferred) {
+        existing.deferred = false;
+        this.save(existing);
+      }
+      return existing;
+    }
     const pending = this.db
       .prepare(
-        "SELECT count(*) AS n FROM auto_reports WHERE json_extract(document,'$.status')='queued'",
+        "SELECT count(*) AS n FROM auto_reports WHERE json_extract(document,'$.status')='queued' AND COALESCE(json_extract(document,'$.deferred'),0)=0",
       )
       .get() as { n: number };
-    if (pending.n - (force && existing?.status === "queued" ? 1 : 0) >= 4)
+    if (
+      !deferred &&
+      pending.n - (force && existing?.status === "queued" ? 1 : 0) >= 4
+    )
       throw Error("自动报告队列已满，请先等待或取消其他报告");
     const target =
       requestedTarget ??
@@ -170,6 +184,7 @@ export class AutoReviewService {
         .run(archived.reportId, handId, JSON.stringify(archived));
     }
     const report: ReviewReport = {
+      deferred,
       version: "auto-review/3",
       target,
       handId,
@@ -235,6 +250,24 @@ export class AutoReviewService {
     this.save(report);
     return report;
   }
+  deferForPlay() {
+    if (this.active) {
+      const report = this.cancel(this.active.handId);
+      report.status = "interrupted";
+      report.deferred = true;
+      this.save(report);
+    }
+    const rows = this.db
+      .prepare(
+        "SELECT document FROM auto_reports WHERE json_extract(document,'$.status')='queued'",
+      )
+      .all() as { document: string }[];
+    for (const row of rows) {
+      const report = JSON.parse(row.document) as ReviewReport;
+      report.deferred = true;
+      this.save(report);
+    }
+  }
   async execute(
     name: string,
     input: {
@@ -262,6 +295,15 @@ export class AutoReviewService {
       if (input.reportId && !existing)
         throw Error("指定报告版本不存在，未切换到当前报告");
       const report = existing ?? this.enqueue(input.handId);
+      if (report.deferred && !input.reportId) {
+        report.deferred = false;
+        this.save(report);
+      }
+      if (report.status === "interrupted" && !input.reportId) {
+        report.status = "queued";
+        report.deferred = false;
+        this.save(report);
+      }
       report.previousReports = (
         this.db
           .prepare(
@@ -883,9 +925,64 @@ export class AutoReviewService {
         ? [ownClasses, opponentClasses]
         : [opponentClasses, ownClasses];
     if (node.street === 0) {
-      node.status = "facts";
-      node.reason =
-        "已重建对手截至此决定的动作条件范围；翻前未接入该Bot的行动价值计算，不使用标准范围评分";
+      const estimate = await evaluatePreflopActions({
+        input,
+        opponentWeights: weights,
+        provider: context.provider,
+        reference: context.reference,
+        samples: 128,
+        maxSeconds: 45,
+        cancelled: () => this.cancelled(token),
+      });
+      node.actions = estimate.actions.map((a) => ({
+        ...a,
+        action: a.action.startsWith("Raise ")
+          ? `Raise(${a.action.slice(6)})`
+          : a.action[0].toUpperCase() + a.action.slice(1),
+      }));
+      if (
+        context.reference &&
+        isReferenceBot(context.provider) &&
+        context.provider !== "hu-cfr-reference/0.1" &&
+        context.decisionRequest
+      ) {
+        const policy = await queryReference(
+          context.reference,
+          { op: "probabilities", request: context.decisionRequest },
+          () => this.cancelled(token),
+        );
+        if (
+          policy.provider !== context.provider ||
+          !Array.isArray(policy.distribution)
+        )
+          throw Error("翻前精确频率来源不符");
+        for (const action of node.actions) {
+          const match = /^Raise\((\d+)\)$/.exec(action.action);
+          action.frequency = policy.distribution.reduce(
+            (sum: number, entry: any) =>
+              sum +
+              (entry[0]?.kind ===
+                (match ? "raise" : action.action.toLowerCase()) &&
+              (!match || entry[0].amount === Number(match[1]))
+                ? entry[1]
+                : 0),
+            0,
+          );
+        }
+      }
+      node.chosenIndex = estimate.chosenIndex;
+      node.estimate = {
+        samples: estimate.samples,
+        model: estimate.model,
+        sourceHash: estimate.sourceHash,
+        gapLowBb: estimate.pairedGap.lowBb,
+        gapHighBb: estimate.pairedGap.highBb,
+      };
+      node.quality = "model-estimate";
+      if (estimate.pairedGap.lowBb > 0)
+        node.gapBb = estimate.pairedGap.estimateBb;
+      node.status = "completed";
+      node.reason = `按固定Bot策略和动作条件范围，重新抽取未知手牌/未来牌，使用${estimate.samples}组共同样本完整结算。当前BB下的模型EV估计；后续Hero也按同Bot策略，不是完整GTO。候选最佳与原行动差值区间[${estimate.pairedGap.lowBb.toFixed(3)}, ${estimate.pairedGap.highBb.toFixed(3)}] bb，区间含0不判确定错误。频率是该策略样本中的选择比例。`;
       return;
     }
     const config = botPostflopConfiguration(input, weights);
@@ -954,17 +1051,21 @@ export class AutoReviewService {
         ? "固定公开过牌"
         : `固定公开下注 ${a.amount! / 100} bb`,
     );
+    const scale = 100 / (input.snapshot.sng?.bigBlind ?? 100);
     node.actions = q.node.actions.map((action, i) => ({
       action: action.replace(
         /\((\d+)\)/,
         (_, n) => `(${Number(n) + config.offset})`,
       ),
-      evBb: row.actionEvBb![i],
+      evBb: row.actionEvBb![i] * scale,
       frequency: row.allocation![i],
     }));
     node.chosenIndex = chosenIndex;
     node.equity = row.equity ?? undefined;
-    node.nodeEvBb = row.evBb ?? undefined;
+    node.nodeEvBb =
+      row.evBb === null || row.evBb === undefined
+        ? undefined
+        : row.evBb * scale;
     node.coverage = {
       source: "bot-policy",
       actions: "partial",
@@ -980,10 +1081,9 @@ export class AutoReviewService {
       ],
     };
     if (solution.quality === "target-met")
-      node.gapBb = Math.max(
-        0,
-        Math.max(...row.actionEvBb) - row.actionEvBb[chosenIndex],
-      );
+      node.gapBb =
+        scale *
+        Math.max(0, Math.max(...row.actionEvBb) - row.actionEvBb[chosenIndex]);
     node.status = "completed";
     node.elapsedMs = performance.now() - started;
     node.reason =
@@ -1006,7 +1106,13 @@ export class AutoReviewService {
     node.status = "running";
     node.reason = "查询固定参考缓存或等待后台求解";
     this.save(report);
-    const result = await this.obtainSolution(config, token);
+    const result = await this.obtainSolution(
+      config,
+      token,
+      { maxIterations: 100000, maxSeconds: node.street === 3 ? 30 : 180 },
+      undefined,
+      config.publicBetLock,
+    );
     if (!result || this.cancelled(token)) return;
     const { solution, caseId } = result;
     node.caseId = caseId;
@@ -1024,7 +1130,7 @@ export class AutoReviewService {
     ];
     node.solutionId = solution.ref.id;
     node.quality = solution.quality;
-    const isTurn = input.root.board.length === 4,
+    const isTurn = usesTurnPath(solution.queryModel),
       path: number[] = [],
       turnPath: { kind: "action"; index: number }[] = [];
     const query = () =>
@@ -1056,12 +1162,19 @@ export class AutoReviewService {
       !row.allocation
     )
       throw Error("该Hero组合在参考策略路径不可达，不能补填EV");
+    const scale = 100 / (input.snapshot.sng?.bigBlind ?? 100);
+    node.actionAmountOffset = config.offset;
+    if (solution.queryModel === "native-postflop-paged/7")
+      node.postflopModel = "current-street-with-checkdown";
     node.actions = q.node.actions.map((action, i) => ({
-      action,
-      evBb: row.actionEvBb![i],
+      action: action.replace(
+        /\((\d+)\)/,
+        (_, n) => `(${Number(n) + config.offset})`,
+      ),
+      evBb: row.actionEvBb![i] * scale,
       frequency: row.allocation![i],
     }));
-    const chosenIndex = actionIndex(q.node.actions, input.chosen);
+    const chosenIndex = actionIndex(q.node.actions, config.chosen);
     if (chosenIndex < 0)
       throw Error("原始下注尺寸未精确进入行动树，不做近似评价");
     node.chosenIndex = chosenIndex;
@@ -1085,18 +1198,17 @@ export class AutoReviewService {
       evidence: [solution.ref.contentHash],
     };
     node.equity = row.equity ?? undefined;
-    node.nodeEvBb = row.evBb ?? undefined;
+    node.nodeEvBb = row.evBb == null ? undefined : row.evBb * scale;
     if (solution.quality === "target-met")
-      node.gapBb = Math.max(
-        0,
-        Math.max(...row.actionEvBb) - row.actionEvBb[chosenIndex],
-      );
+      node.gapBb =
+        scale *
+        Math.max(0, Math.max(...row.actionEvBb) - row.actionEvBb[chosenIndex]);
     node.status = "completed";
     node.elapsedMs = performance.now() - start;
     node.reason =
       (isTurn
-        ? "转牌单尺寸、无再加注，后续河牌包含双方单尺寸下注（已全下路径除外）。"
-        : "河牌有限行动树。") +
+        ? "当前街显式多尺度参考，后续街按声明模型过牌摊牌；不等于完整翻后GTO。"
+        : "河牌显式多尺度行动树。") +
       (input.root.players === 6
         ? " 六人剩两人的局部参考，忽略弃牌相关性。"
         : "") +
@@ -1108,7 +1220,7 @@ export class AutoReviewService {
     if (this.stopped || this.active) return;
     const row = this.db
       .prepare(
-        "SELECT document FROM auto_reports WHERE json_extract(document,'$.status')='queued' LIMIT 1",
+        "SELECT document FROM auto_reports WHERE json_extract(document,'$.status')='queued' AND COALESCE(json_extract(document,'$.deferred'),0)=0 LIMIT 1",
       )
       .get() as { document: string } | undefined;
     if (!row) return;
@@ -1121,32 +1233,33 @@ export class AutoReviewService {
       this.save(report);
       const inputs = await this.game.reviewInputs(report.handId);
       if (this.cancelled(token)) return;
+      const oldNodes = report.handHash === hash(inputs) ? report.nodes : [];
       report.handHash = hash(inputs);
       if (report.referenceHash === undefined)
         report.referenceHash = inputs.length
           ? (this.strategies?.reference(inputs[0])?.summary.hash ?? null)
           : null;
-      report.nodes = inputs.map(nodeFacts);
-      if (this.game.reviewProfile(report.handId).sng) {
+      report.nodes = inputs.map(
+        (i) =>
+          oldNodes.find(
+            (n) => n.sequence === i.sequence && n.status === "completed",
+          ) ?? nodeFacts(i),
+      );
+      if (this.game.reviewProfile(report.handId).sng)
         report.referenceHash = null;
-        for (const node of report.nodes) {
-          node.status = "unsupported";
-          node.reason =
-            "SNG连续筹码与升盲尚未接入匹配的动作EV模型；保留原始决定，不套用固定深度参考或记为零损失。";
-        }
-        report.status = "completed";
-        this.save(report);
-        return;
-      }
       if (report.target === "bot") {
         for (const node of report.nodes) {
+          if (node.status === "completed") continue;
           node.status = "queued";
           node.reason = "等待固定Bot动作范围重建";
         }
         this.save(report);
-        const ordered = [...report.nodes].sort(
-          (a, b) => Number(b.marked) - Number(a.marked) || b.street - a.street,
-        );
+        const ordered = report.nodes
+          .filter((n) => n.status !== "completed")
+          .sort(
+            (a, b) =>
+              Number(b.marked) - Number(a.marked) || a.street - b.street,
+          );
         for (const [index, node] of ordered.entries()) {
           if (this.cancelled(token)) return;
           if (index >= 8) {

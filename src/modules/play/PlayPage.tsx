@@ -1,6 +1,8 @@
 import {
   botSupportsTable,
   huReferenceId,
+  huSngReferenceId,
+  isReferenceBot,
   referenceScenarioNames,
 } from "./seating";
 import { openReviewResearch, returnKey } from "./research-navigation";
@@ -34,6 +36,7 @@ export function PlayPage() {
     [snapshot, setSnapshot] = useState<HandView>(),
     [decision, setDecision] = useState<number>(),
     [raise, setRaise] = useState(""),
+    [raiseInChips, setRaiseInChips] = useState(false),
     [mode, setMode] = useState<"practice" | "sng">("practice"),
     [players, setPlayers] = useState<2 | 6>(6),
     [stackBb, setStackBb] = useState<TrainingDepth>(100),
@@ -222,7 +225,7 @@ export function PlayPage() {
             positionMode,
             fixedPosition,
             botId,
-            ...(botId === huReferenceId ? { referenceScenario } : {}),
+            ...(isReferenceBot(botId) ? { referenceScenario } : {}),
           },
     );
     setSnapshot(undefined);
@@ -250,7 +253,12 @@ export function PlayPage() {
       a.kind === "raise"
         ? {
             amount: hand.sng
-              ? parseChips(raise || String(a.min!))
+              ? raiseInChips
+                ? parseChips(raise || String(a.min!))
+                : Math.round(
+                    Number(raise || String(a.min! / hand.sng.bigBlind)) *
+                      hand.sng.bigBlind,
+                  )
               : parseAmount(raise || String(a.min! / 100)),
           }
         : {};
@@ -382,7 +390,7 @@ export function PlayPage() {
     positionMode === hand.session.mode &&
     fixedPosition === hand.session.fixedPosition &&
     botId === hand.session.botId &&
-    (botId !== huReferenceId ||
+    (!isReferenceBot(botId) ||
       referenceScenario === hand.session.reference?.scenarioId)
   );
   const nextLabel = canContinue
@@ -394,7 +402,7 @@ export function PlayPage() {
         : mode === "sng"
           ? "按设置新开一场 SNG"
           : "下一手";
-  const raiseUnit = hand?.sng ? 1 : 100;
+  const raiseUnit = hand?.sng ? (raiseInChips ? 1 : hand.sng.bigBlind) : 100;
 
   return (
     <main className={`${s.page} ${!reviewMode ? s.practice : ""}`}>
@@ -429,6 +437,12 @@ export function PlayPage() {
                     setMode(selectedMode);
                     if (selectedMode === "sng") {
                       setPlayers(2);
+                      if (
+                        bots.some(
+                          (b) => b.id === huSngReferenceId && b.available,
+                        )
+                      )
+                        setBotId(huSngReferenceId);
                       setStackBb(100);
                       setPositionMode("rotate");
                       setFixedPosition(0);
@@ -436,7 +450,11 @@ export function PlayPage() {
                         ![
                           "baseline-heuristic/1",
                           "hu-v2.2.2-experimental",
-                        ].includes(botId)
+                          huSngReferenceId,
+                        ].includes(botId) &&
+                        !bots.some(
+                          (b) => b.id === huSngReferenceId && b.available,
+                        )
                       )
                         setBotId("baseline-heuristic/1");
                     }
@@ -464,6 +482,10 @@ export function PlayPage() {
                     if (!botSupportsTable(botId, Number(e.target.value)))
                       setBotId("baseline-heuristic/1");
                     if (e.target.value === "6") setStackBb(100);
+                    else if (
+                      bots.some((b) => b.id === huSngReferenceId && b.available)
+                    )
+                      setBotId(huSngReferenceId);
                   }}
                 >
                   <option value={6}>6 人桌</option>
@@ -607,7 +629,7 @@ export function PlayPage() {
                       (b) =>
                         b.id !== "baseline-heuristic/1" &&
                         b.tableSizes.includes(players) &&
-                        (mode !== "sng" || b.id === "hu-v2.2.2-experimental"),
+                        (mode !== "sng" || b.id === huSngReferenceId),
                     )
                     .map((b) => (
                       <option key={b.id} value={b.id} disabled={!b.available}>
@@ -616,7 +638,7 @@ export function PlayPage() {
                     ))}
                 </select>
               </label>
-              {botId === huReferenceId && (
+              {isReferenceBot(botId) && (
                 <label
                   style={{ flexWrap: "wrap", minWidth: 0, maxWidth: "100%" }}
                 >
@@ -638,7 +660,7 @@ export function PlayPage() {
                           value={id}
                           disabled={
                             !bots
-                              .find((b) => b.id === huReferenceId)
+                              .find((b) => b.id === botId)
                               ?.scenarios?.some(
                                 (s) => s.id === id && s.available,
                               )
@@ -653,12 +675,14 @@ export function PlayPage() {
               )}
               <p>
                 {botId === huReferenceId
-                  ? `HU 参考候选限100BB；${referenceScenarioNames[referenceScenario]}。翻前参考所选场景，翻后使用基础策略，整体强度未认证。`
-                  : botId === "hu-v2.2.2-experimental"
-                    ? "HU 2.2.2为固定本地候选，整体强度未证明。"
-                    : botId === "sixmax-reference/0.2"
-                      ? "六人0.2限100BB无抽水；固定基础对手门通过，整体强度未认证。"
-                      : "基础对手使用轻量启发式，未作GTO声明。"}{" "}
+                  ? `HU 参考候选限100BB；${referenceScenarioNames[referenceScenario]}。翻前参考所选场景，翻后复用原HU 2.2.2策略，整体强度未认证。`
+                  : botId === huSngReferenceId
+                    ? `数据增强Bot：${referenceScenarioNames[referenceScenario]}；精确100BB翻前混频，其他深度与翻后复用原HU核心并计算有效金额。`
+                    : botId === "hu-v2.2.2-experimental"
+                      ? "HU 2.2.2为固定本地候选，整体强度未证明。"
+                      : botId === "sixmax-reference/0.2"
+                        ? "六人0.2限100BB无抽水；固定基础对手门通过，整体强度未认证。"
+                        : "基础对手使用轻量启发式，未作GTO声明。"}{" "}
                 {mode === "sng"
                   ? "单挑每方初始10000筹码（100BB），按钮轮转，每10手升盲；下一手保留剩余筹码，一方筹码归零结束。更改设置将新开一场。"
                   : "更改设置后将按设置新建练习会话。"}
@@ -827,6 +851,25 @@ export function PlayPage() {
                 </button>
               </div>
             )}
+            {(reviewMode || feedbackMode) && hand?.complete && (
+              <AutoReviewPanel
+                key={hand.id}
+                hand={hand}
+                decision={decision}
+                selectionBusy={busy || reviewLoading}
+                onSelect={(n) => void run(() => selectDecision(n))}
+                reportId={reportId}
+                onReportChange={(id) => {
+                  const query = new URLSearchParams(location.search);
+                  query.delete("resume");
+                  if (id) query.set("report", id);
+                  else query.delete("report");
+                  navigate(`${location.pathname}?${query}`, { replace: true });
+                }}
+                onOpen={openResearch}
+                preview={feedbackMode}
+              />
+            )}
             {(reviewMode || feedbackMode) &&
               hand?.complete &&
               !playback.playing &&
@@ -852,25 +895,6 @@ export function PlayPage() {
                   </div>
                 </section>
               )}
-            {(reviewMode || feedbackMode) && hand?.complete && (
-              <AutoReviewPanel
-                key={hand.id}
-                hand={hand}
-                decision={decision}
-                selectionBusy={busy || reviewLoading}
-                onSelect={(n) => void run(() => selectDecision(n))}
-                reportId={reportId}
-                onReportChange={(id) => {
-                  const query = new URLSearchParams(location.search);
-                  query.delete("resume");
-                  if (id) query.set("report", id);
-                  else query.delete("report");
-                  navigate(`${location.pathname}?${query}`, { replace: true });
-                }}
-                onOpen={openResearch}
-                preview={feedbackMode}
-              />
-            )}
             {reviewMode && hand?.complete && (
               <h2 className={s.replayHeading}>行动前牌桌回放</h2>
             )}
@@ -908,12 +932,14 @@ export function PlayPage() {
               <p className={s.opponent}>
                 对手：
                 {view.session.botId === huReferenceId
-                  ? `HU 参考候选 · ${view.session.reference ? referenceScenarioNames[view.session.reference.scenarioId] : "参考场景未记录"} · 翻后基础策略`
-                  : view.session.botId === "hu-v2.2.2-experimental"
-                    ? "HU Bot 2.2.2 · 实验候选"
-                    : view.session.botId === "sixmax-reference/0.2"
-                      ? "六人 Bot 0.2 · 实验候选"
-                      : "基础对手"}{" "}
+                  ? `HU 参考候选 · ${view.session.reference ? referenceScenarioNames[view.session.reference.scenarioId] : "参考场景未记录"} · 翻后原HU策略`
+                  : view.session.botId === huSngReferenceId
+                    ? "HU 数据增强 Bot 0.4 · 有效筹码适配"
+                    : view.session.botId === "hu-v2.2.2-experimental"
+                      ? "HU Bot 2.2.2 · 实验候选"
+                      : view.session.botId === "sixmax-reference/0.2"
+                        ? "六人 Bot 0.2 · 实验候选"
+                        : "基础对手"}{" "}
                 · 本会话第 {view.session.handIndex} 手
                 {view.session.mode !== "rotate"
                   ? ` · ${view.session.mode === "fixed" ? "指定位置练习" : "随机位置练习"}`
@@ -1092,14 +1118,32 @@ export function PlayPage() {
                     ))}
                   {raiseAction && (
                     <>
+                      {hand?.sng && (
+                        <label>
+                          下注单位
+                          <select
+                            aria-label="下注单位"
+                            value={raiseInChips ? "chips" : "bb"}
+                            onChange={(e) => {
+                              setRaiseInChips(e.target.value === "chips");
+                              setRaise("");
+                            }}
+                          >
+                            <option value="bb">当前 BB</option>
+                            <option value="chips">筹码</option>
+                          </select>
+                        </label>
+                      )}
                       <label>
-                        下注/加注至 {hand?.sng ? "筹码" : "bb"}
+                        下注/加注至 {hand?.sng && raiseInChips ? "筹码" : "bb"}
                         <input
                           aria-label={
-                            hand?.sng ? "下注/加注至筹码" : "下注/加注至 bb"
+                            hand?.sng && raiseInChips
+                              ? "下注/加注至筹码"
+                              : "下注/加注至 bb"
                           }
                           type="number"
-                          step={hand?.sng ? "1" : "0.01"}
+                          step={hand?.sng && raiseInChips ? "1" : "any"}
                           min={raiseAction.min! / raiseUnit}
                           max={raiseAction.max! / raiseUnit}
                           value={raise}
@@ -1164,7 +1208,7 @@ export function PlayPage() {
                 {view.session?.botId === huReferenceId &&
                 view.botDecisions.filter((d) => d.fallback).at(-1)?.fallback ===
                   "postflop-frozen-core"
-                  ? "本手翻后已使用基础策略，实际执行版本已记录。"
+                  ? "本手翻后已使用原HU核心，实际执行版本已记录。"
                   : `本手有对手回退：${view.botDecisions.filter((d) => d.fallback).at(-1)?.fallback}。已记录实际执行版本。`}
               </p>
             )}

@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -85,6 +85,7 @@ test("R2 HU: new ranges and nonfixture input → real solve → Hero/full range 
   await page.getByLabel("根底池 bb", { exact: true }).fill("12.34");
   await page.getByLabel("有效后手 bb", { exact: true }).fill("20");
   await page.getByText("行动树设置", { exact: true }).click();
+  await page.getByLabel("河牌树模型", { exact: true }).selectOption("simple");
   await page.getByLabel("下注百分比", { exact: true }).fill("50");
   if (
     !(await page

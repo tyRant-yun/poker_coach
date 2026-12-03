@@ -1,4 +1,4 @@
-import { test, expect, type APIRequestContext } from "@playwright/test";
+import { test, expect, type APIRequestContext } from "./test";
 import { mkdirSync } from "node:fs";
 import type { HandView } from "../../src/modules/play/domain";
 
@@ -41,6 +41,7 @@ test("rounded practice table uses safe live cards, exact bets and readable non-o
   for (const players of [2, 6]) {
     let hand = await call<HandView>(request, "game_create", {
       players,
+      botId: "baseline-heuristic/1",
       positionMode: "fixed",
       fixedPosition: 0,
     });

@@ -5,7 +5,7 @@ import {
 } from "../../src/modules/play/seating.ts";
 import type { Seating } from "../../src/modules/play/seating.ts";
 import {
-  huReferenceId,
+  isReferenceBot,
   type ReferenceIdentity,
 } from "../../src/modules/play/seating.ts";
 import { validateReferenceIdentity } from "../bots/hu-reference-package.ts";
@@ -68,7 +68,7 @@ export function validateSeating(value: unknown, players: number, hero: number) {
     s.ruleToPhysical[players - 1] !== s.dealerSeat ||
     s.playerIds[s.heroSeat] !== "hero" ||
     !botSupportsTable(s.botId, players) ||
-    (s.botId === huReferenceId) !== !!s.reference
+    isReferenceBot(s.botId) !== !!s.reference
   )
     throw Error("座位映射不一致");
   const expected = Array.from(

@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./test";
 import { mkdirSync } from "node:fs";
 import type { HandView } from "../../src/modules/play/domain";
 
@@ -46,6 +46,26 @@ test("HU SNG: UI carries chips for eleven hands, raises blinds, restores on mobi
         path: ".artifacts/sng-20261203-browser/mobile-level2.png",
         fullPage: true,
       });
+      await expect(page.getByLabel("下注单位", { exact: true })).toHaveValue(
+        "bb",
+      );
+      await page.getByLabel("下注单位", { exact: true }).selectOption("chips");
+      await expect(
+        page.getByLabel("下注/加注至筹码", { exact: true }),
+      ).toBeVisible();
+      await page.getByLabel("下注单位", { exact: true }).selectOption("bb");
+      await page.getByLabel("下注/加注至 bb", { exact: true }).fill("2");
+      const raised = requestResult("game_act");
+      await page
+        .getByRole("button", { name: "下注/加注", exact: true })
+        .click();
+      const raisedReply = await (await raised).json();
+      expect(raisedReply.ok, JSON.stringify(raisedReply)).toBe(true);
+      hand = raisedReply.data;
+      expect(
+        hand.events.find((e) => e.actor === hand.hero && e.kind === "raise")
+          ?.amount,
+      ).toBe(300);
     }
     for (let a = 0; !hand.complete && a < 80; a++) {
       const action =

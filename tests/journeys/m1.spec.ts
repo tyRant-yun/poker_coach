@@ -1,5 +1,5 @@
 import { cancelAutoReports } from "../helpers/cancel-auto-reports";
-import { test, expect, type APIRequestContext } from "@playwright/test";
+import { test, expect, type APIRequestContext } from "./test";
 import { readFileSync, mkdirSync } from "node:fs";
 async function call(
   request: APIRequestContext,
@@ -115,6 +115,7 @@ test("M1 seats/Bot: fixed BB, actual HU candidate and stable Hero at desktop/mob
   await page
     .getByLabel("对手", { exact: true })
     .selectOption("hu-v2.2.2-experimental");
+  await page.getByText("位置与对手", { exact: true }).click();
   const creation = page.waitForResponse(
     async (response) =>
       response.url().endsWith("/api/analysis/call") &&

@@ -1,5 +1,5 @@
-import { test, expect } from "@playwright/test";
-import type { APIRequestContext, Page } from "@playwright/test";
+import { test, expect } from "./test";
+import type { APIRequestContext, Page } from "./test";
 import { mkdirSync } from "node:fs";
 import type { HandSummary, HandView } from "../../src/modules/play/domain";
 import type { Reply } from "../../src/modules/analysis/domain";
@@ -133,7 +133,9 @@ test("full hand → historical decision → saved question → actual river tree
     .getByLabel("研究问题", { exact: true })
     .fill("下注尺度改变后，我的回应范围如何变化？");
   await page.getByRole("button", { name: "保存笔记", exact: true }).click();
-  await expect(page.getByRole("status")).toContainText("研究问题已保存");
+  await expect(
+    page.getByRole("status").filter({ hasText: "研究问题已保存" }),
+  ).toBeVisible();
   await page.reload();
   if (!(await page.getByLabel("研究问题", { exact: true }).isVisible()))
     await page.getByText("原决策与研究笔记", { exact: true }).click();

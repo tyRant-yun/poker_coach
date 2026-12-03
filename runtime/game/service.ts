@@ -1,6 +1,8 @@
 import {
   botSupportsTable,
   huReferenceId,
+  huSngReferenceId,
+  isReferenceBot,
 } from "../../src/modules/play/seating.ts";
 import { referenceIdentity } from "../bots/hu-reference-package.ts";
 import { randomInt, randomUUID } from "node:crypto";
@@ -44,6 +46,12 @@ import {
 } from "../../src/modules/play/sng.ts";
 
 type Hand = {
+  botAudit?: {
+    sequence: number;
+    origin: string;
+    coreFallback: string | null;
+    guardStatus?: string;
+  }[];
   sng?: SngHand;
   stackBb?: TrainingDepth;
   seating?: Seating;
@@ -174,8 +182,21 @@ export class GameService {
         "该路径含未知或其他执行版本，不能绑定为当前Bot范围",
         "UNSUPPORTED_INPUT",
       );
+      const audit = hand.botAudit?.find((d) => d.sequence === sequence);
       demand(
-        !record?.fallback || record.fallback === "size_capped",
+        !record?.fallback ||
+          record.fallback === "size_capped" ||
+          (isReferenceBot(provider!) &&
+            (audit
+              ? !audit.coreFallback && audit.origin !== "legal-safe"
+              : [
+                  "postflop-frozen-core",
+                  "unsupported-depth",
+                  "unsupported-blinds",
+                  "off-tree",
+                  "source-menu-not-legal",
+                  "low-budget",
+                ].includes(record.fallback))),
         "该路径含运行回退，无法可靠重建Bot动作似然",
         "UNSUPPORTED_INPUT",
       );
@@ -197,8 +218,48 @@ export class GameService {
         ...(record!.fallback ? { fallback: record!.fallback } : {}),
       });
     }
+    const publicObservations = [];
+    if (isReferenceBot(provider!))
+      for (let sequence = 0; sequence < input.sequence; sequence++) {
+        const actions = hand.actions.slice(0, sequence),
+          state = await this.replay(hand, actions);
+        const { ownCards: _private, ...request } = this.botObservation({
+          ...hand,
+          actions,
+          state,
+        });
+        const action = hand.actions[sequence];
+        const audit = hand.botAudit?.find((d) => d.sequence === sequence);
+        const record = hand.botDecisions?.find((d) => d.sequence === sequence);
+        publicObservations.push({
+          request,
+          action: {
+            kind: action.kind,
+            ...(action.amount === undefined ? {} : { amount: action.amount }),
+          },
+          ...(audit
+            ? {
+                execution: {
+                  origin: audit.origin,
+                  coreFallback: audit.coreFallback,
+                  fallback: record?.fallback ?? null,
+                },
+                ...(audit.guardStatus
+                  ? { guardExecution: { status: audit.guardStatus } }
+                  : {}),
+              }
+            : {}),
+        });
+      }
     return {
       provider: provider!,
+      decisionRequest: this.botObservation({
+        ...hand,
+        actions: hand.actions.slice(0, input.sequence),
+        state: await this.replay(hand, hand.actions.slice(0, input.sequence)),
+      }),
+      reference: hand.seating?.reference,
+      ...(isReferenceBot(provider!) ? { publicObservations } : {}),
       opponent,
       deadCards: [...input.snapshot.board],
       observations,
@@ -398,6 +459,11 @@ export class GameService {
         elapsedMs: reply.elapsedMs,
         ...(reply.fallback ? { fallback: reply.fallback } : {}),
       });
+      if ("audit" in reply && reply.audit)
+        (hand.botAudit ??= []).push({
+          sequence: hand.actions.length,
+          ...reply.audit,
+        });
       hand.actions.push(action);
       hand.state = await this.replay(hand);
     }
@@ -634,13 +700,17 @@ export class GameService {
           "SNG仅支持单挑，每人100BB起步",
         );
         const selectedBot =
-          previousLayout?.botId ?? arg.botId ?? "baseline-heuristic/1";
+          previousLayout?.botId ??
+          (raw as { botId?: Seating["botId"] }).botId ??
+          (players === 2 &&
+          botCatalog().some((b) => b.id === huSngReferenceId && b.available)
+            ? huSngReferenceId
+            : "baseline-heuristic/1");
         demand(
           !sngMode ||
-            ["baseline-heuristic/1", "hu-v2.2.2-experimental"].includes(
-              selectedBot,
-            ),
-          "SNG支持基础对手或HU Bot 2.2.2；固定100BB参考候选尚不支持连续筹码",
+            ["baseline-heuristic/1", huSngReferenceId].includes(selectedBot) ||
+            (name === "game_next" && selectedBot === "hu-v2.2.2-experimental"),
+          "新SNG使用已修复有效筹码的HU数据增强Bot或基础对手；旧版本仅保留历史会话",
         );
         if (sngMode && previousHand)
           demand(
@@ -656,12 +726,15 @@ export class GameService {
               : (previousLayout?.mode ?? arg.positionMode ?? "rotate"),
             fixedPosition:
               previousLayout?.fixedPosition ?? arg.fixedPosition ?? 0,
-            botId: previousLayout?.botId ?? arg.botId ?? "baseline-heuristic/1",
-            ...((previousLayout?.botId ?? arg.botId) === huReferenceId
+            botId: selectedBot,
+            ...(isReferenceBot(selectedBot)
               ? {
                   reference:
                     previousLayout?.reference ??
-                    referenceIdentity(arg.referenceScenario ?? "old-limp"),
+                    referenceIdentity(
+                      arg.referenceScenario ?? "old-limp",
+                      selectedBot,
+                    ),
                 }
               : {}),
           },
@@ -674,7 +747,7 @@ export class GameService {
           "参考候选仅支持HU100BB",
         );
         demand(
-          !arg.referenceScenario || seating.botId === huReferenceId,
+          !arg.referenceScenario || isReferenceBot(seating.botId),
           "参考场景仅适用于参考候选",
         );
         demand(
@@ -1016,6 +1089,19 @@ export class GameService {
                         players: z.union([z.literal(2), z.literal(6)]),
                         stackBb: stackBbSchema.optional(),
                         sng: sngHandSchema.optional(),
+                        botAudit: z
+                          .array(
+                            z
+                              .object({
+                                sequence: z.number().int().nonnegative(),
+                                origin: z.string(),
+                                coreFallback: z.string().nullable(),
+                                guardStatus: z.string().optional(),
+                              })
+                              .strict(),
+                          )
+                          .max(300)
+                          .optional(),
                         hero: z.number().int().min(0).max(5),
                         deck: z.array(card).length(52),
                         actions: z.array(action).max(300),
@@ -1083,9 +1169,11 @@ export class GameService {
               hand.players === 2 &&
                 (hand.stackBb ?? 100) === 100 &&
                 hand.seating?.mode === "rotate" &&
-                ["baseline-heuristic/1", "hu-v2.2.2-experimental"].includes(
-                  hand.seating.botId,
-                ),
+                [
+                  "baseline-heuristic/1",
+                  "hu-v2.2.2-experimental",
+                  huSngReferenceId,
+                ].includes(hand.seating.botId),
               "SNG备份模式或对手无效",
             );
             const level = sngLevel(hand.seating!.handIndex);

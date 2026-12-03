@@ -1,4 +1,5 @@
 export type ActionSizeContext = {
+  bigBlind?: number;
   potBb: number;
   investedBb: readonly number[];
   actor: 0 | 1 | null;
@@ -11,7 +12,7 @@ export function actionLabel(action: string, context?: ActionSizeContext) {
   if (action === "Call") return "跟注";
   const match = /^(Bet|Raise|AllIn)\((\d+)\)$/i.exec(action);
   if (!match) return action;
-  const amountBb = Number(match[2]) / 100;
+  const amountBb = Number(match[2]) / (context?.bigBlind ?? 100);
   const kind = match[1].toLowerCase();
   const name =
     kind === "allin" ? "全下至" : kind === "raise" ? "加注至" : "下注至";

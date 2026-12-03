@@ -195,6 +195,16 @@ export const realSchemas = {
     .strict(),
 } as const;
 export type RealTool = keyof typeof realSchemas;
+// One capability predicate for paths across UI, MCP, saved sessions and reports.
+export function usesTurnPath(model?: string) {
+  return [
+    "native-turn/3",
+    "native-turn-paged/4",
+    "native-flop-paged/5",
+    "native-flop-paged/6",
+    "native-postflop-paged/7",
+  ].includes(model ?? "");
+}
 export type RealInputs = { [K in RealTool]: z.infer<(typeof realSchemas)[K]> };
 export const realTools: Record<RealTool, string> = {
   real_research_get: "读取固定原决策和独立研究会话",

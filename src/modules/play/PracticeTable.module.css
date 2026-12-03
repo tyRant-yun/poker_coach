@@ -1,7 +1,7 @@
 .table {
   position: relative;
   isolation: isolate;
-  height: clamp(420px, calc(100dvh - 340px), 550px);
+  height: clamp(380px, calc(100dvh - 380px), 550px);
   border: 1px solid #cdd6ca;
   border-radius: 18px 18px 0 0;
   background: #e6eae3;
@@ -379,7 +379,7 @@
 }
 @media (max-width: 760px) {
   .table {
-    height: 404px;
+    height: 384px;
     border-radius: 14px 14px 0 0;
   }
   .felt {
@@ -518,7 +518,7 @@
   }
   .table[data-players="2"] .player[data-spot="3"] .bet {
     --bx: 68%;
-    --by: 28%;
+    --by: 31%;
   }
   .player[data-spot="0"] .bet {
     --bx: 50%;

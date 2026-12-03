@@ -801,6 +801,20 @@
   }
   .practice .start {
     order: 1;
+    flex: 1;
+    flex-wrap: nowrap;
+    gap: 6px;
+    min-width: 0;
+  }
+  .practice .start label {
+    min-width: 0;
+    flex: 1;
+  }
+  .practice .start select {
+    min-width: 0;
+    width: 100%;
+    padding: 8px 4px;
+    font-size: 12px;
   }
   .practice .sessionSettings {
     order: 5;

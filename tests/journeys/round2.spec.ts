@@ -1,4 +1,4 @@
-import { test, expect, type APIRequestContext } from "@playwright/test";
+import { test, expect, type APIRequestContext } from "./test";
 import { mkdirSync } from "node:fs";
 import type { HandSummary, HandView } from "../../src/modules/play/domain";
 import { Rules } from "../../runtime/game/rules";

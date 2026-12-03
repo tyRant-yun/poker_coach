@@ -40,6 +40,7 @@ import {
   realContract,
   realSchemas,
   realReadTools,
+  usesTurnPath,
 } from "../../src/modules/analysis/real-domain.ts";
 import type {
   RealSpec,
@@ -188,9 +189,7 @@ export class RealAnalysisService {
     ]) {
       if (!view) continue;
       const solution = getFixed(state.solutions, view.solution);
-      const turn =
-        solution.queryModel?.startsWith("native-turn") ||
-        solution.queryModel?.startsWith("native-flop");
+      const turn = usesTurnPath(solution.queryModel);
       demand(
         turn ? view.path.length === 0 : view.turnPath.length === 0,
         "VALIDATION_ERROR",

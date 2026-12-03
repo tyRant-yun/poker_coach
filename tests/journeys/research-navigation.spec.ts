@@ -1,9 +1,4 @@
-import {
-  test,
-  expect,
-  type APIRequestContext,
-  type Page,
-} from "@playwright/test";
+import { test, expect, type APIRequestContext, type Page } from "./test";
 import { readFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { ResearchSession } from "../../src/modules/analysis/research-context";

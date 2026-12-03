@@ -1,4 +1,4 @@
-import { test, expect, type APIRequestContext } from "@playwright/test";
+import { test, expect, type APIRequestContext } from "./test";
 import { mkdirSync } from "node:fs";
 import type { HandView } from "../../src/modules/play/domain";
 
@@ -133,7 +133,7 @@ test("sixmax candidate plays through the desktop/mobile UI, persists and switche
         fullPage: true,
       });
       await page.getByLabel("桌型", { exact: true }).selectOption("2");
-      await expect(opponent).toHaveValue("baseline-heuristic/1");
+      await expect(opponent).toHaveValue("hu-cfr-reference/0.4");
       await expect(
         opponent.locator('option[value="sixmax-reference/0.2"]'),
       ).toHaveCount(0);

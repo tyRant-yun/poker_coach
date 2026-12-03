@@ -14,7 +14,7 @@ import { BotRangeDetails } from "./BotRangeDetails";
 import { SolvedRangeComparison } from "../analysis/SolvedRangeComparison";
 import type { BotRangeSnapshot } from "./review";
 
-const actionName = (name: string) =>
+const actionName = (name: string, unit = 100) =>
   name === "raise"
     ? "下注/加注至"
     : name
@@ -23,11 +23,11 @@ const actionName = (name: string) =>
         .replace(/call/i, "跟注")
         .replace(
           /(?:all-in|allin)\((\d+)\)/i,
-          (_, n) => `全下至 ${Number(n) / 100} bb`,
+          (_, n) => `全下至 ${Number(n) / unit} bb`,
         )
         .replace(
           /(?:bet|raise)\((\d+)\)/i,
-          (_, n) => `下注/加注至 ${Number(n) / 100} bb`,
+          (_, n) => `下注/加注至 ${Number(n) / unit} bb`,
         );
 export function AutoReviewPanel({
   hand,
@@ -247,7 +247,10 @@ export function AutoReviewPanel({
           本手结算
           <strong>
             {hand.payoffs[hand.hero] >= 0 ? "+" : ""}
-            {(hand.payoffs[hand.hero] / 100).toFixed(2)} bb
+            {(hand.payoffs[hand.hero] / (hand.sng?.bigBlind ?? 100)).toFixed(
+              2,
+            )}{" "}
+            bb
           </strong>
         </span>
         <span>
@@ -368,7 +371,7 @@ export function AutoReviewPanel({
               onClick={() => onSelect(n.sequence)}
             >
               决策 {n.sequence + 1} · {actionName(n.kind)}
-              {n.amount ? ` ${n.amount / 100} bb` : ""}
+              {n.amount ? ` ${n.amount / (hand.sng?.bigBlind ?? 100)} bb` : ""}
               {n.marked ? " · 疑问" : ""}
             </button>
           ))}
@@ -520,9 +523,10 @@ export function AutoReviewPanel({
                     key={`${report?.reportId}:${node.sequence}:${rangeStep ?? "final"}`}
                     weights={
                       selectedSnapshot
-                        ? Object.fromEntries(
+                        ? (selectedSnapshot.weights ??
+                          Object.fromEntries(
                             selectedSnapshot.combos.map((c) => [c, 1]),
-                          )
+                          ))
                         : node.botRange.weights
                     }
                     board={selectedSnapshot?.board ?? node.board}
@@ -544,7 +548,8 @@ export function AutoReviewPanel({
             <div aria-label="来源策略频率（无EV评价）">
               {node.referenceStrategy.map((a) => (
                 <p key={a.action}>
-                  {actionName(a.action)} · {(a.frequency * 100).toFixed(1)}%
+                  {actionName(a.action, hand.sng?.bigBlind ?? 100)} ·{" "}
+                  {(a.frequency * 100).toFixed(1)}%
                 </p>
               ))}
               <small>来源未包含行动EV，这些频率不用于计算损失或判错。</small>
@@ -624,7 +629,7 @@ export function AutoReviewPanel({
               假设内 EV 差 <strong>{node.gapBb.toFixed(3)} bb</strong> ·{" "}
               {node.gapBb < 0.01
                 ? "数值差异很小，不据低频判错。"
-                : `该假设下可优先比较「${actionName(node.actions!.reduce((a, b) => (a.evBb > b.evBb ? a : b)).action)}」，再检查范围变化是否影响结论。`}
+                : `该假设下可优先比较「${actionName(node.actions!.reduce((a, b) => (a.evBb > b.evBb ? a : b)).action, hand.sng?.bigBlind ?? 100)}」，再检查范围变化是否影响结论。`}
             </p>
           )}
           {advice && (
@@ -633,7 +638,7 @@ export function AutoReviewPanel({
                 {node.actions?.length && node.gapBb !== undefined
                   ? node.gapBb < 0.01
                     ? "当前模型下行动价值接近"
-                    : `优先比较 ${actionName(node.actions.reduce((a, b) => (a.evBb > b.evBb ? a : b)).action)}`
+                    : `优先比较 ${actionName(node.actions.reduce((a, b) => (a.evBb > b.evBb ? a : b)).action, hand.sng?.bigBlind ?? 100)}`
                   : "此节点暂无可用EV比较"}
               </strong>
               {node.actions && (
@@ -751,7 +756,7 @@ export function AutoReviewPanel({
           </>
         )}
         <p>
-          Bot目标当前支持双人局面的河牌多尺度参考；翻前、翻牌和转牌先展示真实Bot动作条件范围，未覆盖价值模型时不评分。标准参考的三街固定解与旧报告按各自声明模型保留。
+          Bot目标支持翻前固定策略模型EV估计及翻牌/转牌/河牌当前街多尺度参考；置信区间、范围来源和后续街模型分别展示。未覆盖不记零，旧报告保留原模型。
         </p>
         <p>
           完整练习备份保留原手；自动报告可在导入后重建，真实案例与原生解随研究备份另存。

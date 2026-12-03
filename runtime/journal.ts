@@ -2,12 +2,16 @@ import { openSync, readSync, closeSync } from "node:fs";
 
 // Decode one complete UTF-8 record at a time; the journal as a whole can exceed
 // V8's string limit. Keep byte offsets so recovery never rebuilds the valid log.
-export function* journalRecords(path: string, chunkBytes = 65536) {
+export function* journalRecords(
+  path: string,
+  chunkBytes = 65536,
+  startOffset = 0,
+) {
   const descriptor = openSync(path, "r");
   const buffer = Buffer.alloc(chunkBytes);
   let parts: Buffer[] = [],
     length = 0,
-    position = 0;
+    position = startOffset;
   try {
     while (true) {
       const bytes = readSync(descriptor, buffer, 0, buffer.length, position);

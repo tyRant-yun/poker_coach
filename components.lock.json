@@ -613,6 +613,98 @@
           "sha256": "fe41b81d8b10b354956d98a32096ff63b8044b5f85899143700c573ba732ca3d"
         }
       ]
+    },
+    "huSngReferenceBot": {
+      "repository": "https://github.com/tyRant-yun/riverline-bot",
+      "commit": "ec8ed0de50dd759b45ac35887b35167ce6f6a232",
+      "ownership": "canonical-source-with-pinned-product-snapshot",
+      "files": [
+        {
+          "sourcePath": "hu_cfr_effective/__init__.py",
+          "productPath": "engines/bot-hu-sng/hu_cfr_effective/__init__.py",
+          "sha256": "cdcc44b3e8e1b188c41bab1c65abe9dbb98d9064d3d6f3bef7db8789ca163ae1"
+        },
+        {
+          "sourcePath": "hu_cfr_effective/base_runtime.py",
+          "productPath": "engines/bot-hu-sng/hu_cfr_effective/base_runtime.py",
+          "sha256": "cd99cb264a75593de73273b6c31daf370cbeb3fee73f11c3c6226d1d281c3e86"
+        },
+        {
+          "sourcePath": "hu_cfr_effective/client.py",
+          "productPath": "engines/bot-hu-sng/hu_cfr_effective/client.py",
+          "sha256": "a14ace853bd9b680a87a53dba581caa0d2aaf167974683b6014aba06505c5bf3"
+        },
+        {
+          "sourcePath": "hu_cfr_effective/contracts.py",
+          "productPath": "engines/bot-hu-sng/hu_cfr_effective/contracts.py",
+          "sha256": "55fd083e9314ebb7b8571ba42f888a2111c6d70d1a1c1e8ea2dabc81efa85ef7"
+        },
+        {
+          "sourcePath": "hu_cfr_effective/frozen.py",
+          "productPath": "engines/bot-hu-sng/hu_cfr_effective/frozen.py",
+          "sha256": "3033b97c6c9147d515057d6126dd8c1ae923e926ccc9e21e4da4136f1401ef2e"
+        },
+        {
+          "sourcePath": "hu_cfr_effective/observation.py",
+          "productPath": "engines/bot-hu-sng/hu_cfr_effective/observation.py",
+          "sha256": "61496b02d868625d9fdd5d6d037f931a00a2f2e7de8b091b9fdb392768c921b5"
+        },
+        {
+          "sourcePath": "hu_cfr_effective/package.py",
+          "productPath": "engines/bot-hu-sng/hu_cfr_effective/package.py",
+          "sha256": "3a31913e1066322854c4cbe876895d2ba6f8a431f55f74b7ff145b46efd18dbc"
+        },
+        {
+          "sourcePath": "hu_cfr_effective/runtime.py",
+          "productPath": "engines/bot-hu-sng/hu_cfr_effective/runtime.py",
+          "sha256": "8c07c281b371e169d9c0f642505e0d96357f2bcfa275e70dfe24a982d54ecb59"
+        },
+        {
+          "sourcePath": "hu_cfr_effective/worker.py",
+          "productPath": "engines/bot-hu-sng/hu_cfr_effective/worker.py",
+          "sha256": "0702b4ec60ce334869347ad6924e4e915c3a0c1c0c91cf9f2104063e85784f99"
+        },
+        {
+          "sourcePath": "hu_cfr_reference/__init__.py",
+          "productPath": "engines/bot-hu-sng/hu_cfr_reference/__init__.py",
+          "sha256": "242177ed10c9db539ab758246ab912b27c7e3851a23fce492e0a15649e3155e8"
+        },
+        {
+          "sourcePath": "hu_cfr_reference/blueprint.py",
+          "productPath": "engines/bot-hu-sng/hu_cfr_reference/blueprint.py",
+          "sha256": "de41dac8b45bc8ab06a2fc1ab008587650a26307f05d335aed46456a249e5a63"
+        },
+        {
+          "sourcePath": "hu_cfr_reference/client.py",
+          "productPath": "engines/bot-hu-sng/hu_cfr_reference/client.py",
+          "sha256": "c3994d0eddab49683db0ae966530d382f0a8115ae9726c776d499aa627a316f5"
+        },
+        {
+          "sourcePath": "hu_cfr_reference/contracts.py",
+          "productPath": "engines/bot-hu-sng/hu_cfr_reference/contracts.py",
+          "sha256": "6274c1a79e7c599396a42a7f3c6b0996131ab4ea33e1e869ef380b2b8644be89"
+        },
+        {
+          "sourcePath": "hu_cfr_reference/frozen.py",
+          "productPath": "engines/bot-hu-sng/hu_cfr_reference/frozen.py",
+          "sha256": "1a1fc3f26b28023c88c4c4d05d7d6de2bc2e32c3160413e2546611afd9c06dd5"
+        },
+        {
+          "sourcePath": "hu_cfr_reference/memory.py",
+          "productPath": "engines/bot-hu-sng/hu_cfr_reference/memory.py",
+          "sha256": "2c0d859f3957d80aedf337a6fa465e1b5b9572759ee84eb656155ece97c3036a"
+        },
+        {
+          "sourcePath": "hu_cfr_reference/package.py",
+          "productPath": "engines/bot-hu-sng/hu_cfr_reference/package.py",
+          "sha256": "b5e6218343decdcd9c0b9b6e8d48ae34c27998e6c2b14fab968e961ec1712793"
+        },
+        {
+          "sourcePath": "hu_cfr_reference/runtime.py",
+          "productPath": "engines/bot-hu-sng/hu_cfr_reference/runtime.py",
+          "sha256": "7bad06c44bcf424ed90ec5beff787eedadf9a830cfcfacdb7944719c9a5b7075"
+        }
+      ]
     }
   }
 }

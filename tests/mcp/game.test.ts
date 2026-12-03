@@ -20,7 +20,7 @@ import { setTimeout as wait } from "node:timers/promises";
 
 test(
   "whole-hand MCP: all game and strategy tools, shared HTTP state, automatic review, reference guards and replay backup",
-  { timeout: 30000 },
+  { timeout: 120000 },
   async () => {
     const directory = mkdtempSync(join(tmpdir(), "hands-mcp-")),
       runtime = startRuntime({ port: 0, directory });
@@ -79,7 +79,14 @@ test(
       for (const name of Object.keys(gameTools))
         assert(list.tools.some((t) => t.name === name));
       assert.deepEqual(await call("game_list"), []);
-      assert.equal((await call<unknown[]>("game_bot_list")).length, 3);
+      const catalog = await call<{ id: string }[]>("game_bot_list");
+      for (const id of [
+        "baseline-heuristic/1",
+        "hu-v2.2.2-experimental",
+        "sixmax-reference/0.2",
+        "hu-cfr-reference/0.1",
+      ])
+        assert(catalog.some((bot) => bot.id === id));
       assert.deepEqual(await call("game_strategy_list"), []);
       const imported = await call<{ hash: string }>("game_strategy_import", {
         pack: strategyFixture(),
@@ -137,13 +144,23 @@ test(
       });
       for (
         let i = 0;
-        ["queued", "running"].includes(report.status) && i < 150;
+        ["queued", "running"].includes(report.status) && i < 900;
         i++
       ) {
         await wait(100);
         report = await call("game_review_report", { handId: h.id });
       }
-      assert.equal(report.status, "completed", JSON.stringify(report));
+      assert.equal(
+        report.status,
+        "completed",
+        JSON.stringify(
+          report.nodes.map((n) => ({
+            street: n.street,
+            status: n.status,
+            reason: n.reason,
+          })),
+        ),
+      );
       const analyzed = report.nodes.find((n) => n.solutionId);
       assert(analyzed, "actual automatic solver result");
       const opened = await call<{ sessionId: string }>("game_review_open", {

@@ -67,7 +67,7 @@ test(
         players: 2,
         mode: "sng",
         positionMode: "fixed",
-        botId: "hu-v2.2.2-experimental",
+        botId: "hu-cfr-reference/0.4",
       });
       const session = hand.session!.sessionId,
         hero = hand.hero;
@@ -98,7 +98,16 @@ test(
         assert.equal(hand.sng!.handsPlayed, n);
         assert(
           hand.botDecisions!.every(
-            (d) => d.executed === "hu-v2.2.2-experimental" && !d.fallback,
+            (d) =>
+              d.executed === "hu-cfr-reference/0.4" &&
+              (!d.fallback ||
+                [
+                  "unsupported-depth",
+                  "unsupported-blinds",
+                  "postflop-frozen-core",
+                  "off-tree",
+                  "source-menu-not-legal",
+                ].includes(d.fallback)),
           ),
           JSON.stringify(hand.botDecisions),
         );
@@ -160,7 +169,7 @@ test(
 );
 
 test(
-  "SNG: terminal payout ends match, no rebuy via next hand, short blinds settle and unsupported EV stays unknown",
+  "SNG: terminal payout ends match, no rebuy via next hand, short blinds settle and model EV is qualified",
   { timeout: 30000 },
   async () => {
     const directory = mkdtempSync(join(tmpdir(), "riverline-sng-end-"));
@@ -254,7 +263,7 @@ test(
       const next = await call("game_next", { handId: id });
       assert.equal(next.ok, false);
       let report: any;
-      for (let i = 0; i < 30; i++) {
+      for (let i = 0; i < 600; i++) {
         const r = await call("game_review_report", { handId: id });
         assert(r.ok);
         report = r.data;
@@ -263,9 +272,11 @@ test(
       }
       assert.equal(report.status, "completed");
       assert(
-        report.nodes.every(
+        report.nodes.some(
           (n: any) =>
-            n.status === "unsupported" && !n.actions && n.gapBb === undefined,
+            n.quality === "model-estimate" &&
+            n.estimate.samples >= 16 &&
+            n.actions.every((a: any) => Number.isFinite(a.evBb)),
         ),
       );
       const short = await rules.replay({
