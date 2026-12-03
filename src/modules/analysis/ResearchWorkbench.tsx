@@ -333,7 +333,9 @@ function WorkbenchNode(props: Props) {
                             <div key={action}>
                               <span>
                                 <i
-                                  style={{ background: actionColor(action) }}
+                                  style={{
+                                    background: actionColor(action, actions),
+                                  }}
                                 />
                                 {actionLabel(action, sizeContext)}
                               </span>
@@ -558,7 +560,7 @@ function WorkbenchNode(props: Props) {
                       });
                     }}
                   />
-                  <i style={{ background: actionColor(action) }} />
+                  <i style={{ background: actionColor(action, actions) }} />
                   {actionLabel(action, sizeContext)}
                 </label>
               ))}

@@ -230,6 +230,29 @@ test("Matrix opens exact combo frequencies and percentage trees include native o
       }),
     ).toBeVisible();
   const aa = matrix.getByRole("button", { name: "AA", exact: true });
+  const wagerColors = await page
+    .getByLabel("当前范围行动分布", { exact: true })
+    .locator("span")
+    .evaluateAll((spans) =>
+      spans.flatMap((span) => {
+        const swatch = span.querySelector("i"),
+          amount = /下注至 ([\d.]+) bb/.exec(span.textContent ?? "");
+        if (!swatch || !amount) return [];
+        const rgb = getComputedStyle(swatch)
+          .backgroundColor.match(/\d+/g)!
+          .map(Number);
+        return [{ amount: Number(amount[1]), rgb }];
+      }),
+    );
+  wagerColors.sort((a, b) => a.amount - b.amount);
+  expect(wagerColors.length).toBeGreaterThanOrEqual(4);
+  for (let i = 1; i < wagerColors.length; i++) {
+    expect(
+      wagerColors[i].rgb.reduce((a, b) => a + b, 0),
+      "larger wagers must be darker without colour cycling",
+    ).toBeLessThan(wagerColors[i - 1].rgb.reduce((a, b) => a + b, 0));
+  }
+  await expect(aa.locator("span")).toHaveCSS("color", "rgb(23, 63, 87)");
   await aa.click();
   const workbench = page.getByLabel("固定解研究工作台", { exact: true });
   const details = workbench.getByLabel("具体组合明细", { exact: true });

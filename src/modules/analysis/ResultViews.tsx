@@ -2,6 +2,8 @@ import { handClasses } from "../study/domain";
 import { actionLabel, type ActionSizeContext } from "./action-label";
 export { actionLabel } from "./action-label";
 import s from "./ResultViews.module.css";
+import { actionColor } from "./action-colors";
+export { actionColor } from "./action-colors";
 export type ResultRow = {
   combo: string;
   hand: string;
@@ -12,19 +14,6 @@ export type ResultRow = {
   actionEvBb: number[] | null;
   availability: string;
 };
-export function actionColor(action: string) {
-  if (action === "Fold") return "#718195";
-  if (action === "Check") return "#267f69";
-  if (action === "Call") return "#286fad";
-  const n = Number(/\((\d+)\)/.exec(action)?.[1] ?? 0);
-  const variation = Math.round(Math.log2(1 + n) * 23);
-  const hue = action.startsWith("AllIn")
-    ? 265 + (variation % 25)
-    : action.startsWith("Raise")
-      ? 330 + (variation % 25)
-      : 20 + (variation % 43);
-  return `hsl(${hue} 57% ${34 + (variation % 15)}%)`;
-}
 const pct = (v: number | null) =>
   v === null ? "—" : `${(v * 100).toFixed(1)}%`;
 export function ActionDistribution({
@@ -48,7 +37,10 @@ export function ActionDistribution({
                 title={`${actionLabel(v.action, sizeContext)} ${pct(v.frequency)}`}
                 style={{
                   width: `${(v.frequency ?? 0) * 100}%`,
-                  background: actionColor(v.action),
+                  background: actionColor(
+                    v.action,
+                    values.map((v) => v.action),
+                  ),
                 }}
               />
             ))}
@@ -56,7 +48,14 @@ export function ActionDistribution({
           <div className={s.legend}>
             {values.map((v) => (
               <span key={v.action}>
-                <i style={{ background: actionColor(v.action) }} />
+                <i
+                  style={{
+                    background: actionColor(
+                      v.action,
+                      values.map((v) => v.action),
+                    ),
+                  }}
+                />
                 {actionLabel(v.action, sizeContext)} <b>{pct(v.frequency)}</b>
               </span>
             ))}
@@ -122,7 +121,7 @@ export function ResultMatrix({
                 ) /
                   weight) *
                 100;
-              return `${actionColor(a)} ${from}% ${end}%`;
+              return `${actionColor(a, actions)} ${from}% ${end}%`;
             });
             if (stops.length)
               background = `linear-gradient(to right,${stops.join(",")})`;
@@ -140,12 +139,12 @@ export function ResultMatrix({
               title={`${h.label} 条件占比 ${pct(probability)} · 权益 ${pct(equity)} · EV ${ev === null ? "—" : ev.toFixed(4)} bb`}
               style={{
                 background,
-                color:
-                  metric === "strategy" && background ? "white" : undefined,
               }}
               onClick={() => onSelect(h.label)}
             >
-              {h.label}
+              <span className={background ? s.handLabel : undefined}>
+                {h.label}
+              </span>
               {metric === "equity" && mass > 0 && <small>{pct(equity)}</small>}
               {metric === "ev" && mass > 0 && (
                 <small>{ev?.toFixed(2) ?? "—"}</small>
@@ -156,7 +155,7 @@ export function ResultMatrix({
       </div>
       <div className={s.scale} aria-label="矩阵色标">
         {metric === "strategy"
-          ? "分段为各行动频率；点击牌类打开具体花色组合与动作频率。"
+          ? "色段宽度为行动频率；下注/加注尺寸从小到大：浅橙 → 深橙，按当前节点菜单排序。点击牌类查看具体组合。"
           : metric === "weight"
             ? "浅 → 深：当前条件分布中的牌类占比。"
             : metric === "equity"
@@ -197,7 +196,7 @@ export function HeroEvChart({
                   style={{
                     left: `${value < 0 ? 50 - width : 50}%`,
                     width: `${width}%`,
-                    background: actionColor(a),
+                    background: actionColor(a, actions),
                   }}
                 />
               )}

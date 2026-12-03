@@ -49,6 +49,21 @@
   display: block;
   font-size: 10px;
 }
+.handLabel {
+  display: inline-block;
+  padding: 1px 3px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.94);
+  color: #173f57;
+  font-weight: 650;
+}
+.matrix small {
+  width: fit-content;
+  margin: 1px auto 0;
+  padding: 0 2px;
+  background: rgba(255, 255, 255, 0.94);
+  color: #173f57;
+}
 .matrix button[aria-pressed="true"] {
   outline: 3px solid #173f57;
   outline-offset: -3px;

@@ -203,7 +203,7 @@ export function ComboFrequencyDialog({
                                   <span
                                     style={{
                                       width: `${value * 100}%`,
-                                      background: actionColor(action),
+                                      background: actionColor(action, actions),
                                     }}
                                   />
                                 )}
