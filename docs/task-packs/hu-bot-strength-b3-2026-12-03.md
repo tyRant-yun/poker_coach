@@ -28,6 +28,8 @@
 
 交付一个可消费的`oracle-handoff.json`，status=complete、contract=`riverline-hu-terminal-guard-cases/1`，列出`casesPath/casesSha256/receiptPath/receiptSha256`及范围/工具版本。case文件形状：`{contract,cases:[{id,kind,input,expected,proofRef}]}`；input是严格Bot/2公开观察，只含自身私牌。expected包含`eligibility`（eligible/ineligible）、`canLose`（bool或null）、`opponentCombosChecked`、`minEquity`（0/0.5/1或null）、`callMinusFoldLowerBoundCentibb`（数值或null）、`overrideBaseFold`（bool）。proofRef引用独立离线牌堆/规则/枚举证据，不进入Bot请求。
 
+`overrideBaseFold`表示“若原决策为fold，是否允许改call”，不表示旧Bot在该输入必定fold；Bot线另记录真实baseAction。原本call/check/raise的正例仍保持原行为。
+
 至少12个小型合法案例，覆盖：公共皇家同花顺、公共最高四条加最高踢脚、自己持坚果；公共顺子可被更高顺子击败、四同花但仍可能输、对子牌面同花输葫芦等负例；至少一个完整花色置换正/负对照、无待跟与未到河牌的不可用边界。每个合格河牌案例完整枚举所有与公牌/自身两牌相容的对手组合（通常990），用独立于候选guard实现的评估器求最坏胜平负，不把牌型分值当权益。证明只涉及call对fold，不声称call优于raise。
 
 价格用当前节点P（含对方下注的跟注前底池）和C计算：`EVcall = equity*(P+C)-C`；最坏权益为0、1/2或1，整数筹码保守取floor，只有下界≥1centibb可证明正收益。费用/多人/未来街不套此公式。合法性用真实规则重放，物理合法与策略可达分别标注。
@@ -55,6 +57,7 @@ Q1是小型独立oracle，不跑新完整大树、不扩S2，不重新认证CFR�
 - 两阶段各自运行前固定候选/对照/对手/规则/源码/包/oracle SHA、seed、样本数、执行顺序。计划JSON不是完成注册；代码开发结束再填真实身份并封存，不回写旧B2。
 - 同一配对发牌的两座位均值为独立统计单位，候选/对照相同牌堆、位置、预算；对手相同公开状态使用相同私有随机流，执行顺序交替。不是把动作数、座位轮换或多个临时checkpoint当独立样本。
 - 每对手分开报告探索性95%区间和每seed结果，不混成“整体变强”、不挑有利对手、不延长到显著。当前风格脚本不等于强对手，后续强对手/独立确认集另列。
+- B3A两臂provider相同，记录必须按armId＋场景/包SHA区分，不能只按provider累计而合并了新旧蓝图的覆盖和收益。
 - 对故障请求终止当前试验并记录incomplete，不丢弃失败牌后继续统计；预期树外/翻后回退全部计入收益与覆盖。不通过更改调用预算或父层保底伪装提升。
 - B3A/B均最多各一次固定正式run；单个真实工程失败只重跑受影响门。既有B1、B2、109解码、98子游戏等未变化证据复用；不调旧表、泛化AI或在线调用Solver来逃避本轮范围。
 
@@ -68,4 +71,11 @@ Bot顺序为B3A现成包比较→B3B小修复/冻结→B3B独立pilot。Q1未到
 
 ## 设计与分发状态
 
-共享设计已冻结；主线合法反例复现通过，未改产品或策略。两条线任务下达及接收状态在此补记。执行完成不自动改变产品`84b49ab`所固定的0.1组件。
+共享设计已冻结，初始提交`cffa323`；计划SHA256为`27a527606b6b2e0a4606974928e9ce51c19d00f4b600e01920764a6cdd7d7cf7`。主线合法反例复现通过，计划样本数/十个新seed互不重叠及本地链接检查通过，未改产品策略。
+
+2026-12-03，已通过工具向两条既有聊天下达实施任务并确认均active：
+
+- `HU翻前数据：Bot强度提升任务包`（01a22b10-8ee0-7f71-8d63-d607d9dbfe5b）：负责B3A现成蓝图比较、B3B独立0.2保护及固定pilot，阶段分别封版。
+- `HU翻前数据：Solver候选处理与接入`（01a22b10-d8d4-7072-82da-2ae9ee7c8167）：负责Q1独立小型oracle；已开始占用专属计算窗口。
+
+当前是任务已启动，尚无B3实验结果或0.2验收结论。执行完成不自动改变产品`84b49ab`所固定的0.1组件。
