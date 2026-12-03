@@ -30,7 +30,7 @@
     },
     "solver": {
       "repository": "https://github.com/tyRant-yun/riverline-solver",
-      "commit": "1bd0fcc2c467fe263e5d99e880e486de060be7fe",
+      "commit": "5c674866f746005ee3000e0eaf5ab5f0989e17f3",
       "ownership": "canonical-source-with-pinned-product-snapshot",
       "files": [
         {
@@ -226,7 +226,7 @@
         {
           "sourcePath": "engines/postflop/crates/riverline-solver/src/cfr_source.rs",
           "productPath": "engines/postflop/crates/riverline-solver/src/cfr_source.rs",
-          "sha256": "a8d42cbf9d86e4b6812c76d53609e75f65a83264e96c9e41c3d73de07bf4fe5e"
+          "sha256": "2659c97e13be4b7b2baebc6fe62a1a94773b50ea816f97296541d3c6396ec37c"
         },
         {
           "sourcePath": "engines/postflop/crates/riverline-solver/src/cfr_source/resolver.rs",
@@ -251,7 +251,7 @@
         {
           "sourcePath": "engines/postflop/crates/riverline-solver/src/main.rs",
           "productPath": "engines/postflop/crates/riverline-solver/src/main.rs",
-          "sha256": "a05378cfc49a615eab923b212d718deeac141b828729b17c7f11c57507f31150"
+          "sha256": "df6fcdd5b14fe67b43aa47e664b16e0874749bf7703433aab492cf12ee38bb7b"
         },
         {
           "sourcePath": "engines/postflop/crates/riverline-solver/src/native_reader.rs",
@@ -336,7 +336,7 @@
         {
           "sourcePath": "scripts/solver-tool.mjs",
           "productPath": "scripts/solver-tool.mjs",
-          "sha256": "140992a885a0dfcc5863149827b7bf5af1e7aff2e50db8724aaa429d78981de3"
+          "sha256": "f82a1093e639eb4d1e4ab164d547435aaa0e6c7f6753bdebe656e2ab9a7a4f55"
         },
         {
           "sourcePath": "scripts/solver-turn-benchmark.mjs",
@@ -427,6 +427,36 @@
           "sourcePath": "engines/postflop/crates/riverline-solver/tests/wide_postflop.rs",
           "productPath": "engines/postflop/crates/riverline-solver/tests/wide_postflop.rs",
           "sha256": "ce53b4248c11b7166e436a77c3871aca30128106ab9cfb033072a7967134635f"
+        },
+        {
+          "sourcePath": "engines/postflop/crates/riverline-solver/src/cfr_source/blueprint.rs",
+          "productPath": "engines/postflop/crates/riverline-solver/src/cfr_source/blueprint.rs",
+          "sha256": "1db14f4598044baaf864ed74f55dc1f409a3efd59b21a2f2c08cc81f2913002c"
+        },
+        {
+          "sourcePath": "engines/postflop/crates/riverline-solver/src/cfr_source/indexed.rs",
+          "productPath": "engines/postflop/crates/riverline-solver/src/cfr_source/indexed.rs",
+          "sha256": "6f9885c2d3fa558559ab867cda00b5568c747c5f977ff4005169f1282611fc1c"
+        },
+        {
+          "sourcePath": "contracts/reference/hu-blueprint-v1.schema.json",
+          "productPath": "contracts/reference/hu-blueprint-v1.schema.json",
+          "sha256": "fe41b81d8b10b354956d98a32096ff63b8044b5f85899143700c573ba732ca3d"
+        },
+        {
+          "sourcePath": "benchmarks/solver/cfr_blueprint_acceptance.py",
+          "productPath": "benchmarks/solver/cfr_blueprint_acceptance.py",
+          "sha256": "b42701f5f0a68bf2f469dacf99b4d34670fd3e76ac40c5dac847849425f54573"
+        },
+        {
+          "sourcePath": "benchmarks/solver/cfr_blueprint_release_gate.py",
+          "productPath": "benchmarks/solver/cfr_blueprint_release_gate.py",
+          "sha256": "3bb465fdaa4e4b6cac4b229215bdecdac3a5a1f9759e8d9713d45381d47d6617"
+        },
+        {
+          "sourcePath": "benchmarks/solver/cfr_index_transactional_acceptance.py",
+          "productPath": "benchmarks/solver/cfr_index_transactional_acceptance.py",
+          "sha256": "9c916d6de62ef0f0de434144eaa3bc46296310702bad538b4da725bed7ba084b"
         }
       ]
     },
