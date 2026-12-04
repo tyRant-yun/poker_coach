@@ -2,6 +2,8 @@ import { huSngReferenceId } from "../../src/modules/play/seating";
 import { test, expect } from "./test";
 import { mkdirSync } from "node:fs";
 import type { HandView } from "../../src/modules/play/domain";
+import { heroPreflopWeights } from "../../src/modules/play/hero-range-model";
+import { hash } from "../../runtime/store";
 
 test("data enhanced SNG: preflop EV, fractional ranges, flop multi-size EV and exact research return", async ({
   page,
@@ -108,6 +110,21 @@ test("data enhanced SNG: preflop EV, fractional ranges, flop multi-size EV and e
     ),
   ).toBeTruthy();
   expect(flop.actions.length).toBeGreaterThan(3);
+  expect(flop.heroRangeModel).toBe("same-bot-preflop");
+  const heroWeights = heroPreflopWeights(
+    report.preflopFlow,
+    hand.hero,
+    flop.sequence,
+    flop.board,
+  )!;
+  expect(flop.heroRangeHash).toBe(
+    hash(
+      Object.fromEntries(
+        Object.entries(heroWeights).map(([c, w]) => [c, w * 10000]),
+      ),
+    ),
+  );
+  expect(flop.coverage.continuation).toBe("checkdown");
   expect(
     Object.values(flop.botRange.weights).some((w: any) => w > 0 && w < 1),
   ).toBe(true);
@@ -117,6 +134,9 @@ test("data enhanced SNG: preflop EV, fractional ranges, flop multi-size EV and e
     .click();
   await expect(
     page.getByLabel("真实行动EV比较", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("仅比较当前街简化模型，先核对范围与续街", { exact: true }),
   ).toBeVisible();
   const range = page
     .locator("summary")

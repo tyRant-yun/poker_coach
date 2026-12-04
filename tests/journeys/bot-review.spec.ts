@@ -280,8 +280,11 @@ test("Bot review shows real multi-size EV charts and range flow, preserves separ
   await expect(
     panel.getByText(
       "当前街多尺度局部参考；后续街过牌摊牌，不等于完整翻后GTO。",
-      { exact: true },
+      { exact: false },
     ),
+  ).toBeVisible();
+  await expect(
+    panel.getByText(/当前候选下注后也未包含对手再加注/),
   ).toBeVisible();
   expect(report!.nodes.some((n) => n.street === 1 && n.actions?.length)).toBe(
     true,

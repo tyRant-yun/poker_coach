@@ -295,6 +295,14 @@ export async function replayBotRange(
         rangeHash: hash(weights),
         sourceHash: context.reference.manifestSha256,
         method: "integrated-policy-probabilities-complete-public-prefix",
+        policyOrigins: Object.entries(raw.originDecisionCounts ?? {})
+          .filter(([, count]) => typeof count === "number" && count > 0)
+          .map(([origin]) => origin),
+        fallbackReasons: [
+          ...new Set(
+            observations.flatMap((o) => (o.fallback ? [o.fallback] : [])),
+          ),
+        ],
       };
     } catch (error) {
       return {

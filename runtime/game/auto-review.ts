@@ -25,6 +25,10 @@ import {
 import { usesTurnPath } from "../../src/modules/analysis/real-domain.ts";
 import { evaluatePreflopActions } from "./preflop-rollout.ts";
 import { preflopRangeFlow } from "./preflop-flow.ts";
+import {
+  heroPreflopWeights,
+  heroRangeDescription,
+} from "../../src/modules/play/hero-range-model.ts";
 import { policyModelWarning } from "../../src/modules/play/feedback.ts";
 import { queryReference } from "../bots/reference-query.ts";
 import { isReferenceBot } from "../../src/modules/play/seating.ts";
@@ -902,7 +906,22 @@ export class AutoReviewService {
     if (!weights || result.status !== "available")
       throw Error(result.reason ?? "固定Bot条件范围不可用");
     const hero = localHeroPlayer(input);
-    const ownRange = uniformPublicRange(input.snapshot.board);
+    const hypothesis =
+      node.street > 0
+        ? heroPreflopWeights(
+            report.preflopFlow,
+            input.snapshot.hero,
+            input.sequence,
+            input.snapshot.board,
+          )
+        : undefined;
+    node.heroRangeModel = hypothesis ? "same-bot-preflop" : "uniform-public";
+    const ownRange = hypothesis
+      ? Object.fromEntries(
+          Object.entries(hypothesis).map(([c, w]) => [c, w * 10000]),
+        )
+      : uniformPublicRange(input.snapshot.board);
+    node.heroRangeHash = hash(ownRange);
     const ownClasses = [
       ...new Set(
         Object.keys(ownRange).map(
@@ -1001,6 +1020,7 @@ export class AutoReviewService {
       return;
     }
     const config = botPostflopConfiguration(input, weights);
+    config.config.ranges[hero] = ownRange;
     node.sourceTableContext = config.tableContext;
     const solved = await this.obtainSolution(
       config,
@@ -1084,7 +1104,7 @@ export class AutoReviewService {
     node.coverage = {
       source: "bot-policy",
       actions: "partial",
-      continuation: "bounded-tree",
+      continuation: multiStreet ? "checkdown" : "bounded-tree",
       missingActions: [
         "其他合法下注/加注尺寸；Bot后续策略未锁定为原Bot策略",
         ...(multiStreet ? ["当前候选后的再加注；后续街下注"] : []),
@@ -1102,7 +1122,9 @@ export class AutoReviewService {
     node.status = "completed";
     node.elapsedMs = performance.now() - started;
     node.reason =
-      "对手采用当手固定Bot版本及其此前公开行动的条件范围；Hero策略未知，采用公共牌可用全组合等权先验，查询实际手牌时按联合兼容组合处理阻断。历史投入沉入局部底池，已发生下注固定为公共前缀，短码跟注不能赢取的超额部分按未跟注退款处理，避免再次筛选范围。后续按本树参考策略延续，属于Bot条件范围下的参考EV，不是锁定Bot全策略的剥削收益。" +
+      "对手采用当手固定Bot版本及其此前公开行动的条件范围；" +
+      heroRangeDescription(node.heroRangeModel) +
+      "查询实际手牌时按联合兼容组合处理阻断。历史投入沉入局部底池，已发生下注固定为公共前缀，短码跟注不能赢取的超额部分按未跟注退款处理，避免再次筛选范围。后续按本树参考策略延续，属于Bot条件范围下的参考EV，不是锁定Bot全策略的剥削收益。" +
       (multiStreet
         ? " 当前街多尺度，后续街只过牌摊牌；这是该声明模型内的局部参考EV，不是完整翻后GTO。"
         : "") +

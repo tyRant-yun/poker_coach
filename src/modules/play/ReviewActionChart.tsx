@@ -3,6 +3,7 @@ import type { ReviewNode } from "./review";
 import s from "./ReviewActionChart.module.css";
 import { actionLabel } from "../analysis/action-label";
 import { policyModelWarning } from "./feedback";
+import { probabilityLabel as percent } from "./probability-label";
 
 function actionName(action: string) {
   const amount = /^(bet|raise|all-in|allin)\((\d+)\)$/i.exec(action);
@@ -29,11 +30,6 @@ function actionName(action: string) {
 function bb(value: number) {
   if (!Number.isFinite(value)) return "未知";
   return `${Math.abs(value) < 0.0005 ? "0.000" : value.toFixed(3)} bb`;
-}
-
-function percent(value: number) {
-  if (!Number.isFinite(value)) return "未知";
-  return value > 0 && value < 0.0005 ? "<0.1%" : `${(value * 100).toFixed(1)}%`;
 }
 
 export function ReviewActionChart({ node }: { node: ReviewNode }) {

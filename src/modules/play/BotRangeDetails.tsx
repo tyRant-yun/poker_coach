@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { Board, ComboCards } from "../../shared/ui";
 import { handClasses } from "../study/domain";
 import s from "./BotRangeDetails.module.css";
+import { probabilityLabel as percent } from "./probability-label";
 
 const pageSize = 24;
 
@@ -12,11 +13,6 @@ function comboKey(combo: string) {
     )
     .sort()
     .join("");
-}
-
-function percent(value: number) {
-  if (value > 0 && value < 0.0005) return "<0.1%";
-  return `${(value * 100).toFixed(1)}%`;
 }
 
 export function BotRangeDetails({

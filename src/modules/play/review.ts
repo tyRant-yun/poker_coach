@@ -33,6 +33,8 @@ export type BotRangeEvidence = {
     [key: string]: unknown;
   }[];
   method?: string;
+  policyOrigins?: string[];
+  fallbackReasons?: string[];
   reason?: string;
 };
 export type ReviewInput = {
@@ -57,6 +59,8 @@ export type ReviewNode = {
   };
   sourceTableContext?: import("./heads-up-context").HeadsUpTableContext;
   postflopModel?: "current-street-with-checkdown";
+  heroRangeModel?: "same-bot-preflop" | "uniform-public";
+  heroRangeHash?: string;
   heroInvestedBb?: number;
   botRange?: BotRangeEvidence;
   actionAmountOffset?: number;

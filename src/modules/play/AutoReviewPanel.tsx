@@ -13,6 +13,8 @@ import { ReviewActionChart } from "./ReviewActionChart";
 import { BotRangeDetails } from "./BotRangeDetails";
 import { SolvedRangeComparison } from "../analysis/SolvedRangeComparison";
 import type { BotRangeSnapshot } from "./review";
+import { heroRangeDescription } from "./hero-range-model";
+import { probabilityLabel } from "./probability-label";
 
 const actionName = (name: string, unit = 100) =>
   name === "raise"
@@ -613,7 +615,7 @@ export function AutoReviewPanel({
               {node.referenceStrategy.map((a) => (
                 <p key={a.action}>
                   {actionName(a.action, hand.sng?.bigBlind ?? 100)} ·{" "}
-                  {(a.frequency * 100).toFixed(1)}%
+                  {probabilityLabel(a.frequency)}
                 </p>
               ))}
               <small>来源未包含行动EV，这些频率不用于计算损失或判错。</small>
@@ -656,7 +658,8 @@ export function AutoReviewPanel({
             </p>
             {node.botRange && (
               <p>
-                范围条件于当手Bot的固定版本和伪随机种子，不代表跨手混合频率。Hero未提供自身策略，采用公共牌可用全组合等权先验。范围原件：
+                Bot范围按当手固定版本的动作概率条件化，已积分其私有随机抽样。
+                {heroRangeDescription(node.heroRangeModel)}范围原件：
                 {node.botRange.sourceHash}；条件范围：{node.botRange.rangeHash}
                 。
               </p>
@@ -665,8 +668,24 @@ export function AutoReviewPanel({
           {node.postflopModel && (
             <p className={s.boundary}>
               当前街多尺度局部参考；后续街过牌摊牌，不等于完整翻后GTO。
+              当前候选下注后也未包含对手再加注；满池或超池偏好需要在更完整的树中复核。
             </p>
           )}
+          {botTarget &&
+            hand.botDecisions?.some(
+              (d) =>
+                d.sequence < node.sequence &&
+                [
+                  "unsupported-depth",
+                  "unsupported-blinds",
+                  "off-tree",
+                  "source-menu-not-legal",
+                ].includes(d.fallback ?? ""),
+            ) && (
+              <p className={s.boundary}>
+                此前Bot行动触发深度、盲注或离树回退，范围包含冻结核心策略；不能将这里的100%加注理解为翻前数据包的GTO频率。请核对当手Bot版本与实际执行记录。
+              </p>
+            )}
           {node.street !== 0 && node.actions && (
             <ReviewActionChart node={node} />
           )}
@@ -695,15 +714,17 @@ export function AutoReviewPanel({
             !node.estimate?.responseWarning && (
               <p className={s.gap}>
                 假设内 EV 差 <strong>{node.gapBb.toFixed(3)} bb</strong> ·{" "}
-                {node.gapBb < 0.01
-                  ? "数值差异很小，不据低频判错。"
-                  : `该假设下可优先比较「${actionName(node.actions!.reduce((a, b) => (a.evBb > b.evBb ? a : b)).action, hand.sng?.bigBlind ?? 100)}」，再检查范围变化是否影响结论。`}
+                {node.postflopModel
+                  ? "仅限该简化树；不据此确定真实多街的最优下注尺度。"
+                  : node.gapBb < 0.01
+                    ? "数值差异很小，不据低频判错。"
+                    : `该假设下可优先比较「${actionName(node.actions!.reduce((a, b) => (a.evBb > b.evBb ? a : b)).action, hand.sng?.bigBlind ?? 100)}」，再检查范围变化是否影响结论。`}
               </p>
             )}
           {advice && (
             <div className={s.advice} aria-label="本决定建议">
               <strong>
-                {node.estimate
+                {node.estimate || node.postflopModel
                   ? advice.title
                   : node.actions?.length && node.gapBb !== undefined
                     ? node.gapBb < 0.01
@@ -713,9 +734,11 @@ export function AutoReviewPanel({
               </strong>
               {node.actions && (
                 <p>
-                  {node.botRange
-                    ? "比较同一Bot条件范围下的候选动作；其他街和未覆盖尺度不据此评分。"
-                    : advice.detail}
+                  {node.postflopModel
+                    ? advice.detail
+                    : node.botRange
+                      ? "比较同一Bot条件范围下的候选动作；其他街和未覆盖尺度不据此评分。"
+                      : advice.detail}
                 </p>
               )}
             </div>
@@ -744,11 +767,18 @@ export function AutoReviewPanel({
         <summary>自动范围与计算条件</summary>
         <p>
           {botTarget
-            ? "Bot范围由当手实际执行版本和此前公开行动重建；不会使用标准包或有限牌类替代。Hero自身策略未知，采用公开牌可用组合的等权先验。"
+            ? "Bot范围由当手实际执行版本和此前公开行动重建；" +
+              heroRangeDescription(node?.heroRangeModel)
             : report?.referenceHash
               ? `范围来自已接纳翻前来源，按公开行动条件化；固定来源 ${report.referenceHash}。更换假设范围选项不会改变该来源范围。`
               : rangeNotice}
         </p>
+        {botTarget &&
+          node?.botRange?.provider.startsWith("hu-cfr-reference/") && (
+            <p>
+              该Bot版本提供100BB候选翻前频率，深度、盲注或路径不匹配时使用冻结核心；以当手执行记录为准。读取一致不代表频率已获GTO认证，近似纯策略仍保留少量混合权重。
+            </p>
+          )}
         {!botTarget && (
           <label>
             <input

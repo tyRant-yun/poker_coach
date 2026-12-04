@@ -48,6 +48,13 @@ export function reportSummary(report: ReviewReport) {
 }
 
 export function decisionAdvice(node: ReviewNode) {
+  if (node.postflopModel === "current-street-with-checkdown")
+    return {
+      title: "仅比较当前街简化模型，先核对范围与续街",
+      detail:
+        "后续街强制过牌摊牌，当前候选下注后缺少对手再加注；满池或超池最优只适用于这棵树，不能据此确定真实多街c-bet尺度。",
+      evidence: [node.solutionId ?? ""].filter(Boolean),
+    };
   const warning = policyModelWarning(node);
   if (warning)
     return {
