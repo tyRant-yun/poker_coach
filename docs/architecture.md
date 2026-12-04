@@ -24,6 +24,8 @@ flowchart LR
 
 ## 固定组件快照
 
+下一版架构提案见[全Bot/SNG设计](task-packs/bot-vnext-equilibrium-design-2026-12-04.md)：新provider拟增加可控计算与受约束续街、同策略概率证据及无旧启发式回退。它尚未实现，不改变本页当前业务所有权或旧provider合同；新协议/原生profile须在源仓验收后固定集成。
+
 [组件锁](../components.lock.json)列出仓库、精确提交及逐文件映射/摘要。产品包含兼容快照，不自动追踪组件main；`npm run components:check`检测漂移。可加 `--bot=../riverline-bot --solver=../riverline-solver`核对本机源提交及内容。相关变更先在源仓开发，再集成产品。
 
 业务服务没有拆成多个网络服务，也没有搬入第二套规则/数据库权威。`business.schema.json`属于产品；引擎输入/worker/节点schema属于Solver，详见[合同入口](../contracts/solver/README.md)。

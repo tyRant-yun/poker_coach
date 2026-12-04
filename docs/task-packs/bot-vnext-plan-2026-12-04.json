@@ -1,0 +1,238 @@
+{
+  "format": "riverline-development-plan/1",
+  "id": "bot-vnext-2026-12-04",
+  "status": "design-only",
+  "design": "bot-vnext-equilibrium-design-2026-12-04.md",
+  "productBaseline": "b65b235",
+  "scope": [
+    "HU fixed stacks",
+    "HU continuous-chip SNG with ten-hand blind levels",
+    "six-max",
+    "live policy",
+    "review and replay",
+    "legacy retirement"
+  ],
+  "releaseRule": "Every production-selectable provider must pass its own numerical, strength, coverage, resource and recovery gates. HU-only preview is not completion of the all-Bot release.",
+  "sourceBaselines": {
+    "huPrice": "154a1c1b61f6600ce23fd307622865841be9d6c2",
+    "huFrozen": "dc4824d29d6253a3a16bdfa1d5a9c830743ac8d4",
+    "sixmax": "452d624b56d149c0e402e38c5f10a42f678c849b",
+    "solver": "5c674866f746005ee3000e0eaf5ab5f0989e17f3"
+  },
+  "authority": {
+    "coordinator": "current product chat",
+    "sharedContractsAndIntegration": "product coordinator only",
+    "dispatchState": "not-dispatched",
+    "sourceMutation": "new source worktrees, verify and pin exact SHA before implementation",
+    "maximumAgents": 3,
+    "recursiveDelegation": false,
+    "heavyWork": "serial on this host, isolated directories and ports"
+  },
+  "proposedComputeProfiles": [
+    { "id": "fast", "endToEndMs": 500, "activeJobMemoryMiB": 512 },
+    { "id": "standard", "endToEndMs": 2000, "activeJobMemoryMiB": 1024 },
+    { "id": "deep", "endToEndMs": 8000, "activeJobMemoryMiB": 2048 }
+  ],
+  "computeStatus": "targets, not implemented or benchmarked; quality requirements identical across profiles",
+  "legacyPolicy": {
+    "newProviderLegacyCoreCallsAllowed": 0,
+    "missingQualifiedAction": "explicit pause, no automatic heuristic fold/check",
+    "onlyLegalAction": "rule-determined action with evidence",
+    "oldSessions": "retain provider identity in isolated compatibility entry",
+    "dataAndFrozenSources": "preserve immutable artifacts, licenses and restoration semantics",
+    "deleteOnly": "unreferenced duplicate adapters, dead code and obsolete assertions after dependency and compatibility gates"
+  },
+  "tasks": [
+    {
+      "id": "N01",
+      "status": "ready",
+      "owner": "product coordinator",
+      "dependsOn": [],
+      "title": "Freeze next policy contracts, rule domain and release registration",
+      "writeScope": [
+        "product/contracts/bot*",
+        "product capability and evidence contracts",
+        "this plan and design"
+      ],
+      "deliverables": [
+        "bot/3 request/result/cancellation schemas",
+        "decision evidence and coverage manifest",
+        "fixed numerical/strength thresholds and pilot plan"
+      ],
+      "primaryAcceptance": "SNG chip and blind changes, dual seats, effective prices, off-tree and deadline examples have one unambiguous representation; no default-provider switch",
+      "acceptanceRecord": "bot-vnext-n01-acceptance.md"
+    },
+    {
+      "id": "N02",
+      "status": "planned",
+      "owner": "solver data source",
+      "dependsOn": ["N01"],
+      "title": "Generate and qualify multi-depth HU preflop strategies",
+      "writeScope": [
+        "solver source exporters and offline solving",
+        "solver source data qualification tests"
+      ],
+      "deliverables": [
+        "versioned strategy bundles with provenance",
+        "depth/action coverage and interpolation error report",
+        "held-out boundary and off-tree fixtures"
+      ],
+      "primaryAcceptance": "Declared SNG depth domain and short-blind boundaries pass independent frequency/value tests; no nearest-100BB relabeling or invented mixtures",
+      "acceptanceRecord": "bot-vnext-n02-acceptance.md"
+    },
+    {
+      "id": "N03",
+      "status": "planned",
+      "owner": "solver engine source",
+      "dependsOn": ["N01"],
+      "title": "Implement future-street multi-size trees and constrained re-solving",
+      "writeScope": [
+        "solver source native engine and new profiles",
+        "solver source numerical/resource tests"
+      ],
+      "deliverables": [
+        "future bet/raise tree kernel",
+        "counterfactual boundary and range state interface",
+        "qualified leaf-value dataset/model generation, training, held-out error/domain report and immutable version, or evidence full future trees fit the budget",
+        "independent small-game oracle and composition tests"
+      ],
+      "primaryAcceptance": "Exact off-tree wagers and cross-street policies preserve validated value constraints; no old-profile gate relaxation and no checkdown relabeling",
+      "acceptanceRecord": "bot-vnext-n03-acceptance.md"
+    },
+    {
+      "id": "N04",
+      "status": "planned",
+      "owner": "HU bot source",
+      "dependsOn": ["N02", "N03"],
+      "title": "Implement qualified HU/SNG runtime without legacy heuristic continuation",
+      "writeScope": [
+        "bot source new HU provider/runtime/adapter",
+        "bot source probability/replay and policy tests"
+      ],
+      "deliverables": [
+        "new strategy runtime and bundles",
+        "compute/cancel/cache implementation",
+        "live/offline probability parity evidence"
+      ],
+      "primaryAcceptance": "Full SNG life cycle uses qualified pack/cache/resolve policy, preserves exact effective amount semantics and never calls frozen core; standard/deep modes demonstrably continue search on nonconverged cache misses, and only a still-qualified same-version baseline may be returned at deadline; otherwise pause",
+      "acceptanceRecord": "bot-vnext-n04-acceptance.md"
+    },
+    {
+      "id": "N05",
+      "status": "planned",
+      "owner": "six-max bot source",
+      "dependsOn": ["N01"],
+      "title": "Develop and independently qualify six-position and multiway strategy",
+      "writeScope": [
+        "bot source new six-max provider and training",
+        "six-max source model and strength tests"
+      ],
+      "deliverables": [
+        "six-position preflop and multiway postflop policy",
+        "side-pot/folded-player correlation handling",
+        "separate numerical and opponent evaluation plan"
+      ],
+      "primaryAcceptance": "Six-max and six-max-to-heads-up states pass their own source/strength gates; HU equilibrium evidence is not reused as multiway certification",
+      "acceptanceRecord": "bot-vnext-n05-acceptance.md"
+    },
+    {
+      "id": "N06",
+      "status": "planned",
+      "owner": "product coordinator",
+      "dependsOn": ["N01", "N04", "N05"],
+      "title": "Integrate real compute profiles, pause semantics and decision evidence",
+      "writeScope": [
+        "product runtime bot supervisor and game service",
+        "product play UI/MCP and recovery"
+      ],
+      "deliverables": [
+        "fixed source SHA integration",
+        "preflight/thinking/paused UI",
+        "shared UI/MCP budget and restore flow"
+      ],
+      "primaryAcceptance": "Actual decisions invoke new policy at selected budget, reject stale/late results and preserve user sessions; six-max integration follows N05 before N08",
+      "acceptanceRecord": "bot-vnext-n06-acceptance.md"
+    },
+    {
+      "id": "N07",
+      "status": "planned",
+      "owner": "product coordinator",
+      "dependsOn": ["N03", "N06"],
+      "title": "Bind review, conditioned ranges and research to played policy",
+      "writeScope": [
+        "product runtime review/range/research services",
+        "product report and study UI/MCP"
+      ],
+      "deliverables": [
+        "immutable played-policy review binding",
+        "fractional range and action EV evidence",
+        "three-street study/return and restore tests"
+      ],
+      "primaryAcceptance": "No model or utility switch across live policy, replay and review; unknown remains unknown and old solutions keep their semantics",
+      "acceptanceRecord": "bot-vnext-n07-acceptance.md"
+    },
+    {
+      "id": "N08",
+      "status": "planned",
+      "owner": "independent validation role",
+      "dependsOn": ["N04", "N05", "N06", "N07"],
+      "title": "Run preregistered numerical, strength, SNG, coverage and resource gates",
+      "writeScope": [
+        "source benchmark harnesses and immutable result receipts",
+        "product small acceptance receipts"
+      ],
+      "deliverables": [
+        "frozen candidate/opponent/sample registration",
+        "held-out HU and six-max results",
+        "complete SNG and process-tree resource report"
+      ],
+      "primaryAcceptance": "N01 registered thresholds pass; failures/timeouts/pauses/skips included, no post-result sample extension or policy tuning on holdout",
+      "acceptanceRecord": "bot-vnext-n08-acceptance.md"
+    },
+    {
+      "id": "N09",
+      "status": "planned",
+      "owner": "product coordinator",
+      "dependsOn": ["N08"],
+      "title": "Retire weak new-session entries and isolate legacy compatibility",
+      "writeScope": [
+        "product production bot registry and compatibility modules",
+        "product dead adapter/code cleanup and compatibility tests"
+      ],
+      "deliverables": [
+        "new/legacy dependency inventory",
+        "isolated old-session support",
+        "dead-code removal and migration notes"
+      ],
+      "primaryAcceptance": "New-provider dependency/runtime trace contains zero legacy-core calls, including faults; old hands/backups/SNG/reports still restore without silent provider upgrade",
+      "acceptanceRecord": "bot-vnext-n09-acceptance.md"
+    },
+    {
+      "id": "N10",
+      "status": "planned",
+      "owner": "product coordinator",
+      "dependsOn": ["N09"],
+      "title": "Freeze all-Bot release and run product integration",
+      "writeScope": [
+        "product components.lock.json and snapshots",
+        "product status/plan and final acceptance"
+      ],
+      "deliverables": [
+        "precise source commits and verified snapshots",
+        "per-provider release matrix",
+        "UI/MCP/restore/report integrated release receipt"
+      ],
+      "primaryAcceptance": "Every production-selectable Bot passes all gates; source checks and affected complete integration pass; no push/deploy or all-Bot claim for HU-only preview",
+      "acceptanceRecord": "bot-vnext-n10-acceptance.md"
+    }
+  ],
+  "openDecisionsRequiredInN01": [
+    "fixed exploitability units and thresholds with independently measurable domain",
+    "strong opponent panel, noninferiority margins, minimum effect and sample sizes",
+    "six-max engine and training dependency/cost proof",
+    "host measurements for proposed compute profiles and global memory limits",
+    "explicit non-ready behavior for off-tree and low-coverage states"
+  ],
+  "completionEvidence": [],
+  "nextReadyTask": "N01"
+}
