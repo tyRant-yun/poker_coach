@@ -2,15 +2,15 @@
 
 Riverline 是本地德州扑克练习、复盘与研究产品。完成一手后自动展示已覆盖决定的分析、行动EV图和建议，可进入同一固定解研究，再返回原决定。
 
-当前为2026-11-27工程基线。真实规则和受限HU求解已接入；可信100BB翻前评分、贯穿四街的自动范围链、整手EV损失与真实LLM仍未完成。[当前能力与限制](docs/current-status.md)
+换环境先读[2026-12-04接续入口](docs/handoff-2026-12-04.md)，按[完整设计](docs/task-packs/bot-vnext-equilibrium-design-2026-12-04.md)及[任务清单](docs/task-packs/bot-vnext-plan-2026-12-04.json)从N01继续。当前已支持连续筹码SNG、条件范围及当前街多尺度复盘；全覆盖强均衡Bot、一般未来树、整手统一EV损失与真实LLM仍未完成。[当前能力与限制](docs/current-status.md)
 
 ## 三个项目
 
-| 仓库 | 职责 |
-| --- | --- |
-| [poker_coach](https://github.com/tyRant-yun/poker_coach) | 总产品、规则/数据权威、练习/复盘/研究、教学 |
-| [riverline-bot](https://github.com/tyRant-yun/riverline-bot) | Bot策略、运行时、离线评估与适配 |
-| [riverline-solver](https://github.com/tyRant-yun/riverline-solver) | 真实引擎、协议、原生查询与独立数值验证 |
+| 仓库                                                               | 职责                                        |
+| ------------------------------------------------------------------ | ------------------------------------------- |
+| [poker_coach](https://github.com/tyRant-yun/poker_coach)           | 总产品、规则/数据权威、练习/复盘/研究、教学 |
+| [riverline-bot](https://github.com/tyRant-yun/riverline-bot)       | Bot策略、运行时、离线评估与适配             |
+| [riverline-solver](https://github.com/tyRant-yun/riverline-solver) | 真实引擎、协议、原生查询与独立数值验证      |
 
 产品通过[组件锁](components.lock.json)消费固定兼容快照。相关源码在对应组件仓库开发，验证后按固定提交升级产品。
 

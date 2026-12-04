@@ -1,0 +1,42 @@
+{
+  "format": "riverline-three-repo-handoff/1",
+  "date": "2026-12-04",
+  "entry": "docs/handoff-2026-12-04.md",
+  "design": "docs/task-packs/bot-vnext-equilibrium-design-2026-12-04.md",
+  "tasks": "docs/task-packs/bot-vnext-plan-2026-12-04.json",
+  "nextTask": "N01",
+  "newStrategyImplementationStarted": false,
+  "repositories": {
+    "product": {
+      "url": "git@github.com:tyRant-yun/poker_coach.git",
+      "branch": "main",
+      "designBaseline": "7091175",
+      "productComponentLock": "components.lock.json"
+    },
+    "bot": {
+      "url": "git@github.com:tyRant-yun/riverline-bot.git",
+      "branch": "main",
+      "handoffCommit": "a6e646bbd937af4cadf1d240d39578ba0bd3ae29"
+    },
+    "solver": {
+      "url": "git@github.com:tyRant-yun/riverline-solver.git",
+      "branch": "main",
+      "handoffCommit": "44c74440ed7ab680c4cc7d0e41d4fdf8070e6c51"
+    }
+  },
+  "runtimeArchive": {
+    "location": ".artifacts/handoff-20261204/runtime-assets.zip",
+    "bytes": 631657,
+    "sha256": "61a830ba0cef2998dbf3931a0022c24728e9939a1b06ee13dce7ec211bea82bf",
+    "delivery": "manual local transfer, not in Git or uploaded",
+    "containsUserHands": false,
+    "containsRawCfr": false
+  },
+  "notIncludedInGit": [
+    "virtual environments and installed dependencies",
+    "user workspace and immutable solution blobs",
+    "raw CFR source files and large generated trees",
+    "historical source packages absent on this machine"
+  ],
+  "publicationVerification": "Compare each local main with git ls-remote --heads origin main after pushing; this manifest does not claim Git contains the excluded assets."
+}

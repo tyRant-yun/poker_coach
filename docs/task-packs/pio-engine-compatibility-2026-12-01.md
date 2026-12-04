@@ -113,6 +113,14 @@
 
 下一增量针对这些已保存的普通下注/再加注与条件河牌菜单建立独立数值算例，再扩展原生重建合同。源CFR使用整手累计投入，上游ActionTree使用当前街累计金额，转换时须保留街界和每个公开路径的基准。当前profile7的固定后续尺寸无法表示全部盘点结果，一般未来树需独立模型及资源门。
 
+## 显式续街模型增量
+
+2026-12-04接续标记：本节是待实施的schema8设计，不是已实现能力；下一步服从[新版N01–N10](bot-vnext-equilibrium-design-2026-12-04.md)的N01合同及N03源仓数值门，不能跳过共享合同直接开放新profile。
+
+主Agent拥有源仓模型、CFR转换、生成数据、产品快照及提交。新模型采用独立schema8，输入包含board、pot、stack、完整ranges、limits、locks和有界nodes。节点为oop/ip/chance/terminal，记录street及相对模型根的双方累计invested；每条边有action及child索引，chance边action为空。下注动作金额使用当前街累计投入。数组中的根为0，全部节点须唯一可达，预算保持2GiB/600秒，翻牌1176/转牌1128个正组合每方。验证每个声明菜单、街界和累计账本，源原始缓存继续作为诊断读数。
+
+先冻结单组合已知私牌模型的独立逐牌发牌、终态筹码收益和逆向归纳值，再实现普通下注/加注、条件河牌菜单及原生持久化查询。独立审查仅检查数值模型、金额与发牌含义，不写共享合同和生成文件。
+
 ## 手牌与收益验收
 
 2026-12-02。原件、完整结果和来源SHA均在本地。可查询数据包位于 `.data/reference-candidates/pio-engine-compatibility-20261201/kernel-v1/hand-decoding-evidence.zip`。版本与结果指纹见[验收收据](../../research/pio_cfr/hand-cashflow-acceptance.json)。
