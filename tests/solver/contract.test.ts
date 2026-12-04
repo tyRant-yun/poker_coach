@@ -1,26 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { z } from "zod";
-import {
-  turnInputSchema,
-  turnNodeSchema,
-  turnPathSchema,
-} from "../../contracts/solver/turn.ts";
-import {
-  explicitRiverSchema,
-  nativeQuerySchema,
-  nativePageSchema,
-} from "../../contracts/solver/river-tree.ts";
+import { nativeJsonSchemas } from "../../contracts/solver/schema-registry.ts";
 import {
   realContract,
   realSchemas,
 } from "../../src/modules/analysis/real-domain.ts";
-import {
-  engineCommandSchema,
-  engineEventSchema,
-  riverInputSchema,
-} from "../../contracts/solver/engine.ts";
+import { engineCommandSchema } from "../../contracts/solver/engine.ts";
 
 test("versioned JSON schemas match TS and the golden Rust command", () => {
   assert.deepEqual(
@@ -35,17 +22,19 @@ test("versioned JSON schemas match TS and the golden Rust command", () => {
     },
     JSON.parse(readFileSync("contracts/solver/business.schema.json", "utf8")),
   );
-  for (const [name, schema] of Object.entries({
-    command: engineCommandSchema,
-    event: engineEventSchema,
-    river: riverInputSchema,
-    "river-tree": explicitRiverSchema,
-    "native-query": nativeQuerySchema,
-    "native-page": nativePageSchema,
-    turn: turnInputSchema,
-    "turn-node": turnNodeSchema,
-    "turn-path": turnPathSchema,
-  })) {
+  assert.deepEqual(
+    new Set(
+      readdirSync("contracts/solver").filter((name) =>
+        name.endsWith(".schema.json"),
+      ),
+    ),
+    new Set([
+      "business.schema.json",
+      ...Object.keys(nativeJsonSchemas).map((name) => `${name}.schema.json`),
+    ]),
+    "new checked-in contracts must be generated and checked, including wide profiles",
+  );
+  for (const [name, schema] of Object.entries(nativeJsonSchemas)) {
     assert.deepEqual(
       z.toJSONSchema(schema),
       JSON.parse(readFileSync(`contracts/solver/${name}.schema.json`, "utf8")),

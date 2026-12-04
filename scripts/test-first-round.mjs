@@ -1,66 +1,131 @@
 import { spawn } from "node:child_process";
-const args =
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { resolve, join } from "node:path";
+import { copyWorkspaceFixture } from "../tests/helpers/workspace-fixture.ts";
+import { randomUUID } from "node:crypto";
+import {
+  assertJourneyInventory,
+  journeyPlan,
+  journeyExitCode,
+} from "./e2e-plan.ts";
+
+assertJourneyInventory();
+const plan = journeyPlan(
+  process.argv.slice(2),
+  process.env.RIVERLINE_ALL_JOURNEYS === "1",
+);
+if (plan.forwarded.includes("--list")) {
+  console.log(JSON.stringify(plan, null, 2));
+  process.exit(0);
+}
+const directory = resolve(
+  `.artifacts/test-runs/e2e-${Date.now()}-${randomUUID()}`,
+);
+mkdirSync(directory, { recursive: true });
+const tiers =
   process.platform === "win32" &&
   process.versions.node.startsWith("24.") &&
   process.env.RIVERLINE_BROWSER_JIT !== "1"
     ? ["--no-sparkplug", "--no-maglev", "--no-turbofan"]
     : [];
-// Local compatibility setting, not a diagnosis of the recorded Windows fast-fail.
-let child;
-let stopped = false;
-const run = (selection) =>
-  new Promise((resolve) => {
-    child = spawn(
-      process.execPath,
-      [
-        ...args,
-        "node_modules/@playwright/test/cli.js",
-        "test",
-        "--config",
-        "playwright.first-round.config.ts",
-        ...selection,
-      ],
-      { stdio: "inherit", windowsHide: true },
-    );
-    child.on("error", (error) => {
-      console.error(error.message);
-      resolve(1);
-    });
-    child.on("exit", (code) => {
-      resolve(code ?? 1);
-    });
-  });
+let child,
+  stopped = false;
 for (const signal of ["SIGINT", "SIGTERM"])
   process.on(signal, () => {
     stopped = true;
-    child?.kill();
+    if (process.platform === "win32" && child?.pid)
+      spawn("taskkill", ["/PID", String(child.pid), "/T", "/F"], {
+        windowsHide: true,
+        stdio: "ignore",
+      }).on("error", () => child?.kill());
+    else child?.kill();
   });
-
-const selection = process.argv.slice(2);
-if (!selection.length && process.env.RIVERLINE_ALL_JOURNEYS !== "1") {
-  // A new service/data directory per journey file prevents jobs and large native
-  // artifacts from changing the next file's privacy, queue or export boundaries.
-  const files = [
-    "af",
-    "bot-review",
-    "m1",
-    "practice-table",
-    "real-solver",
-    "research-navigation",
-    "round2",
-    "sixmax-bot",
-    "whole-hand",
-    "wide-flow",
-  ];
-  let failures = 0;
-  for (const name of files) {
-    if (stopped) break;
-    console.log(`\nJourney workspace: ${name}`);
-    const code = await run([`tests/journeys/${name}.spec.ts`]);
-    if (code) failures++;
+const records = [];
+const totals = { passed: 0, failed: 0, skipped: 0, flaky: 0 };
+let failures = 0;
+for (const name of plan.files) {
+  if (stopped) break;
+  console.log(`\nJourney workspace: ${name}`);
+  const result = resolve(directory, `${name}.json`);
+  if (
+    ["wide-flow", "research-navigation"].includes(name) &&
+    process.env.RIVERLINE_H05_DIRECTORY
+  )
+    copyWorkspaceFixture(
+      join(process.env.RIVERLINE_H05_DIRECTORY, "workspace"),
+      resolve(directory, name, "data"),
+    );
+  const code = await new Promise((done) => {
+    child = spawn(
+      process.execPath,
+      [
+        ...tiers,
+        "node_modules/@playwright/test/cli.js",
+        "test",
+        "--config",
+        "playwright.config.ts",
+        `tests/journeys/${name}.spec.ts`,
+        ...plan.forwarded,
+        "--pass-with-no-tests",
+        "--reporter=list,./scripts/e2e-reporter.ts",
+      ],
+      {
+        stdio: "inherit",
+        windowsHide: true,
+        env: {
+          ...process.env,
+          RIVERLINE_E2E_JOURNEY: name,
+          RIVERLINE_E2E_DATA: resolve(directory, name, "data"),
+          RIVERLINE_E2E_OUTPUT: resolve(directory, name, "results"),
+          RIVERLINE_E2E_RESULT: result,
+        },
+      },
+    );
+    child.on("error", (e) => {
+      console.error(e.message);
+      done(1);
+    });
+    child.on("exit", (value) => done(value ?? 1));
+  });
+  let evidence;
+  try {
+    evidence = JSON.parse(readFileSync(result, "utf8"));
+  } catch {
+    evidence = {
+      status: "missing-report",
+      passed: 0,
+      failed: 0,
+      skipped: 0,
+      flaky: 0,
+      tests: [],
+    };
   }
-  console.log(
-    `\nIsolated journey files: ${files.length - failures} completed with exit 0, ${failures} failed (test-level skips reported separately)${stopped ? ", interrupted" : ""}`,
+  const bad = code !== 0 || evidence.status !== "passed";
+  if (bad) failures++;
+  for (const key of Object.keys(totals)) totals[key] += evidence[key] ?? 0;
+  records.push({ name, exitCode: code, ...evidence });
+  writeFileSync(
+    resolve(directory, "summary.json"),
+    JSON.stringify(
+      {
+        suite: plan.suite,
+        planned: plan.files,
+        stopped,
+        ...totals,
+        failedFiles: failures,
+        records,
+      },
+      null,
+      2,
+    ) + "\n",
   );
-  process.exitCode = failures || stopped ? 1 : 0;
-} else process.exitCode = await run(selection);
+}
+const found = totals.passed + totals.failed + totals.flaky;
+console.log(
+  `\nBrowser tests: ${totals.passed} passed, ${totals.failed} failed, ${totals.skipped} skipped, ${totals.flaky} flaky; ${failures} file failures. Evidence: ${directory}`,
+);
+if (!found)
+  console.error(
+    "No browser checks executed (no matches or only skips); this is not a successful gate.",
+  );
+process.exitCode = journeyExitCode(totals, failures, stopped);

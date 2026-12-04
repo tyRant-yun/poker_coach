@@ -1,10 +1,16 @@
 import { test as base } from "@playwright/test";
 export * from "@playwright/test";
+import { isolatedDataDirectory } from "../../scripts/e2e-plan";
 
 /** Real business-service cleanup between journeys; no fixtures replace rules or analyses. */
 export const test = base.extend<{ isolateJourney: void }>({
   isolateJourney: [
-    async ({ request }, use) => {
+    async ({ request, baseURL }, use, testInfo) => {
+      isolatedDataDirectory(
+        String(testInfo.config.metadata.isolatedDataDirectory ?? ""),
+      );
+      if (!baseURL || new URL(baseURL).port === "5174")
+        throw Error("Journey cleanup cannot target the daily workspace");
       const call = async (
         tool: string,
         input: Record<string, unknown> = {},

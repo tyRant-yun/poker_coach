@@ -20,7 +20,7 @@
     "runtime",
     "tests",
     "vite.config.ts",
-    "playwright.config.ts",
-    "playwright.first-round.config.ts"
+    "playwright*.ts",
+    "scripts/e2e-*.ts"
   ]
 }

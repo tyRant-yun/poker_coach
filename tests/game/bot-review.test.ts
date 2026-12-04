@@ -1,3 +1,4 @@
+import { referenceSkip } from "../helpers/reference-requirements.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, readFileSync } from "node:fs";
@@ -364,7 +365,7 @@ test(
 
 test(
   "switching Bot to standard chooses its own accepted source rather than freezing the Bot null source",
-  { timeout: 30000, skip: !process.env.RIVERLINE_REFERENCE_DIRECTORY },
+  { timeout: 30000, skip: referenceSkip("RIVERLINE_REFERENCE_DIRECTORY") },
   async (t) => {
     t.mock.timers.enable({ apis: ["setInterval"] });
     const directory = mkdtempSync(join(tmpdir(), "bot-source-switch-"));

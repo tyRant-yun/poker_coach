@@ -5,6 +5,7 @@ import type { HandView } from "../../src/modules/play/domain";
 test("HU SNG: UI carries chips for eleven hands, raises blinds, restores on mobile and starts a separate match", async ({
   page,
 }) => {
+  test.setTimeout(120000);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/play");
   await page.getByLabel("行动节奏", { exact: true }).selectOption("instant");

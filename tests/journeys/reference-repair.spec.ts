@@ -1,3 +1,4 @@
+import { huSngReferenceId } from "../../src/modules/play/seating";
 import { test, expect } from "./test";
 import { mkdirSync } from "node:fs";
 import type { HandView } from "../../src/modules/play/domain";
@@ -6,6 +7,7 @@ test("data enhanced SNG: preflop EV, fractional ranges, flop multi-size EV and e
   page,
   request,
 }) => {
+  test.setTimeout(180000);
   await page.goto("/play");
   await page.getByLabel("行动节奏", { exact: true }).selectOption("instant");
   await page.getByLabel("对局模式", { exact: true }).selectOption("sng");
@@ -20,7 +22,7 @@ test("data enhanced SNG: preflop EV, fractional ranges, flop multi-size EV and e
   const start = await (await created).json();
   expect(start.ok).toBe(true);
   let hand: HandView = start.data;
-  expect(hand.session!.botId).toBe("hu-cfr-reference/0.5");
+  expect(hand.session!.botId).toBe(huSngReferenceId);
   for (let n = 0; !hand.complete && n < 100; n++) {
     const a =
       hand.legal.find((a) => a.kind === "check") ??

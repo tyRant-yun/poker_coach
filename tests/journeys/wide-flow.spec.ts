@@ -1,3 +1,4 @@
+import { referenceSkip } from "../helpers/reference-requirements";
 import { test, expect } from "./test";
 import { readFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -7,7 +8,8 @@ test("H05 actual full-range report opens the same three-street solution, survive
   request,
 }) => {
   const directory = process.env.RIVERLINE_H05_DIRECTORY;
-  test.skip(!directory, "requires a completed actual full-range H05 receipt");
+  const missingReference = referenceSkip("RIVERLINE_H05_DIRECTORY");
+  test.skip(!!missingReference, missingReference || undefined);
   test.setTimeout(240000);
   const receipt = JSON.parse(
     readFileSync(join(directory!, "auto-review-acceptance.json"), "utf8"),

@@ -1,3 +1,4 @@
+import { referenceSkip } from "../helpers/reference-requirements";
 import { test, expect, type APIRequestContext, type Page } from "./test";
 import { readFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -44,10 +45,8 @@ for (const width of [1440, 390]) {
     context,
   }) => {
     const fixtureRoot = process.env.RIVERLINE_H05_DIRECTORY;
-    test.skip(
-      !fixtureRoot,
-      "requires an existing completed native H05 fixture",
-    );
+    const missingReference = referenceSkip("RIVERLINE_H05_DIRECTORY");
+    test.skip(!!missingReference, missingReference || undefined);
     test.setTimeout(240000);
     const fixture = JSON.parse(
       readFileSync(join(fixtureRoot!, "auto-review-acceptance.json"), "utf8"),

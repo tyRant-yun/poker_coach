@@ -108,10 +108,31 @@ test(
           ...Object.keys(gameTools),
         ]),
       );
-      const capabilities = await call<{ capabilities: unknown[] }>(
-        "solver_capabilities",
+      const capabilities = await call<{
+        dataKind: string;
+        capabilities: { id: string; status: string; realEngine: string }[];
+      }>("solver_capabilities");
+      assert.equal(capabilities.dataKind, "synthetic");
+      const byId = new Map(capabilities.capabilities.map((c) => [c.id, c]));
+      assert.equal(
+        byId.size,
+        capabilities.capabilities.length,
+        "capability identifiers must be unique",
       );
-      assert.equal(capabilities.capabilities.length, 5);
+      for (const id of [
+        "HU-preflop",
+        "HU-postflop",
+        "6max-preflop",
+        "6max-headsup-postflop",
+      ]) {
+        assert.equal(byId.get(id)?.status, "authored-fixtures");
+        assert.equal(
+          byId.get(id)?.realEngine,
+          "not-integrated",
+          "legacy fixtures must not claim numerical Solver coverage",
+        );
+      }
+      assert.equal(byId.get("multiway-postflop")?.status, "configuration-only");
       const situation = await call<Situation>("situation_create", {
         preset: "H-SRP",
         nodeId: "f-oop",

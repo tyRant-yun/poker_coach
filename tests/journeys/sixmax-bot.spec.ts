@@ -1,3 +1,4 @@
+import { huSngReferenceId } from "../../src/modules/play/seating";
 import { test, expect, type APIRequestContext } from "./test";
 import { mkdirSync } from "node:fs";
 import type { HandView } from "../../src/modules/play/domain";
@@ -133,7 +134,7 @@ test("sixmax candidate plays through the desktop/mobile UI, persists and switche
         fullPage: true,
       });
       await page.getByLabel("桌型", { exact: true }).selectOption("2");
-      await expect(opponent).toHaveValue("hu-cfr-reference/0.5");
+      await expect(opponent).toHaveValue(huSngReferenceId);
       await expect(
         opponent.locator('option[value="sixmax-reference/0.2"]'),
       ).toHaveCount(0);

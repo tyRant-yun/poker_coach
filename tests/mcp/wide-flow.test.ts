@@ -1,3 +1,7 @@
+import { copyWorkspaceFixture } from "../helpers/workspace-fixture.ts";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { referenceSkip } from "../helpers/reference-requirements.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -9,7 +13,7 @@ import { startRuntime } from "../../runtime/server.ts";
 
 test(
   "H05 MCP reads the actual 808MB native by bounded page, preserves same-solution chance paths and immutable report source",
-  { timeout: 60000, skip: !process.env.RIVERLINE_H05_DIRECTORY },
+  { timeout: 60000, skip: referenceSkip("RIVERLINE_H05_DIRECTORY") },
   async () => {
     const directory = resolve(process.env.RIVERLINE_H05_DIRECTORY!);
     const evidence = JSON.parse(
@@ -18,9 +22,11 @@ test(
     const native = JSON.parse(
       readFileSync(join(directory, "receipt.json"), "utf8"),
     );
+    const isolated = mkdtempSync(join(tmpdir(), "riverline-h05-read-"));
+    copyWorkspaceFixture(join(directory, "workspace"), isolated);
     const runtime = startRuntime({
       port: 0,
-      directory: join(directory, "workspace"),
+      directory: isolated,
       workspaceId: "local",
     });
     await once(runtime.server, "listening");
@@ -101,6 +107,8 @@ test(
         runtime.server.close(() => resolve()),
       );
       runtime.service.close();
+      assert(isolated.startsWith(join(tmpdir(), "riverline-h05-read-")));
+      rmSync(isolated, { recursive: true, force: true });
     }
   },
 );

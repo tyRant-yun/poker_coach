@@ -1,3 +1,4 @@
+import { referenceSkip } from "../helpers/reference-requirements.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -160,7 +161,7 @@ test("full-combo strategy import has a bounded dedicated transport and keeps ord
 const referenceDirectory = process.env.RIVERLINE_REFERENCE_DIRECTORY;
 test(
   "actual four-depth public Solver packs import via MCP, score exact original decisions and survive a runtime restart",
-  { skip: !referenceDirectory, timeout: 60000 },
+  { skip: referenceSkip("RIVERLINE_REFERENCE_DIRECTORY"), timeout: 60000 },
   async () => {
     const directory = mkdtempSync(join(tmpdir(), "actual-reference-"));
     let c = await connection(directory);

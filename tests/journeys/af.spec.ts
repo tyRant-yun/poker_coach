@@ -1,3 +1,4 @@
+import { referenceSkip } from "../helpers/reference-requirements";
 import { cancelAutoReports } from "../helpers/cancel-auto-reports";
 import { test, expect, type APIRequestContext } from "./test";
 import { mkdirSync } from "node:fs";
@@ -47,10 +48,8 @@ test("AF FJ04: actual full public Solver packs import and remain graded referenc
   request,
 }) => {
   const directory = process.env.RIVERLINE_REFERENCE_DIRECTORY;
-  test.skip(
-    !directory,
-    "Set RIVERLINE_REFERENCE_DIRECTORY to verified local Solver packs",
-  );
+  const missingReference = referenceSkip("RIVERLINE_REFERENCE_DIRECTORY");
+  test.skip(!!missingReference, missingReference || undefined);
   test.setTimeout(60000);
   const call = async (tool: string, input: Record<string, unknown> = {}) => {
     const session = await (await request.get("/api/analysis/session")).json();

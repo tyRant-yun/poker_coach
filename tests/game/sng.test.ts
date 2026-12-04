@@ -1,3 +1,8 @@
+import { referenceIdentity } from "../../runtime/bots/hu-reference-package.ts";
+import {
+  huSngReferenceId,
+  huLegacySngReferenceId,
+} from "../../src/modules/play/seating.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -67,7 +72,7 @@ test(
         players: 2,
         mode: "sng",
         positionMode: "fixed",
-        botId: "hu-cfr-reference/0.5",
+        botId: huSngReferenceId,
       });
       const session = hand.session!.sessionId,
         hero = hand.hero;
@@ -99,7 +104,7 @@ test(
         assert(
           hand.botDecisions!.every(
             (d) =>
-              d.executed === "hu-cfr-reference/0.5" &&
+              d.executed === huSngReferenceId &&
               (!d.fallback ||
                 [
                   "unsupported-depth",
@@ -298,6 +303,76 @@ test(
       rules.close();
       service.close();
       rmSync(directory, { recursive: true, force: true });
+    }
+  },
+);
+
+test(
+  "legacy 0.4 SNG backup keeps its exact provider and carried match on restore/next, without silent upgrade",
+  { timeout: 30000 },
+  async () => {
+    const original = mkdtempSync(join(tmpdir(), "riverline-old-sng-source-")),
+      restored = mkdtempSync(join(tmpdir(), "riverline-old-sng-restored-"));
+    const a = new AnalysisService(new DiskStore(original)),
+      b = new AnalysisService(new DiskStore(restored));
+    async function call<T>(
+      service: AnalysisService,
+      tool: string,
+      input: Record<string, unknown> = {},
+    ): Promise<T> {
+      const r = await service.executeAsync(tool, {
+        workspaceId: "local",
+        requestId: crypto.randomUUID(),
+        expectedRevision: service.state.revision,
+        ...input,
+      });
+      assert(r.ok, JSON.stringify(r));
+      return r.data as T;
+    }
+    try {
+      let hand = await call<HandView>(a, "game_create", {
+        players: 2,
+        mode: "sng",
+        botId: huSngReferenceId,
+      });
+      hand = await call(a, "game_act", {
+        handId: hand.id,
+        handRevision: hand.revision,
+        kind: "fold",
+      });
+      assert(hand.complete);
+      const backup = await call<any>(a, "game_export");
+      const historical = backup.payload.hands[0];
+      assert.equal(
+        historical.botDecisions?.length ?? 0,
+        0,
+        "legacy-shaped protocol fixture must not forge an actual Bot execution record",
+      );
+      historical.seating.botId = huLegacySngReferenceId;
+      historical.seating.reference = referenceIdentity(
+        "old-limp",
+        huLegacySngReferenceId,
+      );
+      backup.checksum = hash(backup.payload);
+      await call(b, "game_import", { backup });
+      const imported = await call<HandView>(b, "game_get", { handId: hand.id });
+      assert.equal(imported.session!.botId, huLegacySngReferenceId);
+      const next = await call<HandView>(b, "game_next", { handId: hand.id });
+      assert.equal(next.session!.botId, huLegacySngReferenceId);
+      assert.equal(next.session!.sessionId, imported.session!.sessionId);
+      assert.equal(next.session!.handIndex, 2);
+      assert.deepEqual(next.sng!.startingStacks, imported.stacks);
+      assert.deepEqual(next.sng!.priorWins, imported.sng!.wins);
+      assert(next.botDecisions!.length > 0);
+      assert(
+        next.botDecisions!.every((d) => d.executed === huLegacySngReferenceId),
+      );
+      assert.equal(next.stacks.reduce((n, v) => n + v, 0) + next.pot, 20000);
+    } finally {
+      a.close();
+      b.close();
+      for (const directory of [original, restored])
+        rmSync(directory, { recursive: true, force: true });
     }
   },
 );

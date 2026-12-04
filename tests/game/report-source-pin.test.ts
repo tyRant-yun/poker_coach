@@ -1,3 +1,4 @@
+import { referenceSkip } from "../helpers/reference-requirements.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, mkdtempSync, rmSync } from "node:fs";
@@ -11,7 +12,7 @@ import type { ReviewReport } from "../../src/modules/play/review.ts";
 
 test(
   "H05 queued reports pin source immediately; queue-full retries preserve old versions and replacement of a queued report keeps its slot",
-  { timeout: 30000, skip: !process.env.RIVERLINE_REFERENCE_DIRECTORY },
+  { timeout: 30000, skip: referenceSkip("RIVERLINE_REFERENCE_DIRECTORY") },
   async (t) => {
     t.mock.timers.enable({ apis: ["setInterval"] });
     const directory = mkdtempSync(join(tmpdir(), "report-source-pin-"));

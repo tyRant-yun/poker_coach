@@ -1,3 +1,4 @@
+import { referenceSkip } from "../helpers/reference-requirements.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -21,7 +22,7 @@ import type { GameAction, HandView } from "../../src/modules/play/domain.ts";
 
 test(
   "H05 actual four-depth limp/open/3bet/4bet histories retain source ranges and declare rare or all-in limits before native preflight",
-  { timeout: 60000, skip: !process.env.RIVERLINE_REFERENCE_DIRECTORY },
+  { timeout: 60000, skip: referenceSkip("RIVERLINE_REFERENCE_DIRECTORY") },
   async () => {
     const evidence: any[] = [];
     const rules = new Rules();

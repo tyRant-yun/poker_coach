@@ -52,7 +52,7 @@ npm run components:check
 
 ## 开发、数据与备份
 
-`npm run dev`使用Vite5173＋Node5174；日常体验推荐构建后同端口模式。常用检查见[验证](validation.md)。
+`npm run dev`使用Vite5173＋Node5174；日常体验推荐构建后同端口模式。常用检查见[验证](validation.md)。`npm run e2e`只运行隔离的当前浏览器门，完整保留功能使用`npm run e2e:all`；测试不再复用日常5174工作区。
 
 默认业务目录为 `.data/riverline-s1/local`，可用 `RIVERLINE_DATA`、`RIVERLINE_WORKSPACE`、`RIVERLINE_PORT` 选择隔离目录/工作区/端口。手牌与自动报告在 `hands.sqlite`，策略在 `strategies.sqlite`，研究使用业务journal与原生制品仓；旧教学/示例数据还使用浏览器IndexedDB。
 
