@@ -67,7 +67,7 @@ test(
         players: 2,
         mode: "sng",
         positionMode: "fixed",
-        botId: "hu-cfr-reference/0.4",
+        botId: "hu-cfr-reference/0.5",
       });
       const session = hand.session!.sessionId,
         hero = hand.hero;
@@ -99,7 +99,7 @@ test(
         assert(
           hand.botDecisions!.every(
             (d) =>
-              d.executed === "hu-cfr-reference/0.4" &&
+              d.executed === "hu-cfr-reference/0.5" &&
               (!d.fallback ||
                 [
                   "unsupported-depth",

@@ -7,7 +7,7 @@ import { profileNames, rangeNotice, referenceRanges } from "./review";
 import type { ReviewReport, RangeProfile, ReviewTarget } from "./review";
 import s from "./AutoReviewPanel.module.css";
 import { handClasses } from "../study/domain";
-import { decisionAdvice, reportSummary } from "./feedback";
+import { decisionAdvice, reportSummary, policyModelWarning } from "./feedback";
 import { StrategyLibrary } from "./StrategyLibrary";
 import { ReviewActionChart } from "./ReviewActionChart";
 import { BotRangeDetails } from "./BotRangeDetails";
@@ -267,7 +267,7 @@ export function AutoReviewPanel({
         </span>
         {!!summary?.estimated && (
           <span>
-            模型已估计 · 差异未确定<strong>{summary.estimated}</strong>
+            模型已估计 · 未作确定评分<strong>{summary.estimated}</strong>
           </span>
         )}
       </div>
@@ -287,13 +287,17 @@ export function AutoReviewPanel({
                 {streetNames[n.street]} · {n.sequence + 1}
                 {n.marked ? " · 疑问" : ""}
               </small>
-              {n.gapBb === undefined ? (
+              {n.gapBb === undefined || policyModelWarning(n) ? (
                 <span>
                   {["queued", "running"].includes(n.status)
                     ? "待分析"
-                    : n.estimate
-                      ? "已估计 · 差异未确定"
-                      : "未评价"}
+                    : policyModelWarning(n)
+                      ? "已估计 · 策略有缺陷"
+                      : n.estimate?.responseWarning
+                        ? "已估计 · 回应样本不足"
+                        : n.estimate
+                          ? "已估计 · 差异未确定"
+                          : "未评价"}
                 </span>
               ) : (
                 <>
@@ -686,14 +690,16 @@ export function AutoReviewPanel({
               }
             />
           )}
-          {node.gapBb !== undefined && (
-            <p className={s.gap}>
-              假设内 EV 差 <strong>{node.gapBb.toFixed(3)} bb</strong> ·{" "}
-              {node.gapBb < 0.01
-                ? "数值差异很小，不据低频判错。"
-                : `该假设下可优先比较「${actionName(node.actions!.reduce((a, b) => (a.evBb > b.evBb ? a : b)).action, hand.sng?.bigBlind ?? 100)}」，再检查范围变化是否影响结论。`}
-            </p>
-          )}
+          {node.gapBb !== undefined &&
+            !policyModelWarning(node) &&
+            !node.estimate?.responseWarning && (
+              <p className={s.gap}>
+                假设内 EV 差 <strong>{node.gapBb.toFixed(3)} bb</strong> ·{" "}
+                {node.gapBb < 0.01
+                  ? "数值差异很小，不据低频判错。"
+                  : `该假设下可优先比较「${actionName(node.actions!.reduce((a, b) => (a.evBb > b.evBb ? a : b)).action, hand.sng?.bigBlind ?? 100)}」，再检查范围变化是否影响结论。`}
+              </p>
+            )}
           {advice && (
             <div className={s.advice} aria-label="本决定建议">
               <strong>

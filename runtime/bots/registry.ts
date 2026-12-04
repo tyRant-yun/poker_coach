@@ -9,6 +9,7 @@ import { hash } from "../store.ts";
 import {
   huReferenceId,
   huSngReferenceId,
+  huLegacySngReferenceId,
   isReferenceBot,
   type ReferenceIdentity,
 } from "../../src/modules/play/seating.ts";
@@ -94,9 +95,21 @@ export function botCatalog() {
       scenarios: referenceCatalog(),
     },
     {
+      id: huLegacySngReferenceId,
+      name: "HU 数据增强 Bot 0.4 · 历史版本",
+      version: "0.4.0",
+      tableSizes: [2],
+      available:
+        existsSync(python()) &&
+        referenceCatalog(huLegacySngReferenceId).some((s) => s.available),
+      status: "experimental",
+      description: "历史版本保留；存在部分翻前全下应对缺陷，新场次请用0.5",
+      scenarios: referenceCatalog(huLegacySngReferenceId),
+    },
+    {
       id: huSngReferenceId,
       name: "HU 数据增强 Bot",
-      version: "0.4.0",
+      version: "0.5.0",
       tableSizes: [2],
       available:
         existsSync(python()) &&
@@ -125,6 +138,7 @@ export class HuWorker {
       | "hu-v2.2.2-experimental"
       | typeof sixmaxId
       | typeof huReferenceId
+      | typeof huLegacySngReferenceId
       | typeof huSngReferenceId = "hu-v2.2.2-experimental",
     private reference?: ReferenceIdentity,
   ) {}
@@ -354,6 +368,7 @@ export class BotRegistry {
           sixmaxId,
           huReferenceId,
           huSngReferenceId,
+          huLegacySngReferenceId,
         ].includes(id)
       )
         throw Error("不支持的Bot桌型或深度");

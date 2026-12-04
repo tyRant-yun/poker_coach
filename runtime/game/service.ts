@@ -2,6 +2,7 @@ import {
   botSupportsTable,
   huReferenceId,
   huSngReferenceId,
+  huLegacySngReferenceId,
   isReferenceBot,
 } from "../../src/modules/play/seating.ts";
 import { referenceIdentity } from "../bots/hu-reference-package.ts";
@@ -741,7 +742,10 @@ export class GameService {
         demand(
           !sngMode ||
             ["baseline-heuristic/1", huSngReferenceId].includes(selectedBot) ||
-            (name === "game_next" && selectedBot === "hu-v2.2.2-experimental"),
+            (name === "game_next" &&
+              ["hu-v2.2.2-experimental", huLegacySngReferenceId].includes(
+                selectedBot,
+              )),
           "新SNG使用已修复有效筹码的HU数据增强Bot或基础对手；旧版本仅保留历史会话",
         );
         if (sngMode && previousHand)
@@ -1205,6 +1209,7 @@ export class GameService {
                   "baseline-heuristic/1",
                   "hu-v2.2.2-experimental",
                   huSngReferenceId,
+                  huLegacySngReferenceId,
                 ].includes(hand.seating.botId),
               "SNG备份模式或对手无效",
             );

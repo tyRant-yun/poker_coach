@@ -4,6 +4,7 @@ import { hash } from "../store.ts";
 import {
   huReferenceId,
   huSngReferenceId,
+  huLegacySngReferenceId,
   referenceScenarioNames,
   type ReferenceIdentity,
 } from "../../src/modules/play/seating.ts";
@@ -31,24 +32,41 @@ const releases = {
       "64da6e054b9c4e29e2085e938b97749a52720691e0122711d2f28b2894112098",
   },
 } as const;
-const sngDigests = {
+const legacySngDigests = {
   "old-limp":
     "d61f7e907004e22ea63185611c017c75f384c172d0aeac883846d12e7437db93",
   "new-no-rake":
     "e3261603010a26546b28f4d5be1f0d42ffe873f65cb6fe09eb7b9f8b2b86525d",
 } as const;
+const priceDigests: Record<keyof typeof releases, string> = {
+  "old-limp":
+    "fba177c65fe58f4c1353e8b8f9461e075975e53ea5ed2efec6f37b02734920bd",
+  "new-no-rake":
+    "abe04bef9915e2907a15fb9ce7d615e62dfef5c3e0ca037162e5df3b3857a644",
+};
+const priceSourceCommit = "154a1c1b61f6600ce23fd307622865841be9d6c2";
 export const sngReferenceAdapter = resolve(
   "engines/bot-hu-sng/hu_cfr_effective",
 );
 export const referenceProvider = (identity: ReferenceIdentity) =>
-  identity.manifestSha256 === sngDigests[identity.scenarioId]
+  identity.manifestSha256 === priceDigests[identity.scenarioId]
     ? huSngReferenceId
-    : huReferenceId;
+    : identity.manifestSha256 === legacySngDigests[identity.scenarioId]
+      ? huLegacySngReferenceId
+      : huReferenceId;
+const digestFor = (scenario: keyof typeof releases, provider: string) =>
+  provider === huSngReferenceId
+    ? priceDigests[scenario]
+    : provider === huLegacySngReferenceId
+      ? legacySngDigests[scenario]
+      : releases[scenario].manifestSha256;
 export const referenceWorkerPath = (identity: ReferenceIdentity) =>
   join(
     referenceProvider(identity) === huSngReferenceId
-      ? sngReferenceAdapter
-      : referenceAdapter,
+      ? resolve("engines/bot-hu-price/hu_cfr_price")
+      : referenceProvider(identity) === huLegacySngReferenceId
+        ? sngReferenceAdapter
+        : referenceAdapter,
     "worker.py",
   );
 
@@ -56,9 +74,7 @@ export function validateReferenceIdentity(identity: ReferenceIdentity) {
   const fixed = {
     scenarioId: identity.scenarioId,
     ...releases[identity.scenarioId],
-    ...(referenceProvider(identity) === huSngReferenceId
-      ? { manifestSha256: sngDigests[identity.scenarioId] }
-      : {}),
+    manifestSha256: digestFor(identity.scenarioId, referenceProvider(identity)),
   };
   if (!releases[identity.scenarioId] || hash(identity) !== hash(fixed))
     throw Error("参考场景固定身份不符");
@@ -68,9 +84,12 @@ export function verifyReferencePackage(identity: ReferenceIdentity) {
   const fixed = validateReferenceIdentity(identity);
   const directory = resolve(
     referenceProvider(identity) === huSngReferenceId
-      ? (process.env.RIVERLINE_HU_SNG_REFERENCE_DIRECTORY ??
+      ? (process.env.RIVERLINE_HU_PRICE_REFERENCE_DIRECTORY ??
+          ".data/reference-candidates/hu-price-bot-v05-20261203")
+      : referenceProvider(identity) === huLegacySngReferenceId
+        ? (process.env.RIVERLINE_HU_SNG_REFERENCE_DIRECTORY ??
           ".data/reference-candidates/hu-effective-bot-v04-20261203")
-      : (process.env.RIVERLINE_HU_REFERENCE_DIRECTORY ??
+        : (process.env.RIVERLINE_HU_REFERENCE_DIRECTORY ??
           ".data/reference-candidates/hu-experience-bot-20261202/packages-b1-final"),
     identity.scenarioId,
   );
@@ -83,8 +102,10 @@ export function verifyReferencePackage(identity: ReferenceIdentity) {
     m.testOnly !== false ||
     m.sourceCommit !==
       (referenceProvider(identity) === huSngReferenceId
-        ? "ec8ed0de50dd759b45ac35887b35167ce6f6a232"
-        : "4f70442b31c416b618a4b37a223524f46be532b8") ||
+        ? priceSourceCommit
+        : referenceProvider(identity) === huLegacySngReferenceId
+          ? "ec8ed0de50dd759b45ac35887b35167ce6f6a232"
+          : "4f70442b31c416b618a4b37a223524f46be532b8") ||
     m.blueprint.id !== identity.scenarioId ||
     m.blueprint.sha256 !== fixed.blueprintSha256 ||
     m.blueprint.treeHash !== fixed.treeHash ||
@@ -137,9 +158,7 @@ export function referenceIdentity(
   const identity = {
     scenarioId,
     ...releases[scenarioId],
-    ...(provider === huSngReferenceId
-      ? { manifestSha256: sngDigests[scenarioId] }
-      : {}),
+    manifestSha256: digestFor(scenarioId, provider),
   };
   verifyReferencePackage(identity);
   return identity;

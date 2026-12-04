@@ -53,6 +53,7 @@ export type ReviewNode = {
     sourceHash: string;
     gapLowBb: number;
     gapHighBb: number;
+    responseWarning?: string;
   };
   sourceTableContext?: import("./heads-up-context").HeadsUpTableContext;
   postflopModel?: "current-street-with-checkdown";
@@ -98,6 +99,15 @@ export type ReviewNode = {
     evBb: number;
     frequency: number;
     standardErrorBb?: number;
+    boundary?: "all-in" | "effective-all-in";
+    opponentResponses?: {
+      fold: number;
+      call: number;
+      check: number;
+      raise: number;
+      none: number;
+      samples: number;
+    };
   }[];
   chosenIndex?: number;
   gapBb?: number;

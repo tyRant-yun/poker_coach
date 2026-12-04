@@ -20,7 +20,7 @@ test("data enhanced SNG: preflop EV, fractional ranges, flop multi-size EV and e
   const start = await (await created).json();
   expect(start.ok).toBe(true);
   let hand: HandView = start.data;
-  expect(hand.session!.botId).toBe("hu-cfr-reference/0.4");
+  expect(hand.session!.botId).toBe("hu-cfr-reference/0.5");
   for (let n = 0; !hand.complete && n < 100; n++) {
     const a =
       hand.legal.find((a) => a.kind === "check") ??

@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import type { ReviewNode } from "./review";
 import s from "./ReviewActionChart.module.css";
 import { actionLabel } from "../analysis/action-label";
+import { policyModelWarning } from "./feedback";
 
 function actionName(action: string) {
   const amount = /^(bet|raise|all-in|allin)\((\d+)\)$/i.exec(action);
@@ -71,6 +72,12 @@ export function ReviewActionChart({ node }: { node: ReviewNode }) {
           {node.estimate.gapHighBb.toFixed(3)} bb。区间含0时不判确定错误。
         </p>
       )}
+      {policyModelWarning(node) && (
+        <p role="note">{policyModelWarning(node)}</p>
+      )}
+      {node.estimate?.responseWarning && (
+        <p role="note">{node.estimate.responseWarning}</p>
+      )}
       <div className={s.heading}>
         <h4>行动比较</h4>
         <fieldset className={s.switch}>
@@ -102,6 +109,8 @@ export function ReviewActionChart({ node }: { node: ReviewNode }) {
         bb；切换「行动EV」可看真实正负值。{frequencyLabel}
         是该模型采用此行动的比例，并非对手频率或胜率。
         尺度同时标注底池比例和精确金额；加注比例按跟注后底池计算，受最小加注与有效筹码限制。
+        {node.estimate &&
+          "固定策略频率描述既有策略；EV是各候选对固定Bot的模拟收益，二者不等同。全下只作为有效筹码边界对照，不代表默认推荐。"}
       </p>
       {!ready && (
         <p className={s.notice} role="note">
@@ -153,7 +162,10 @@ export function ReviewActionChart({ node }: { node: ReviewNode }) {
                 (node.actionAmountOffset !== undefined
                   ? node.actionAmountOffset / (node.bigBlind ?? 100)
                   : undefined);
-              const name =
+              const labelledAction = action.boundary
+                ? action.action.replace(/^Raise/i, "AllIn")
+                : action.action;
+              const name = (
                 node.street === 0 &&
                 /^call$/i.test(action.action) &&
                 node.limpAvailable
@@ -161,13 +173,19 @@ export function ReviewActionChart({ node }: { node: ReviewNode }) {
                   : node.street === 0 && /^check$/i.test(action.action)
                     ? "过牌（check）"
                     : own === undefined
-                      ? actionName(action.action)
-                      : actionLabel(action.action, {
+                      ? actionName(labelledAction)
+                      : actionLabel(labelledAction, {
                           bigBlind: node.bigBlind,
                           potBb: node.potBb,
                           investedBb: [own, own + node.callBb],
                           actor: 0,
-                        });
+                        })
+              ).replace(
+                "全下至",
+                action.boundary === "effective-all-in"
+                  ? "有效全下至"
+                  : "全下至",
+              );
               return (
                 <li
                   key={`${index}-${action.action}`}
@@ -176,6 +194,19 @@ export function ReviewActionChart({ node }: { node: ReviewNode }) {
                   <div className={s.action}>
                     <strong>{name}</strong>
                     {chosen && <span className={s.badge}>实际选择</span>}
+                    {action.boundary && <small>有效筹码边界对照</small>}
+                    {action.opponentResponses &&
+                      action.opponentResponses.none <
+                        action.opponentResponses.samples && (
+                        <small>
+                          模拟对手首次回应：弃牌 {action.opponentResponses.fold}
+                          /{action.opponentResponses.samples} · 跟注{" "}
+                          {action.opponentResponses.call}/
+                          {action.opponentResponses.samples} · 加注{" "}
+                          {action.opponentResponses.raise}/
+                          {action.opponentResponses.samples}
+                        </small>
+                      )}
                   </div>
                   <div className={s.ev}>
                     <div className={s.values}>

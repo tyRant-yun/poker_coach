@@ -25,6 +25,7 @@ import {
 import { usesTurnPath } from "../../src/modules/analysis/real-domain.ts";
 import { evaluatePreflopActions } from "./preflop-rollout.ts";
 import { preflopRangeFlow } from "./preflop-flow.ts";
+import { policyModelWarning } from "../../src/modules/play/feedback.ts";
 import { queryReference } from "../bots/reference-query.ts";
 import { isReferenceBot } from "../../src/modules/play/seating.ts";
 import type {
@@ -979,11 +980,24 @@ export class AutoReviewService {
         gapLowBb: estimate.pairedGap.lowBb,
         gapHighBb: estimate.pairedGap.highBb,
       };
+      const bestEstimate = node.actions.reduce((a, b) =>
+        a.evBb > b.evBb ? a : b,
+      );
+      if (
+        bestEstimate.boundary &&
+        bestEstimate.opponentResponses?.fold === estimate.samples
+      )
+        node.estimate.responseWarning =
+          "本批全下样本中对手全部弃牌，尚未采到跟注或再加注；零样本标准误不证明全下无风险，不据此判定确定损失。";
       node.quality = "model-estimate";
-      if (estimate.pairedGap.lowBb > 0)
+      if (
+        estimate.pairedGap.lowBb > 0 &&
+        !policyModelWarning(node) &&
+        !node.estimate.responseWarning
+      )
         node.gapBb = estimate.pairedGap.estimateBb;
       node.status = "completed";
-      node.reason = `按固定Bot策略和动作条件范围，重新抽取未知手牌/未来牌，使用${estimate.samples}组共同样本完整结算。当前BB下的模型EV估计；后续Hero也按同Bot策略，不是完整GTO。候选最佳与原行动差值区间[${estimate.pairedGap.lowBb.toFixed(3)}, ${estimate.pairedGap.highBb.toFixed(3)}] bb，区间含0不判确定错误。${context.provider === "hu-cfr-reference/0.4" ? "频率来自固定策略的精确查询。" : "频率是该策略样本中的选择比例。"}`;
+      node.reason = `按固定Bot策略和动作条件范围，重新抽取未知手牌/未来牌，使用${estimate.samples}组共同样本完整结算。当前BB下的模型EV估计；后续Hero也按同Bot策略，不是完整GTO。候选最佳与原行动差值区间[${estimate.pairedGap.lowBb.toFixed(3)}, ${estimate.pairedGap.highBb.toFixed(3)}] bb，区间含0不判确定错误。${["hu-cfr-reference/0.4", "hu-cfr-reference/0.5"].includes(context.provider) ? "频率来自固定策略的精确查询。" : "频率是该策略样本中的选择比例。"}`;
       return;
     }
     const config = botPostflopConfiguration(input, weights);
@@ -1252,7 +1266,9 @@ export class AutoReviewService {
         if (
           !report.preflopFlow &&
           inputs.length &&
-          inputs[0].snapshot.session?.botId === "hu-cfr-reference/0.4"
+          ["hu-cfr-reference/0.4", "hu-cfr-reference/0.5"].includes(
+            inputs[0].snapshot.session?.botId ?? "",
+          )
         ) {
           try {
             const context = await this.game.reviewPreflopContext(

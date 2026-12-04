@@ -1,4 +1,5 @@
 import type { ReviewNode, ReviewReport } from "./review";
+import { actionLabel } from "../analysis/action-label";
 
 export type EvaluationCoverage = {
   source: "declared-reference" | "assumed-range" | "bot-policy";
@@ -8,14 +9,24 @@ export type EvaluationCoverage = {
   evidence: string[];
 };
 
+export function policyModelWarning(node: ReviewNode) {
+  return node.estimate && node.botRange?.provider === "hu-cfr-reference/0.4"
+    ? "旧Bot 0.4在部分翻前全下节点会错误弃掉强牌；这些模型EV反映该策略缺陷，暂不据此判定你的确定损失。新场次请使用修复后的Bot。"
+    : undefined;
+}
+
 export function reportSummary(report: ReviewReport) {
-  const evaluated = report.nodes.filter((n) => Number.isFinite(n.gapBb));
+  const evaluated = report.nodes.filter(
+    (n) => Number.isFinite(n.gapBb) && !policyModelWarning(n),
+  );
   return {
     total: report.nodes.length,
     evaluated: evaluated.length,
     estimated: report.nodes.filter(
       (n) =>
-        n.estimate && n.status === "completed" && !Number.isFinite(n.gapBb),
+        n.estimate &&
+        n.status === "completed" &&
+        (!Number.isFinite(n.gapBb) || !!policyModelWarning(n)),
     ).length,
     pending: report.nodes.filter((n) =>
       ["queued", "running"].includes(n.status),
@@ -37,12 +48,40 @@ export function reportSummary(report: ReviewReport) {
 }
 
 export function decisionAdvice(node: ReviewNode) {
+  const warning = policyModelWarning(node);
+  if (warning)
+    return {
+      title: "旧Bot策略存在已知缺陷，暂不据此判错",
+      detail: warning,
+      evidence: [node.estimate!.sourceHash],
+    };
+  if (node.estimate?.responseWarning)
+    return {
+      title: "全下回应样本不足，暂不作确定评分",
+      detail: node.estimate.responseWarning,
+      evidence: [node.estimate.sourceHash],
+    };
   if (node.estimate && node.actions?.length) {
     const best = node.actions.reduce((a, b) => (a.evBb > b.evBb ? a : b));
+    const bestName = actionLabel(
+      best.boundary ? best.action.replace(/^Raise/, "AllIn") : best.action,
+      {
+        bigBlind: node.bigBlind,
+        potBb: node.potBb,
+        investedBb: [
+          node.heroInvestedBb ?? 0,
+          (node.heroInvestedBb ?? 0) + node.callBb,
+        ],
+        actor: 0,
+      },
+    ).replace(
+      "全下至",
+      best.boundary === "effective-all-in" ? "有效全下至" : "全下至",
+    );
     return {
       title:
         node.estimate.gapLowBb > 0
-          ? `优先比较 ${best.action}`
+          ? `优先比较 ${bestName}`
           : "候选动作的模型价值接近或尚不能区分",
       detail: node.reason,
       evidence: [node.estimate.sourceHash, `samples:${node.estimate.samples}`],

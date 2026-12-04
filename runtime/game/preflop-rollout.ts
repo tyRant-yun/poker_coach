@@ -7,7 +7,7 @@ import { BotRegistry } from "../bots/registry.ts";
 import { Rules } from "./rules.ts";
 
 const MODEL =
-  "pokerkit-0.7.8-policy-rollout/1;finite-menu;decision-chipEV;paired-common-samples;empirical-policy-frequency;normal-95%-CI";
+  "pokerkit-0.7.8-policy-rollout/2;finite-menu;context-sized-menu;effective-stack-boundary;decision-chipEV;paired-common-samples;empirical-policy-frequency;normal-95%-CI";
 const CARDS = [..."23456789TJQKA"].flatMap((r) =>
   [..."cdhs"].map((s) => r + s),
 );
@@ -35,6 +35,31 @@ function standardError(values: number[]) {
       (values.length - 1) /
       values.length,
   );
+}
+
+/** Public raise-to amounts. Facing a raise requires pot-relative reraises, not opening sizes. */
+export function preflopCandidateAmounts(input: ReviewInput) {
+  const s = input.snapshot,
+    raise = s.legal.find((a) => a.kind === "raise");
+  if (!raise) return [];
+  const other = 1 - s.hero;
+  const effectiveMax = Math.min(raise.max!, s.stacks[other] + s.bets[other]);
+  const call = s.legal.find((a) => a.kind === "call")?.amount ?? 0;
+  const raised = s.events.some((a) => a.kind === "raise");
+  const targets = raised
+    ? [0.5, 0.75, 1, 1.5, 2].map(
+        (f) => s.bets[s.hero] + call + Math.round((s.pot + call) * f),
+      )
+    : [2, 2.5, 3, 4].map((f) => Math.round(f * (s.sng?.bigBlind ?? 100)));
+  const amounts = [
+    raise.min!,
+    ...targets.map((a) => Math.min(effectiveMax, Math.max(raise.min!, a))),
+    effectiveMax,
+    ...(input.chosen.kind === "raise" ? [input.chosen.amount!] : []),
+  ];
+  return [...new Set(amounts)]
+    .filter((a) => Number.isInteger(a) && a >= raise.min! && a <= raise.max!)
+    .sort((a, b) => a - b);
 }
 
 /** Fixed-policy counterfactual estimates, not source-cache EV or equilibrium EV.
@@ -126,19 +151,7 @@ export async function evaluatePreflopActions(options: {
     .map((a) => ({ actor: hero, kind: a.kind }));
   const raise = s.legal.find((a) => a.kind === "raise");
   if (raise) {
-    const amounts = [
-      ...new Set([
-        raise.min!,
-        ...(input.chosen.kind === "raise" ? [input.chosen.amount!] : []),
-        raise.max!,
-        2 * bigBlind,
-        2.5 * bigBlind,
-        3 * bigBlind,
-      ]),
-    ]
-      .filter((a) => Number.isInteger(a) && a >= raise.min! && a <= raise.max!)
-      .slice(0, 7 - menu.length)
-      .sort((a, b) => a - b);
+    const amounts = preflopCandidateAmounts(input);
     menu.push(
       ...amounts.map((amount) => ({
         actor: hero,
@@ -170,7 +183,14 @@ export async function evaluatePreflopActions(options: {
   const started = performance.now(),
     deadline = started + maxSeconds * 1000;
   const values: number[][] = menu.map(() => []),
-    frequencies = menu.map(() => 0);
+    frequencies = menu.map(() => 0),
+    responses = menu.map(() => ({
+      fold: 0,
+      call: 0,
+      check: 0,
+      raise: 0,
+      none: 0,
+    }));
   let completed = 0;
   const checkCancelled = () => {
     if (options.cancelled?.()) throw Error("rollout-cancelled");
@@ -281,13 +301,21 @@ export async function evaluatePreflopActions(options: {
         const proposed = await decide(root, "frequency");
         const matched = menu.findIndex((a) => label(a) === label(proposed));
         const row: number[] = [];
+        const firstReplies: (GameAction["kind"] | "none")[] = [];
         for (let branch = 0; branch < menu.length; branch++) {
           check();
           const actions = [...prefix, menu[branch]];
           let state = await replay(actions);
+          let firstReply: GameAction["kind"] | "none" = "none";
           while (!state.complete) {
             if (actions.length >= 200) throw Error("rollout-action-limit");
-            actions.push(await decide(state, `branch-${branch}`));
+            const action = await decide(state, `branch-${branch}`);
+            if (
+              actions.length === prefix.length + 1 &&
+              state.actor === opponent
+            )
+              firstReply = action.kind;
+            actions.push(action);
             state = await replay(actions);
           }
           if (
@@ -296,10 +324,12 @@ export async function evaluatePreflopActions(options: {
           )
             throw Error("rollout-terminal-chip-conservation");
           row.push((state.stacks[hero] - root.stacks[hero]) / bigBlind);
+          firstReplies.push(firstReply);
         }
         // Commit only a complete common sample. Timeout/cancellation never keeps a partial row.
         checkCancelled();
         row.forEach((v, i) => values[i].push(v));
+        firstReplies.forEach((kind, i) => responses[i][kind]++);
         if (matched >= 0) frequencies[matched]++;
         completed++;
       } catch (e) {
@@ -315,6 +345,20 @@ export async function evaluatePreflopActions(options: {
       evBb: values[i].reduce((a, b) => a + b, 0) / completed,
       standardErrorBb: standardError(values[i]),
       frequency: frequencies[i] / completed,
+      opponentResponses: { ...responses[i], samples: completed },
+      ...(a.kind === "raise" &&
+      a.amount! >=
+        Math.min(
+          s.stacks[s.hero] + s.bets[s.hero],
+          s.stacks[1 - s.hero] + s.bets[1 - s.hero],
+        )
+        ? {
+            boundary:
+              a.amount! >= s.stacks[s.hero] + s.bets[s.hero]
+                ? ("all-in" as const)
+                : ("effective-all-in" as const),
+          }
+        : {}),
     }));
     const best = actions.reduce(
       (b, a, i) => (a.evBb > actions[b].evBb ? i : b),

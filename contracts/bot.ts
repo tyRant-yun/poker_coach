@@ -172,9 +172,35 @@ const sngReferenceReplySchema = referenceReplySchema
       .strict(),
   })
   .strict();
+const priceReferenceReplySchema = sngReferenceReplySchema
+  .extend({
+    source: z.literal("hu-cfr-reference/0.5"),
+    priceProtection: z
+      .object({
+        status: z.enum([
+          "not-applicable",
+          "base-not-fold",
+          "core-fault",
+          "price-qualified",
+          "price-not-qualified",
+        ]),
+        applied: z.boolean(),
+        modelId: z.string(),
+        modelSha256: sha,
+        equityEstimate: z.number().min(0).max(1).nullable(),
+        equityLowerBound: z.number().min(0).max(1).nullable(),
+        requiredEquity: z.number().min(0).max(1).nullable(),
+        contestablePot: chips.nullable(),
+        effectiveCall: chips.nullable(),
+        samples: z.number().int().positive().nullable(),
+      })
+      .strict(),
+  })
+  .strict();
 export const botReplySchema = z.union([
   legacyBotReplySchema,
   referenceReplySchema,
   sngReferenceReplySchema,
+  priceReferenceReplySchema,
 ]);
 export type BotReply = z.infer<typeof botReplySchema>;

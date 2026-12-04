@@ -4,7 +4,10 @@ import type { ReviewInput } from "../../src/modules/play/review.ts";
 import type { HandView } from "../../src/modules/play/domain.ts";
 import { Rules } from "../../runtime/game/rules.ts";
 import { BotRegistry } from "../../runtime/bots/registry.ts";
-import { evaluatePreflopActions } from "../../runtime/game/preflop-rollout.ts";
+import {
+  evaluatePreflopActions,
+  preflopCandidateAmounts,
+} from "../../runtime/game/preflop-rollout.ts";
 
 async function fixture(dealer = 1): Promise<ReviewInput> {
   const rules = new Rules();
@@ -79,6 +82,36 @@ async function fixture(dealer = 1): Promise<ReviewInput> {
     rules.close();
   }
 }
+
+test("facing an open offers ordinary reraises and the effective boundary, preserving exact over-declarations only when observed", async () => {
+  const input = await fixture();
+  Object.assign(input.snapshot, {
+    hero: 1,
+    bets: [250, 100],
+    stacks: [9518, 10132],
+    pot: 350,
+    events: [{ actor: 0, street: 0, kind: "raise", amount: 250 }],
+    legal: [
+      { kind: "fold" },
+      { kind: "call", amount: 150 },
+      { kind: "raise", min: 400, max: 10232 },
+    ],
+  });
+  input.chosen = { actor: 1, kind: "call" };
+  assert.deepEqual(
+    preflopCandidateAmounts(input),
+    [400, 500, 625, 750, 1000, 1250, 9768],
+  );
+  input.chosen = { actor: 1, kind: "raise", amount: 10232 };
+  assert(
+    preflopCandidateAmounts(input).includes(10232),
+    "preserve the actual announced action for review",
+  );
+  assert(
+    preflopCandidateAmounts(input).includes(9768),
+    "separately mark contestable effective all-in",
+  );
+});
 
 test("BB facing a limp receives a real check EV and raise alternatives", async () => {
   const input = await fixture(1);
@@ -173,6 +206,14 @@ test("real PokerKit common-deal rollouts preserve sunk origin and physical seats
     assert(first.pairedGap.lowBb <= first.pairedGap.estimateBb);
     assert(first.pairedGap.highBb >= first.pairedGap.estimateBb);
     assert(first.actions.reduce((v, a) => v + a.frequency, 0) <= 1);
+    for (const a of first.actions) {
+      assert.equal(
+        Object.entries(a.opponentResponses)
+          .filter(([k]) => k !== "samples")
+          .reduce((n, [, v]) => n + v, 0),
+        first.samples,
+      );
+    }
     assert.match(first.model, /finite-menu/);
     const altered = structuredClone(input);
     altered.snapshot.revealed = [

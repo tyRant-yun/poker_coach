@@ -5,13 +5,83 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { referenceIdentity } from "../../runtime/bots/hu-reference-package.ts";
 import { replayBotRange } from "../../runtime/bots/review-ranges.ts";
-import { huSngReferenceId } from "../../src/modules/play/seating.ts";
+import {
+  huSngReferenceId,
+  huLegacySngReferenceId,
+} from "../../src/modules/play/seating.ts";
+import { HuWorker } from "../../runtime/bots/registry.ts";
+import { queryReference } from "../../runtime/bots/reference-query.ts";
 import { AnalysisService } from "../../runtime/service.ts";
 import { DiskStore } from "../../runtime/store.ts";
 import { Rules } from "../../runtime/game/rules.ts";
 import { autoConfiguration } from "../../src/modules/play/review.ts";
 import { preflopRangeFlow } from "../../runtime/game/preflop-flow.ts";
 import type { HandView } from "../../src/modules/play/domain.ts";
+
+test("new release protects AA at effective all-in price in both seats; old identity remains frozen", async () => {
+  const base = {
+    ...JSON.parse(readFileSync("contracts/bot-golden.json", "utf8")),
+    contract: "riverline-bot/2",
+    sequence: 2,
+    ownCards: ["As", "Ah"],
+    startingStacks: [9768, 10232],
+    stacks: [9518, 0],
+    bets: [250, 10232],
+    pot: 10482,
+    history: [
+      { actor: 0, street: 0, kind: "raise", amount: 250 },
+      { actor: 1, street: 0, kind: "raise", amount: 10232 },
+    ],
+    legal: [{ kind: "fold" }, { kind: "call", amount: 9518 }],
+  };
+  for (const seat of [0, 1]) {
+    const request =
+      seat === 0
+        ? base
+        : {
+            ...base,
+            actor: 1,
+            dealerSeat: 1,
+            startingStacks: [10232, 9768],
+            stacks: [0, 9518],
+            bets: [10232, 250],
+            history: base.history.map(
+              (e: {
+                actor: number;
+                street: number;
+                kind: string;
+                amount: number;
+              }) => ({ ...e, actor: 1 - e.actor }),
+            ),
+          };
+    const ref = referenceIdentity("old-limp", huSngReferenceId),
+      worker = new HuWorker(undefined, huSngReferenceId, ref);
+    try {
+      const reply = await worker.decide(request);
+      assert.equal(reply.source, huSngReferenceId);
+      assert.equal(reply.action.kind, "call");
+      assert("priceProtection" in reply && reply.priceProtection.applied);
+      const p = await queryReference(ref, { op: "probabilities", request });
+      assert.deepEqual(
+        p.distribution,
+        [[{ kind: "call" }, 1]],
+        "offline policy must match the actual worker",
+      );
+    } finally {
+      worker.close();
+    }
+  }
+  const old = new HuWorker(
+    undefined,
+    huLegacySngReferenceId,
+    referenceIdentity("old-limp", huLegacySngReferenceId),
+  );
+  try {
+    assert.equal((await old.decide(base)).source, huLegacySngReferenceId);
+  } finally {
+    old.close();
+  }
+});
 
 test("limp/check flow preserves both actors' mixed weights without future board blockers", async () => {
   const reference = referenceIdentity("old-limp", huSngReferenceId);

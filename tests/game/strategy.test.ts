@@ -204,6 +204,39 @@ test("AF: unavailable is not zero loss, marked questions rank first, equal-value
     ],
   });
   assert.match(a.title, /价值接近/);
+  const badNode = {
+    ...report.nodes[0],
+    status: "completed",
+    gapBb: 3.269,
+    botRange: { provider: "hu-cfr-reference/0.4", status: "available" },
+    estimate: {
+      samples: 128,
+      model: "fixed-policy",
+      sourceHash: "source",
+      gapLowBb: 2,
+      gapHighBb: 4,
+    },
+  } as import("../../src/modules/play/review.ts").ReviewNode;
+  assert.equal(
+    reportSummary({ ...report, nodes: [badNode] }).evaluated,
+    0,
+    "old Bot weakness is not a definite user mistake",
+  );
+  assert.match(decisionAdvice(badNode).title, /已知缺陷/);
+  const sparse = {
+    ...badNode,
+    gapBb: undefined,
+    botRange: {
+      provider: "hu-cfr-reference/0.5",
+      status: "available" as const,
+    },
+    estimate: {
+      ...badNode.estimate!,
+      responseWarning: "未采到对手跟注，不能认定全下无风险",
+    },
+  };
+  assert.equal(reportSummary({ ...report, nodes: [sparse] }).evaluated, 0);
+  assert.match(decisionAdvice(sparse).title, /回应样本不足/);
 });
 
 test("AF: an individually unreachable Hero combo is never scored", () => {

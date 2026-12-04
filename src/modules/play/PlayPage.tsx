@@ -2,6 +2,7 @@ import {
   botSupportsTable,
   huReferenceId,
   huSngReferenceId,
+  huLegacySngReferenceId,
   isReferenceBot,
   referenceScenarioNames,
 } from "./seating";
@@ -629,7 +630,11 @@ export function PlayPage() {
                       (b) =>
                         b.id !== "baseline-heuristic/1" &&
                         b.tableSizes.includes(players) &&
-                        (mode !== "sng" || b.id === huSngReferenceId),
+                        (mode !== "sng" ||
+                          b.id === huSngReferenceId ||
+                          b.id === hand?.session?.botId) &&
+                        (b.id !== huLegacySngReferenceId ||
+                          hand?.session?.botId === huLegacySngReferenceId),
                     )
                     .map((b) => (
                       <option key={b.id} value={b.id} disabled={!b.available}>
@@ -677,7 +682,7 @@ export function PlayPage() {
                 {botId === huReferenceId
                   ? `HU 参考候选限100BB；${referenceScenarioNames[referenceScenario]}。翻前参考所选场景，翻后复用原HU 2.2.2策略，整体强度未认证。`
                   : botId === huSngReferenceId
-                    ? `数据增强Bot：${referenceScenarioNames[referenceScenario]}；精确100BB翻前混频，其他深度与翻后复用原HU核心并计算有效金额。`
+                    ? `数据增强Bot0.5（含有界翻前全下价格保护）：${referenceScenarioNames[referenceScenario]}；精确100BB翻前混频，其他深度与翻后复用原HU核心并计算有效金额。`
                     : botId === "hu-v2.2.2-experimental"
                       ? "HU 2.2.2为固定本地候选，整体强度未证明。"
                       : botId === "sixmax-reference/0.2"
@@ -934,12 +939,14 @@ export function PlayPage() {
                 {view.session.botId === huReferenceId
                   ? `HU 参考候选 · ${view.session.reference ? referenceScenarioNames[view.session.reference.scenarioId] : "参考场景未记录"} · 翻后原HU策略`
                   : view.session.botId === huSngReferenceId
-                    ? "HU 数据增强 Bot 0.4 · 有效筹码适配"
-                    : view.session.botId === "hu-v2.2.2-experimental"
-                      ? "HU Bot 2.2.2 · 实验候选"
-                      : view.session.botId === "sixmax-reference/0.2"
-                        ? "六人 Bot 0.2 · 实验候选"
-                        : "基础对手"}{" "}
+                    ? "HU 数据增强 Bot 0.5 · 有效筹码与翻前全下价格保护"
+                    : view.session.botId === huLegacySngReferenceId
+                      ? "HU Bot 0.4 · 历史版本，存在翻前全下应对缺陷"
+                      : view.session.botId === "hu-v2.2.2-experimental"
+                        ? "HU Bot 2.2.2 · 实验候选"
+                        : view.session.botId === "sixmax-reference/0.2"
+                          ? "六人 Bot 0.2 · 实验候选"
+                          : "基础对手"}{" "}
                 · 本会话第 {view.session.handIndex} 手
                 {view.session.mode !== "rotate"
                   ? ` · ${view.session.mode === "fixed" ? "指定位置练习" : "随机位置练习"}`

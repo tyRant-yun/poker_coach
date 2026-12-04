@@ -705,6 +705,108 @@
           "sha256": "7bad06c44bcf424ed90ec5beff787eedadf9a830cfcfacdb7944719c9a5b7075"
         }
       ]
+    },
+    "huPriceReferenceBot": {
+      "repository": "https://github.com/tyRant-yun/riverline-bot",
+      "commit": "154a1c1b61f6600ce23fd307622865841be9d6c2",
+      "ownership": "canonical-source-with-pinned-product-snapshot",
+      "files": [
+        {
+          "sourcePath": "hu_cfr_price/__init__.py",
+          "productPath": "engines/bot-hu-price/hu_cfr_price/__init__.py",
+          "sha256": "3f32efd1d29f0b32ed7850199bb31d638ece3c5ce589acba12ea8c32cfe09b66"
+        },
+        {
+          "sourcePath": "hu_cfr_price/base_runtime.py",
+          "productPath": "engines/bot-hu-price/hu_cfr_price/base_runtime.py",
+          "sha256": "b7ac6379115d42b106a49dc011b16d660812e3bf814c8454845d1742699a2070"
+        },
+        {
+          "sourcePath": "hu_cfr_price/client.py",
+          "productPath": "engines/bot-hu-price/hu_cfr_price/client.py",
+          "sha256": "8a22aff9c00c836186e251fb5abe24924343d7587ba91a8589b2e445b18a2596"
+        },
+        {
+          "sourcePath": "hu_cfr_price/contracts.py",
+          "productPath": "engines/bot-hu-price/hu_cfr_price/contracts.py",
+          "sha256": "55fd083e9314ebb7b8571ba42f888a2111c6d70d1a1c1e8ea2dabc81efa85ef7"
+        },
+        {
+          "sourcePath": "hu_cfr_price/frozen.py",
+          "productPath": "engines/bot-hu-price/hu_cfr_price/frozen.py",
+          "sha256": "3033b97c6c9147d515057d6126dd8c1ae923e926ccc9e21e4da4136f1401ef2e"
+        },
+        {
+          "sourcePath": "hu_cfr_price/observation.py",
+          "productPath": "engines/bot-hu-price/hu_cfr_price/observation.py",
+          "sha256": "61496b02d868625d9fdd5d6d037f931a00a2f2e7de8b091b9fdb392768c921b5"
+        },
+        {
+          "sourcePath": "hu_cfr_price/package.py",
+          "productPath": "engines/bot-hu-price/hu_cfr_price/package.py",
+          "sha256": "41ee0ae957959d4300427ff99b4254c0f75e2f66aecf22f23e77c5d220d32e44"
+        },
+        {
+          "sourcePath": "hu_cfr_price/price.py",
+          "productPath": "engines/bot-hu-price/hu_cfr_price/price.py",
+          "sha256": "d11ce184ce892a6a699e6c59d363f852164df84edc207cee182f64782ad67f53"
+        },
+        {
+          "sourcePath": "hu_cfr_price/runtime.py",
+          "productPath": "engines/bot-hu-price/hu_cfr_price/runtime.py",
+          "sha256": "7ba73f7de6c0827b52730a5073245e2766b57da16c8b2a5b5f98268dd540da1c"
+        },
+        {
+          "sourcePath": "hu_cfr_price/worker.py",
+          "productPath": "engines/bot-hu-price/hu_cfr_price/worker.py",
+          "sha256": "57de9aead9b85592e307e6dbb31b547124ef97fd864c49bed33004b81ad8e65c"
+        },
+        {
+          "sourcePath": "hu_cfr_price/preflop_price_equity.json",
+          "productPath": "engines/bot-hu-price/hu_cfr_price/preflop_price_equity.json",
+          "sha256": "0343c3b8e643094caf693d9b3d301a57e6e1683b61b7f968a9f94b3507a57271"
+        },
+        {
+          "sourcePath": "hu_cfr_reference/__init__.py",
+          "productPath": "engines/bot-hu-reference/hu_cfr_reference/__init__.py",
+          "sha256": "242177ed10c9db539ab758246ab912b27c7e3851a23fce492e0a15649e3155e8"
+        },
+        {
+          "sourcePath": "hu_cfr_reference/blueprint.py",
+          "productPath": "engines/bot-hu-reference/hu_cfr_reference/blueprint.py",
+          "sha256": "de41dac8b45bc8ab06a2fc1ab008587650a26307f05d335aed46456a249e5a63"
+        },
+        {
+          "sourcePath": "hu_cfr_reference/client.py",
+          "productPath": "engines/bot-hu-reference/hu_cfr_reference/client.py",
+          "sha256": "c3994d0eddab49683db0ae966530d382f0a8115ae9726c776d499aa627a316f5"
+        },
+        {
+          "sourcePath": "hu_cfr_reference/contracts.py",
+          "productPath": "engines/bot-hu-reference/hu_cfr_reference/contracts.py",
+          "sha256": "6274c1a79e7c599396a42a7f3c6b0996131ab4ea33e1e869ef380b2b8644be89"
+        },
+        {
+          "sourcePath": "hu_cfr_reference/frozen.py",
+          "productPath": "engines/bot-hu-reference/hu_cfr_reference/frozen.py",
+          "sha256": "1a1fc3f26b28023c88c4c4d05d7d6de2bc2e32c3160413e2546611afd9c06dd5"
+        },
+        {
+          "sourcePath": "hu_cfr_reference/memory.py",
+          "productPath": "engines/bot-hu-reference/hu_cfr_reference/memory.py",
+          "sha256": "2c0d859f3957d80aedf337a6fa465e1b5b9572759ee84eb656155ece97c3036a"
+        },
+        {
+          "sourcePath": "hu_cfr_reference/package.py",
+          "productPath": "engines/bot-hu-reference/hu_cfr_reference/package.py",
+          "sha256": "b5e6218343decdcd9c0b9b6e8d48ae34c27998e6c2b14fab968e961ec1712793"
+        },
+        {
+          "sourcePath": "hu_cfr_reference/runtime.py",
+          "productPath": "engines/bot-hu-reference/hu_cfr_reference/runtime.py",
+          "sha256": "7bad06c44bcf424ed90ec5beff787eedadf9a830cfcfacdb7944719c9a5b7075"
+        }
+      ]
     }
   }
 }
