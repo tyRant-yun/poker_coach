@@ -64,6 +64,7 @@ export function SolvedRangeComparison({
             series={data.value.series}
             hero={hero}
             quality={data.value.quality}
+            board={data.value.board}
           />
         ) : (
           <p role="status">正在读取双方完整范围，完整到达后显示曲线…</p>

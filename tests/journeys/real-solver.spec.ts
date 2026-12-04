@@ -365,6 +365,75 @@ test("Matrix opens exact combo frequencies and percentage trees include native o
   ).toBeVisible();
 });
 
+test("Range curves identify flop, turn and river from the queried node and render hole cards", async ({
+  page,
+}) => {
+  await page.goto("/solver/real");
+  await page.getByLabel("研究起点", { exact: true }).selectOption("flop");
+  await page.getByText("公共牌牌码输入", { exact: true }).click();
+  await page.getByLabel("公共牌", { exact: true }).fill("2s 3h 4d");
+  await page.getByText("范围文本输入", { exact: true }).click();
+  await page.getByLabel("OOP 输入范围", { exact: true }).fill("AcAd:100");
+  await page.getByLabel("IP 输入范围", { exact: true }).fill("KhKd:100");
+  for (const street of ["翻牌", "转牌", "河牌"])
+    for (const player of ["OOP", "IP"])
+      await page
+        .getByLabel(`${street} ${player} 下注 bb`, { exact: true })
+        .fill("0");
+  await page.getByRole("button", { name: "开始分析", exact: true }).click();
+  const chart = page.getByRole("region", { name: "双方范围分布", exact: true });
+  const actions = page.getByRole("group", {
+    name: "当前节点行动",
+    exact: true,
+  });
+  async function inspect(street: string, board: string[]) {
+    await page.getByRole("tab", { name: "双方范围", exact: true }).click();
+    await expect(chart.getByLabel("曲线当前街道", { exact: true })).toHaveText(
+      `${street} · 当前固定解节点`,
+    );
+    const context = chart.getByLabel("曲线公共牌与街道", { exact: true });
+    await expect(context.locator("[data-suit]")).toHaveCount(board.length);
+    for (const card of board)
+      await expect(context.getByLabel(card, { exact: true })).toBeVisible();
+    await expect(context.locator('[aria-current="step"]')).toContainText(
+      street,
+    );
+    const combo = chart.getByLabel(/^OOP 分位手牌 (AcAd|AdAc)$/);
+    await expect(combo.locator("[data-suit]")).toHaveCount(2);
+    await expect(combo.getByLabel("Ac", { exact: true })).toBeVisible();
+    await expect(combo.getByLabel("Ad", { exact: true })).toBeVisible();
+  }
+  await inspect("翻牌", ["2s", "3h", "4d"]);
+  const meanEquity = () => chart.locator("dl").first().locator("dd").first();
+  const flopEquity = await meanEquity().innerText();
+  expect(Number.parseFloat(flopEquity)).toBeGreaterThan(50);
+  expect(Number.parseFloat(flopEquity)).toBeLessThan(100);
+  for (const [street, card, board] of [
+    ["转牌", "5c", ["2s", "3h", "4d", "5c"]],
+    ["河牌", "9s", ["2s", "3h", "4d", "5c", "9s"]],
+  ] as const) {
+    for (let i = 0; i < 2; i++)
+      await actions.getByRole("button", { name: "过牌", exact: true }).click();
+    await page
+      .getByRole("button", { name: `${street} ${card}`, exact: true })
+      .click();
+    await inspect(street, [...board]);
+  }
+  await expect(meanEquity()).toHaveText("100.0%");
+  expect(await meanEquity().innerText()).not.toBe(flopEquity);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(chart.getByLabel("曲线当前街道", { exact: true })).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  mkdirSync(".artifacts/equity-streets", { recursive: true });
+  await chart.screenshot({
+    path: ".artifacts/equity-streets/river-mobile.png",
+  });
+});
+
 test("R2 dual entry: UI → MCP revision → UI takeover, and concurrent edits preserve draft", async ({
   page,
 }) => {

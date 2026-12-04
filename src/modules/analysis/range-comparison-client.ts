@@ -54,6 +54,7 @@ export async function readRangeComparison({
   const nodePath = multiStreet ? (turnPath ?? []) : path;
   const tool = multiStreet ? "real_turn_solution_query" : "real_solution_query";
   const series: RangeDistributionSeries[] = [];
+  let board: string[] = [];
   let signature = "";
   for (const player of [0, 1] as const) {
     const rows: RangeDistributionRow[] = [];
@@ -75,7 +76,10 @@ export async function readRangeComparison({
         page.node.board,
         page.node.potBb,
       ]);
-      if (!signature) signature = actual;
+      if (!signature) {
+        signature = actual;
+        board = [...page.node.board];
+      }
       if (
         actual !== signature ||
         !Number.isInteger(page.total) ||
@@ -104,5 +108,6 @@ export async function readRangeComparison({
   return {
     series: series as [RangeDistributionSeries, RangeDistributionSeries],
     quality: solution.quality,
+    board,
   };
 }

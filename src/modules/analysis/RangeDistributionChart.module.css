@@ -244,10 +244,40 @@
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
-.readout p span {
+.readout .probability {
   display: block;
   color: #5d716b;
   font-size: 12px;
+}
+.streets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.street {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid #dce6e3;
+  border-radius: 8px;
+  background: #f7faf8;
+  font-size: 12px;
+}
+.street[aria-current="step"] {
+  border-color: #18724f;
+  background: #edf6f1;
+}
+.street .hint {
+  margin: 0;
+}
+.comboValue {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  vertical-align: middle;
 }
 .hero {
   margin: 14px 0 0;

@@ -413,6 +413,7 @@ function WorkbenchNode(props: Props) {
                 series={ranges.value.series}
                 hero={{ player, combo: hero }}
                 quality={ranges.value.quality}
+                board={ranges.value.board}
               />
               <div className={s.filterBar}>
                 <fieldset className={s.bucketControls}>

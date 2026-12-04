@@ -1,4 +1,5 @@
 import { useId, useMemo, useState } from "react";
+import { Board, ComboCards } from "../../shared/ui";
 import {
   distributionSegments,
   summarizeRange,
@@ -38,10 +39,12 @@ export function RangeDistributionChart({
   series,
   hero,
   quality,
+  board,
 }: {
   series: [RangeDistributionSeries, RangeDistributionSeries];
   hero?: { player: 0 | 1; combo: string };
   quality?: string;
+  board: string[];
 }) {
   const [metric, setMetric] = useState<DistributionMetric>("equity");
   const [quantile, setQuantile] = useState(50);
@@ -94,12 +97,22 @@ export function RangeDistributionChart({
     (segment) => comboKey(segment.combo) === comboKey(hero!.combo),
   );
   const hasCurve = data.some((item) => item.segments?.length);
+  const street =
+    board.length === 3
+      ? "翻牌"
+      : board.length === 4
+        ? "转牌"
+        : board.length === 5
+          ? "河牌"
+          : "街道未知";
 
   return (
     <section className={s.root} aria-labelledby={`${id}-title`}>
       <div className={s.header}>
         <div>
-          <p className={s.eyebrow}>当前固定解节点</p>
+          <p className={s.eyebrow} aria-label="曲线当前街道">
+            {street} · 当前固定解节点
+          </p>
           <h3 id={`${id}-title`}>双方范围分布</h3>
         </div>
         <fieldset className={s.switch}>
@@ -119,6 +132,33 @@ export function RangeDistributionChart({
         </fieldset>
       </div>
 
+      <div className={s.streets} aria-label="曲线公共牌与街道">
+        {[
+          { label: "翻牌", cards: board.slice(0, 3) },
+          { label: "转牌", cards: board.slice(3, 4) },
+          { label: "河牌", cards: board.slice(4, 5) },
+        ].map(({ label, cards }) => (
+          <div
+            key={label}
+            className={s.street}
+            aria-current={street === label ? "step" : undefined}
+          >
+            <strong>
+              {label}
+              {street === label ? " · 当前" : ""}
+            </strong>
+            {cards.length ? (
+              <Board cards={cards} small />
+            ) : (
+              <span className={s.hint}>当前节点未发出</span>
+            )}
+          </div>
+        ))}
+      </div>
+      <p className={s.hint}>
+        当前显示{street}
+        节点的权益与EV；切换复盘决定或研究行动路径后，按该节点的公共牌和条件范围更新。权益包含后续未发公共牌的可能结果。
+      </p>
       <div className={s.summaries}>
         {data.map((item, player) => (
           <div className={s.summary} key={player}>
@@ -288,9 +328,14 @@ export function RangeDistributionChart({
                 </strong>
                 {segment && row ? (
                   <p>
-                    <b>{segment.combo}</b> ·{" "}
-                    {metricValue(segment.value, metric)}
-                    <span>
+                    <span
+                      className={s.comboValue}
+                      aria-label={`${item.label} 分位手牌 ${segment.combo}`}
+                    >
+                      <ComboCards combo={segment.combo} />
+                      <b>{metricValue(segment.value, metric)}</b>
+                    </span>
+                    <span className={s.probability}>
                       当前条件概率 {percent(row.conditionalProbability)}
                     </span>
                   </p>
@@ -303,7 +348,13 @@ export function RangeDistributionChart({
         </div>
         {hero && (
           <p className={s.hero}>
-            <strong>○ Hero {hero.combo}</strong>（{series[hero.player].label}
+            <strong
+              className={s.comboValue}
+              aria-label={`Hero 手牌 ${hero.combo}`}
+            >
+              ○ Hero <ComboCards combo={hero.combo} />
+            </strong>
+            （{series[hero.player].label}
             ）：
             {heroSegment
               ? `${metricValue(heroSegment.value, metric)}，分位 ${(heroSegment.x0 * 100).toFixed(1)}%–${(heroSegment.x1 * 100).toFixed(1)}%（圆环标记区间中点）`
