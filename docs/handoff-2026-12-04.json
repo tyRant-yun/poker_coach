@@ -11,18 +11,18 @@
   "repositories": {
     "product": {
       "url": "git@github.com:tyRant-yun/poker_coach.git",
-      "branch": "main",
+      "branch": "codex/bot-vnext-n01",
       "designBaseline": "7091175",
       "productComponentLock": "components.lock.json"
     },
     "bot": {
       "url": "git@github.com:tyRant-yun/riverline-bot.git",
-      "branch": "main",
+      "branch": "codex/unified-policy-core",
       "handoffCommit": "4391643b49216757a63906521dc48a74ebefe4bc"
     },
     "solver": {
       "url": "git@github.com:tyRant-yun/riverline-solver.git",
-      "branch": "main",
+      "branch": "codex/general-postflop-v8",
       "handoffCommit": "c445d67e9d8a3dcce14625a89f0fe2eeb7e5fd34"
     }
   },
@@ -40,5 +40,5 @@
     "raw CFR source files and large generated trees",
     "historical source packages absent on this machine"
   ],
-  "publicationVerification": "Compare each local main with git ls-remote --heads origin main after pushing; this manifest does not claim Git contains the excluded assets."
+  "publicationVerification": "Compare each local HEAD with the named remote development branch after pushing; default main branches are preserved for review. This manifest does not claim Git contains the excluded assets."
 }
