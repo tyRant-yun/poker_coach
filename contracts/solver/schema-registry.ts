@@ -25,6 +25,16 @@ import {
   widePostflopPageSchema,
   widePostflopPageQuerySchema,
 } from "./wide-postflop";
+import {
+  compressedPostflopInputSchema,
+  compressedPostflopProfileSchema,
+  compressedPostflopPageSchema,
+  compressedPostflopPageQuerySchema,
+  generalPostflopInputSchema,
+  generalPostflopProfileSchema,
+  generalPostflopPageSchema,
+  generalPostflopPageQuerySchema,
+} from "./general-postflop";
 
 /** Every checked-in native JSON schema has one generation/checking entry. */
 export const nativeJsonSchemas = {
@@ -47,4 +57,12 @@ export const nativeJsonSchemas = {
   "wide-postflop-profile": widePostflopProfileSchema,
   "wide-postflop-page": widePostflopPageSchema,
   "wide-postflop-page-query": widePostflopPageQuerySchema,
+  "compressed-postflop": compressedPostflopInputSchema,
+  "compressed-postflop-profile": compressedPostflopProfileSchema,
+  "compressed-postflop-page": compressedPostflopPageSchema,
+  "compressed-postflop-page-query": compressedPostflopPageQuerySchema,
+  "general-postflop": generalPostflopInputSchema,
+  "general-postflop-profile": generalPostflopProfileSchema,
+  "general-postflop-page": generalPostflopPageSchema,
+  "general-postflop-page-query": generalPostflopPageQuerySchema,
 } as const;

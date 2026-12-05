@@ -38,7 +38,7 @@
 .rangeFlow > div,
 .rangeFlow > button {
   display: grid;
-  grid-template-columns: 125px minmax(40px, 1fr) 46px;
+  grid-template-columns: minmax(125px, 2fr) minmax(40px, 3fr) 46px;
   gap: 8px;
   align-items: center;
   font-size: 11px;
@@ -72,6 +72,22 @@
 .rangeFlow b {
   font-variant-numeric: tabular-nums;
   text-align: right;
+}
+.rangeFlow .stepMetrics {
+  grid-column: 1 / -1;
+  line-height: 1.5;
+  color: #466858;
+  overflow-wrap: anywhere;
+}
+.rangeFlow > button > span {
+  overflow-wrap: anywhere;
+}
+.stepReason {
+  padding: 8px 10px;
+  margin: 4px 0;
+  background: #e3eee7;
+  border-radius: 6px;
+  line-height: 1.6;
 }
 .modelDetails {
   overflow-wrap: anywhere;
@@ -286,4 +302,40 @@
 .versionControl select {
   min-width: 0;
   width: 100%;
+}
+
+.detailTabs {
+  display: flex;
+  gap: 6px;
+  border-bottom: 1px solid #abc3b5;
+  margin: 18px 0 14px;
+  position: sticky;
+  top: 0;
+  background: #fff;
+  z-index: 2;
+  padding-top: 6px;
+}
+.detailTabs button {
+  flex: 1;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  padding: 12px 8px;
+  background: transparent;
+  color: #294c3b;
+}
+.detailTabs button[aria-selected="true"] {
+  border-bottom-color: #146d47;
+  background: #edf6f0;
+  color: #124e32;
+  font-weight: 700;
+}
+.detail [role="tabpanel"][hidden] {
+  display: none;
+}
+.curveEmpty {
+  padding: 22px;
+  background: #f4f8f5;
+  border: 1px solid #c5d8cc;
+  border-radius: 8px;
 }

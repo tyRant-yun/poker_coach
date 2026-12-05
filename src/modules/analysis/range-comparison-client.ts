@@ -1,4 +1,6 @@
+import { usesTypedPath as usesTurnPath } from "../../../contracts/solver/model-capabilities.ts";
 import type { TurnPath } from "../../../contracts/solver/turn";
+import { scaleEvRow } from "../../shared/poker-display";
 import { connectAnalysis, callAnalysis } from "./client";
 import type { RealSolution, RealTool } from "./real-domain";
 import type {
@@ -19,12 +21,14 @@ export async function readRangeComparison({
   turnPath,
   labels,
   cancelled = () => false,
+  evScale = 1,
 }: {
   solutionId: string;
   path: number[];
   turnPath?: TurnPath;
   labels?: [string, string];
   cancelled?: () => boolean;
+  evScale?: number;
 }) {
   async function read<T>(
     tool: RealTool,
@@ -47,10 +51,7 @@ export async function readRangeComparison({
   const solution = await read<RealSolution>("real_solution_load", {
     solutionId,
   });
-  const multiStreet =
-    solution.queryModel?.startsWith("native-turn") ||
-    solution.queryModel?.startsWith("native-flop") ||
-    solution.queryModel === "native-postflop-paged/7";
+  const multiStreet = usesTurnPath(solution.queryModel);
   const nodePath = multiStreet ? (turnPath ?? []) : path;
   const tool = multiStreet ? "real_turn_solution_query" : "real_solution_query";
   const series: RangeDistributionSeries[] = [];
@@ -91,7 +92,7 @@ export async function readRangeComparison({
       )
         throw Error("范围分页身份或完整性不一致，未展示部分曲线");
       total = page.total;
-      rows.push(...page.items);
+      rows.push(...page.items.map((row) => scaleEvRow(row, evScale)));
       if (rows.length > 1326) throw Error("范围组合超出上限");
       offset = page.nextOffset;
     }

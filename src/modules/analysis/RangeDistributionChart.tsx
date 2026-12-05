@@ -1,19 +1,22 @@
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { Board, ComboCards } from "../../shared/ui";
+import { probabilityLabel } from "../play/probability-label";
 import {
   distributionSegments,
   summarizeRange,
+  adjacentQuantile,
+  quantileLabel,
+  segmentAtQuantile as atQuantile,
   type DistributionMetric,
   type RangeDistributionSeries,
 } from "./range-distribution";
 import s from "./RangeDistributionChart.module.css";
+import type { ChartStreet, ChartStreetOption } from "./chart-street-navigation";
 
 type Segment = NonNullable<ReturnType<typeof distributionSegments>>[number];
 
 const percent = (value: number | null) =>
-  value !== null && Number.isFinite(value)
-    ? `${(value * 100).toFixed(1)}%`
-    : "未知";
+  value !== null && Number.isFinite(value) ? probabilityLabel(value) : "未知";
 const bb = (value: number | null) =>
   value !== null && Number.isFinite(value) ? `${value.toFixed(2)} bb` : "未知";
 const metricValue = (value: number | null, metric: DistributionMetric) =>
@@ -29,25 +32,26 @@ function comboKey(combo: string) {
     : combo;
 }
 
-function atQuantile(segments: Segment[] | null, quantile: number) {
-  return segments?.find(
-    (segment, index) => quantile < segment.x1 || index === segments.length - 1,
-  );
-}
-
 export function RangeDistributionChart({
   series,
   hero,
   quality,
   board,
+  streetOptions,
+  onSelectStreet,
+  rangeWarning,
 }: {
   series: [RangeDistributionSeries, RangeDistributionSeries];
   hero?: { player: 0 | 1; combo: string };
   quality?: string;
   board: string[];
+  streetOptions?: ChartStreetOption[];
+  onSelectStreet?: (street: ChartStreet) => void;
+  rangeWarning?: string;
 }) {
   const [metric, setMetric] = useState<DistributionMetric>("equity");
   const [quantile, setQuantile] = useState(50);
+  const lastRepeat = useRef(0);
   const id = useId();
   const data = useMemo(
     () =>
@@ -137,28 +141,54 @@ export function RangeDistributionChart({
           { label: "翻牌", cards: board.slice(0, 3) },
           { label: "转牌", cards: board.slice(3, 4) },
           { label: "河牌", cards: board.slice(4, 5) },
-        ].map(({ label, cards }) => (
-          <div
-            key={label}
-            className={s.street}
-            aria-current={street === label ? "step" : undefined}
-          >
-            <strong>
-              {label}
-              {street === label ? " · 当前" : ""}
-            </strong>
-            {cards.length ? (
-              <Board cards={cards} small />
-            ) : (
-              <span className={s.hint}>当前节点未发出</span>
-            )}
-          </div>
-        ))}
+        ].map(({ label, cards }, index) => {
+          const value = (index + 1) as ChartStreet;
+          const target = streetOptions?.find(
+            (option) => option.street === value,
+          );
+          const shownCards = cards;
+          const enabled = !!onSelectStreet && !!target?.available;
+          return (
+            <button
+              type="button"
+              key={label}
+              className={s.street}
+              aria-current={street === label ? "step" : undefined}
+              aria-label={`切换到${label}范围曲线`}
+              disabled={!enabled || street === label}
+              onClick={() => onSelectStreet?.(value)}
+              title={
+                street === label
+                  ? "当前街道"
+                  : enabled
+                    ? `读取${label}节点的完整范围与权益`
+                    : (target?.reason ?? "当前视图没有可切换的已求解节点")
+              }
+            >
+              <strong>
+                {label}
+                {street === label ? " · 当前" : ""}
+              </strong>
+              {shownCards.length ? (
+                <Board cards={shownCards} small />
+              ) : (
+                <span className={s.hint}>
+                  {enabled ? "已有节点 · 可切换" : "当前节点未发出"}
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
       <p className={s.hint}>
-        当前显示{street}
-        节点的权益与EV；切换复盘决定或研究行动路径后，按该节点的公共牌和条件范围更新。权益包含后续未发公共牌的可能结果。
+        按当前范围的{metric === "equity" ? "权益" : "EV"}
+        从低到高排列；最右端是范围内最高值。
       </p>
+      {rangeWarning && (
+        <p className={s.unavailable} role="note">
+          {rangeWarning}
+        </p>
+      )}
       <div className={s.summaries}>
         {data.map((item, player) => (
           <div className={s.summary} key={player}>
@@ -184,7 +214,7 @@ export function RangeDistributionChart({
                 </dd>
               </div>
               <div>
-                <dt>正概率组合数</dt>
+                <dt>范围组合数</dt>
                 <dd>
                   {!item.rows.length
                     ? "未知"
@@ -296,7 +326,7 @@ export function RangeDistributionChart({
 
       <div className={s.inspector}>
         <label className={s.sliderLabel} htmlFor={`${id}-quantile`}>
-          查看范围分位 <strong>{quantile.toFixed(1)}%</strong>
+          查看范围分位 <strong>{quantileLabel(quantile)}</strong>
         </label>
         <input
           id={`${id}-quantile`}
@@ -304,15 +334,104 @@ export function RangeDistributionChart({
           type="range"
           min="0"
           max="100"
-          step="0.1"
+          step="any"
           value={quantile}
           disabled={!hasCurve}
-          aria-valuetext={`${quantile.toFixed(1)}% 范围分位`}
+          aria-valuetext={`${quantileLabel(quantile)} 范围分位`}
           aria-describedby={`${id}-inspection-hint`}
           onChange={(event) => setQuantile(Number(event.currentTarget.value))}
+          onKeyDown={(event) => {
+            const direction = ["ArrowRight", "ArrowUp"].includes(event.key)
+              ? 1
+              : ["ArrowLeft", "ArrowDown"].includes(event.key)
+                ? -1
+                : undefined;
+            if (direction) {
+              event.preventDefault();
+              const now = performance.now();
+              if (event.repeat && now - lastRepeat.current < 140) return;
+              lastRepeat.current = now;
+              setQuantile(
+                (value) =>
+                  100 *
+                  adjacentQuantile(
+                    data.map((d) => d.segments),
+                    value / 100,
+                    direction,
+                  ),
+              );
+            } else if (
+              ["Home", "End", "PageUp", "PageDown"].includes(event.key)
+            ) {
+              event.preventDefault();
+              setQuantile((value) =>
+                event.key === "Home"
+                  ? 0
+                  : event.key === "End"
+                    ? 100
+                    : Math.max(
+                        0,
+                        Math.min(
+                          100,
+                          value + (event.key === "PageUp" ? 10 : -10),
+                        ),
+                      ),
+              );
+            }
+          }}
         />
+        <div className={s.sliderControls}>
+          <button
+            type="button"
+            aria-label="上一手范围组合"
+            disabled={!hasCurve || quantile === 0}
+            onClick={() =>
+              setQuantile(
+                100 *
+                  adjacentQuantile(
+                    data.map((d) => d.segments),
+                    quantile / 100,
+                    -1,
+                  ),
+              )
+            }
+          >
+            ← 上一手
+          </button>
+          <button
+            type="button"
+            aria-label="下一手范围组合"
+            disabled={!hasCurve || quantile === 100}
+            onClick={() =>
+              setQuantile(
+                100 *
+                  adjacentQuantile(
+                    data.map((d) => d.segments),
+                    quantile / 100,
+                    1,
+                  ),
+              )
+            }
+          >
+            下一手 →
+          </button>
+          <button
+            type="button"
+            disabled={!hasCurve}
+            onClick={() => setQuantile(0)}
+          >
+            最左 0%
+          </button>
+          <button
+            type="button"
+            disabled={!hasCurve}
+            onClick={() => setQuantile(100)}
+          >
+            最右 100%
+          </button>
+        </div>
         <p id={`${id}-inspection-hint`} className={s.hint}>
-          拖动或用方向键选择；同一分位对应各方独立排序后的组合。
+          方向键逐手，长按缓速；Home / End 到两端。100% 是范围端点，不是胜率。
         </p>
         <div className={s.readouts} aria-live="polite" aria-atomic="true">
           {data.map((item, player) => {
@@ -357,17 +476,23 @@ export function RangeDistributionChart({
             （{series[hero.player].label}
             ）：
             {heroSegment
-              ? `${metricValue(heroSegment.value, metric)}，分位 ${(heroSegment.x0 * 100).toFixed(1)}%–${(heroSegment.x1 * 100).toFixed(1)}%（圆环标记区间中点）`
+              ? `${metricValue(heroSegment.value, metric)} · 范围分位 ${quantileLabel(heroSegment.x0 * 100)}–${quantileLabel(heroSegment.x1 * 100)}（圆环）`
               : "当前指标分位未知；组合可能不在正概率范围内，或数据不完整。"}
           </p>
         )}
       </div>
-      <p className={s.note}>
-        平均值按当前条件概率加权，均来自当前固定解节点。范围 EV 不代表 Hero 单手
-        EV 或整手盈利。
-        {quality ? ` 解质量：${quality}。` : " 解质量：未知。"}
-        质量未达标或未知时，不应把这些数值当作确定评估。
-      </p>
+      {quality !== "target-met" && (
+        <p className={s.note}>当前解的精度尚未确认，不用于确定判错。</p>
+      )}
+      <details className={s.note}>
+        <summary>如何理解这张图</summary>
+        <p>
+          横轴是范围内组合的累计概率，纵轴是
+          {metric === "equity" ? "对当前对手范围的权益" : "当前模型内的EV"}
+          。两方独立排序，同一分位不表示两手牌互相对战。平均值按条件概率加权；范围
+          EV 不是整手盈利。只包含当前范围中有正权重的组合。
+        </p>
+      </details>
     </section>
   );
 }

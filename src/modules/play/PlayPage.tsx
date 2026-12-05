@@ -2,6 +2,8 @@ import {
   botSupportsTable,
   huReferenceId,
   huSngReferenceId,
+  huSolverPreviewId,
+  huPracticalId,
   huLegacySngReferenceId,
   isReferenceBot,
   referenceScenarioNames,
@@ -16,9 +18,16 @@ import { positions, streetNames } from "./domain";
 import type { HandSummary, HandView, LegalAction } from "./domain";
 import s from "./Play.module.css";
 import { usePlayback } from "./presentation";
+import { optimisticAction } from "./optimistic-action";
+import type { PublicFrame } from "./domain";
 import { AutoReviewPanel } from "./AutoReviewPanel";
 import { PracticeTable } from "./PracticeTable";
 import { trainingDepths } from "./stack-profile";
+import {
+  canRetrySolverPause,
+  solverPauseDescription,
+  solverPreviewNotice,
+} from "./solver-pause";
 import type { TrainingDepth } from "./stack-profile";
 
 const amount = (n: number) => `${(n / 100).toFixed(n % 100 ? 2 : 0)} bb`;
@@ -59,7 +68,13 @@ export function PlayPage() {
       }[]
     >([]),
     [busy, setBusy] = useState(false),
+    [pendingAction, setPendingAction] = useState<{
+      frame: PublicFrame;
+      label: string;
+    }>(),
+    [syncRequired, setSyncRequired] = useState(false),
     [error, setError] = useState("");
+  const commandInFlight = useRef(false);
   const params = new URLSearchParams(location.search),
     selected = params.get("hand"),
     requestedDecision = params.get("decision"),
@@ -130,6 +145,8 @@ export function PlayPage() {
   useEffect(() => {
     playback.cancel(false);
     ++selectionTicket.current;
+    setPendingAction(undefined);
+    setSyncRequired(false);
     let alive = true;
     setReviewLoading(reviewMode);
     setLoading(true);
@@ -161,9 +178,12 @@ export function PlayPage() {
                   ? Number(requestedDecision)
                   : undefined;
               const first =
-                h.decisions.find((d) => d.sequence === explicit) ??
+                h.events
+                  .map((e, sequence) => ({ ...e, sequence }))
+                  .find((d) => d.sequence === explicit) ??
                 h.decisions.find((d) => d.marked) ??
-                h.decisions[0];
+                h.decisions[0] ??
+                (h.events[0] ? { ...h.events[0], sequence: 0 } : undefined);
               if (first) {
                 const before = await gameCall<HandView>("game_review", {
                   handId: h.id,
@@ -199,7 +219,8 @@ export function PlayPage() {
     markedOnly,
   ]);
   const run = async (fn: () => Promise<void>) => {
-    if (busy) return;
+    if (commandInFlight.current) return;
+    commandInFlight.current = true;
     setBusy(true);
     setError("");
     try {
@@ -207,6 +228,7 @@ export function PlayPage() {
     } catch (e) {
       setError(e instanceof Error ? e.message : "操作失败");
     } finally {
+      commandInFlight.current = false;
       setBusy(false);
     }
   };
@@ -249,7 +271,14 @@ export function PlayPage() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   const act = async (a: LegalAction) => {
-    if (!hand) return;
+    if (!hand || syncRequired) return;
+    const before = hand,
+      origin = route.current,
+      ticket = selectionTicket.current;
+    const current = () =>
+      mounted.current &&
+      route.current === origin &&
+      ticket === selectionTicket.current;
     const extra =
       a.kind === "raise"
         ? {
@@ -263,15 +292,55 @@ export function PlayPage() {
               : parseAmount(raise || String(a.min! / 100)),
           }
         : {};
-    const h = await gameCall<HandView>("game_act", {
-      handId: hand.id,
-      handRevision: hand.revision,
-      kind: a.kind,
-      ...extra,
+    const frame = optimisticAction(before, a, extra.amount);
+    setPendingAction({
+      frame,
+      label: `${actionName(a.kind)}${frame.amount ? ` ${amount(frame.amount)}` : ""}`,
     });
-    setRaise("");
-    await playback.play(h, () => setHand(h));
-    setHands(await gameCall<HandSummary[]>("game_list", listInput()));
+    try {
+      const h = await gameCall<HandView>("game_act", {
+        handId: before.id,
+        handRevision: before.revision,
+        kind: a.kind,
+        ...extra,
+      });
+      if (!current()) return;
+      setRaise("");
+      await playback.play(
+        h,
+        () => {
+          setHand(h);
+          setPendingAction(undefined);
+        },
+        { actor: before.hero, actionCount: before.events.length + 1 },
+      );
+      if (!current()) return;
+      // The saved action is authoritative; a sidebar refresh must not turn it into a failed action.
+      void gameCall<HandSummary[]>("game_list", listInput())
+        .then((list) => {
+          if (current()) setHands(list);
+        })
+        .catch(() => {});
+    } catch (e) {
+      if (!current()) return;
+      setPendingAction(undefined);
+      setSyncRequired(true);
+      // A lost response may follow a committed action. Read once; never resubmit it automatically.
+      try {
+        const saved = await gameCall<HandView>("game_get", {
+          handId: before.id,
+        });
+        if (!current()) return;
+        setHand(saved);
+        setSyncRequired(false);
+      } catch {
+        /* Keep actions blocked until the server can confirm the state. */
+      }
+      if (current())
+        throw Error(
+          `${e instanceof Error ? e.message : "行动确认失败"}；请核对当前手牌后继续。`,
+        );
+    }
   };
   const selectDecision = async (sequence: number) => {
     const ticket = ++selectionTicket.current,
@@ -372,7 +441,12 @@ export function PlayPage() {
       /* New tabs still select the original report and decision. */
     }
   }, [loading, reviewLoading, hand?.id, location.search]);
-  const view = snapshot ?? playback.frame?.view ?? hand,
+  const optimistic =
+    !reviewMode && pendingAction?.frame.view.id === hand?.id
+      ? pendingAction
+      : undefined;
+  const view =
+      snapshot ?? playback.frame?.view ?? optimistic?.frame.view ?? hand,
     feedbackMode = !reviewMode && !!hand?.complete && !playback.playing,
     raiseAction = hand?.legal.find((a) => a.kind === "raise"),
     callAction = hand?.legal.find((a) => a.kind === "call");
@@ -431,7 +505,7 @@ export function PlayPage() {
                     loading ||
                     busy ||
                     playback.playing ||
-                    (!!hand && !hand.complete)
+                    (!!hand && !hand.complete && !hand.stopped)
                   }
                   onChange={(e) => {
                     const selectedMode = e.target.value as "practice" | "sng";
@@ -439,6 +513,8 @@ export function PlayPage() {
                     if (selectedMode === "sng") {
                       setPlayers(2);
                       if (
+                        botId !== huSolverPreviewId &&
+                        botId !== huPracticalId &&
                         bots.some(
                           (b) => b.id === huSngReferenceId && b.available,
                         )
@@ -452,6 +528,8 @@ export function PlayPage() {
                           "baseline-heuristic/1",
                           "hu-v2.2.2-experimental",
                           huSngReferenceId,
+                          huSolverPreviewId,
+                          huPracticalId,
                         ].includes(botId) &&
                         !bots.some(
                           (b) => b.id === huSngReferenceId && b.available,
@@ -475,7 +553,7 @@ export function PlayPage() {
                     loading ||
                     busy ||
                     playback.playing ||
-                    (!!hand && !hand.complete)
+                    (!!hand && !hand.complete && !hand.stopped)
                   }
                   onChange={(e) => {
                     setPlayers(Number(e.target.value) as 2 | 6);
@@ -504,7 +582,7 @@ export function PlayPage() {
                     players !== 2 ||
                     busy ||
                     playback.playing ||
-                    (!!hand && !hand.complete)
+                    (!!hand && !hand.complete && !hand.stopped)
                   }
                   onChange={(e) =>
                     setStackBb(Number(e.target.value) as TrainingDepth)
@@ -580,7 +658,7 @@ export function PlayPage() {
                 loading ||
                 busy ||
                 playback.playing ||
-                (!!hand && !hand.complete)
+                (!!hand && !hand.complete && !hand.stopped)
               }
             >
               <label>
@@ -632,6 +710,8 @@ export function PlayPage() {
                         b.tableSizes.includes(players) &&
                         (mode !== "sng" ||
                           b.id === huSngReferenceId ||
+                          b.id === huSolverPreviewId ||
+                          b.id === huPracticalId ||
                           b.id === hand?.session?.botId) &&
                         (b.id !== huLegacySngReferenceId ||
                           hand?.session?.botId === huLegacySngReferenceId),
@@ -679,15 +759,26 @@ export function PlayPage() {
                 </label>
               )}
               <p>
-                {botId === huReferenceId
-                  ? `HU 参考候选限100BB；${referenceScenarioNames[referenceScenario]}。翻前参考所选场景，翻后复用原HU 2.2.2策略，整体强度未认证。`
-                  : botId === huSngReferenceId
-                    ? `数据增强Bot0.5（含有界翻前全下价格保护）：${referenceScenarioNames[referenceScenario]}；精确100BB翻前混频，其他深度与翻后复用原HU核心并计算有效金额。`
-                    : botId === "hu-v2.2.2-experimental"
-                      ? "HU 2.2.2为固定本地候选，整体强度未证明。"
-                      : botId === "sixmax-reference/0.2"
-                        ? "六人0.2限100BB无抽水；固定基础对手门通过，整体强度未认证。"
-                        : "基础对手使用轻量启发式，未作GTO声明。"}{" "}
+                {botId === huReferenceId ? (
+                  `HU 参考候选限100BB；${referenceScenarioNames[referenceScenario]}。翻前参考所选场景，翻后复用原HU 2.2.2策略，整体强度未认证。`
+                ) : botId === huSngReferenceId ? (
+                  `实验Bot：${referenceScenarioNames[referenceScenario]}。仅匹配的100BB翻前节点使用固定表；筹码变化、离树与翻后使用启发式，完整SNG策略尚未完成。`
+                ) : botId === huPracticalId ? (
+                  <p>
+                    范围权益与底池赔率驱动的轻量近似，适合连续练习；复盘不提供GTO
+                    EV评分。
+                  </p>
+                ) : botId === huSolverPreviewId ? (
+                  <strong aria-label="Solver研究预览限制">
+                    {solverPreviewNotice}
+                  </strong>
+                ) : botId === "hu-v2.2.2-experimental" ? (
+                  "HU 2.2.2为固定本地候选，整体强度未证明。"
+                ) : botId === "sixmax-reference/0.2" ? (
+                  "六人0.2限100BB无抽水；固定基础对手门通过，整体强度未认证。"
+                ) : (
+                  "基础对手使用轻量启发式，未作GTO声明。"
+                )}{" "}
                 {mode === "sng"
                   ? "单挑每方初始10000筹码（100BB），按钮轮转，每10手升盲；下一手保留剩余筹码，一方筹码归零结束。更改设置将新开一场。"
                   : "更改设置后将按设置新建练习会话。"}
@@ -775,7 +866,7 @@ export function PlayPage() {
                   第 {h.number} 手
                   <span>
                     {h.complete
-                      ? `${h.position ?? ""} · ${h.decisions} 次决策 · ${h.marked} 个疑问`
+                      ? `${h.position ?? ""} · ${h.decisions} 次Hero决策 · ${h.marked} 个疑问`
                       : "未完成"}
                   </span>
                   <small>
@@ -922,6 +1013,11 @@ export function PlayPage() {
                     : frameText(playback.frame)}
                 </strong>
               )}
+              {optimistic && (
+                <strong role="status" aria-label="行动确认中">
+                  已选择{optimistic.label} · 正在确认并等待对手…
+                </strong>
+              )}
               {snapshot && (
                 <button
                   onClick={() => {
@@ -939,14 +1035,18 @@ export function PlayPage() {
                 {view.session.botId === huReferenceId
                   ? `HU 参考候选 · ${view.session.reference ? referenceScenarioNames[view.session.reference.scenarioId] : "参考场景未记录"} · 翻后原HU策略`
                   : view.session.botId === huSngReferenceId
-                    ? "HU 数据增强 Bot 0.5 · 有效筹码与翻前全下价格保护"
-                    : view.session.botId === huLegacySngReferenceId
-                      ? "HU Bot 0.4 · 历史版本，存在翻前全下应对缺陷"
-                      : view.session.botId === "hu-v2.2.2-experimental"
-                        ? "HU Bot 2.2.2 · 实验候选"
-                        : view.session.botId === "sixmax-reference/0.2"
-                          ? "六人 Bot 0.2 · 实验候选"
-                          : "基础对手"}{" "}
+                    ? "HU 实验 Bot 0.5 · 完整SNG策略尚未完成"
+                    : view.session.botId === huPracticalId
+                      ? "HU 理论近似"
+                      : view.session.botId === huSolverPreviewId
+                        ? "HU Solver 研究预览 · 翻后覆盖有限"
+                        : view.session.botId === huLegacySngReferenceId
+                          ? "HU Bot 0.4 · 历史版本，存在翻前全下应对缺陷"
+                          : view.session.botId === "hu-v2.2.2-experimental"
+                            ? "HU Bot 2.2.2 · 实验候选"
+                            : view.session.botId === "sixmax-reference/0.2"
+                              ? "六人 Bot 0.2 · 实验候选"
+                              : "基础对手"}{" "}
                 · 本会话第 {view.session.handIndex} 手
                 {view.session.mode !== "rotate"
                   ? ` · ${view.session.mode === "fixed" ? "指定位置练习" : "随机位置练习"}`
@@ -958,9 +1058,9 @@ export function PlayPage() {
                 view={view}
                 hidden={feedbackMode && !showCompletedTable}
                 thinking={playback.thinking}
-                frame={playback.frame}
+                frame={playback.frame ?? optimistic?.frame}
                 frameLabel={
-                  playback.frame ? frameText(playback.frame) : undefined
+                  playback.frame ? frameText(playback.frame) : optimistic?.label
                 }
               />
             ) : (
@@ -1066,118 +1166,199 @@ export function PlayPage() {
                 </div>
               </div>
             )}
-            {!reviewMode && (!hand!.complete || playback.playing) && (
-              <section className={s.actionArea} aria-label="行动区">
-                <div className={s.actionHeading}>
-                  <strong
-                    role={busy && !playback.playing ? "status" : undefined}
-                    aria-live="polite"
-                  >
-                    {playback.playing
-                      ? "对手动作播放中"
-                      : busy
-                        ? "正在处理行动…"
-                        : "轮到你"}
-                    {!playback.playing && callAction
-                      ? ` · 待跟注 ${amount(callAction.amount!)}`
-                      : ""}
-                  </strong>
-                  <button
-                    disabled={
-                      busy ||
-                      playback.playing ||
-                      hand!.marks.includes(hand!.events.length)
-                    }
-                    onClick={() =>
-                      void run(async () =>
-                        setHand(
-                          await gameCall<HandView>("game_mark", {
-                            handId: hand!.id,
-                            decision: hand!.events.length,
-                          }),
-                        ),
-                      )
-                    }
-                  >
-                    {hand!.marks.includes(hand!.events.length)
-                      ? "已标记疑问"
-                      : "标记疑问"}
-                  </button>
-                </div>
-                <div
-                  className={s.actions}
-                  inert={playback.playing}
-                  style={{
-                    visibility: playback.playing ? "hidden" : undefined,
-                  }}
-                >
-                  {hand!.legal
-                    .filter((a) => a.kind !== "raise")
-                    .map((a) => (
-                      <button
-                        key={a.kind}
-                        disabled={busy}
-                        onClick={() => void run(() => act(a))}
-                      >
-                        {actionName(a.kind)}
-                        {a.kind === "call" ? ` ${amount(a.amount!)}` : ""}
-                      </button>
-                    ))}
-                  {raiseAction && (
-                    <>
-                      {hand?.sng && (
-                        <label>
-                          下注单位
-                          <select
-                            aria-label="下注单位"
-                            value={raiseInChips ? "chips" : "bb"}
-                            onChange={(e) => {
-                              setRaiseInChips(e.target.value === "chips");
-                              setRaise("");
-                            }}
-                          >
-                            <option value="bb">当前 BB</option>
-                            <option value="chips">筹码</option>
-                          </select>
-                        </label>
-                      )}
-                      <label>
-                        下注/加注至 {hand?.sng && raiseInChips ? "筹码" : "bb"}
-                        <input
-                          aria-label={
-                            hand?.sng && raiseInChips
-                              ? "下注/加注至筹码"
-                              : "下注/加注至 bb"
-                          }
-                          type="number"
-                          step={hand?.sng && raiseInChips ? "1" : "any"}
-                          min={raiseAction.min! / raiseUnit}
-                          max={raiseAction.max! / raiseUnit}
-                          value={raise}
-                          placeholder={String(raiseAction.min! / raiseUnit)}
-                          onChange={(e) => setRaise(e.target.value)}
-                        />
-                      </label>
-                      <button
-                        className={s.primary}
-                        disabled={busy}
-                        onClick={() => void run(() => act(raiseAction))}
-                      >
-                        下注/加注
-                      </button>
-                      <button
-                        disabled={busy}
-                        onClick={() => {
-                          setRaise(String(raiseAction.max! / raiseUnit));
-                        }}
-                      >
-                        填入全下额
-                      </button>
-                    </>
+            {!reviewMode &&
+              hand!.solverPause &&
+              !hand!.stopped &&
+              !playback.playing && (
+                <section className={s.actionArea} aria-label="Solver策略已暂停">
+                  <strong>Solver 对手已暂停</strong>
+                  <p>{solverPauseDescription(hand!.solverPause)}</p>
+                  {canRetrySolverPause(hand!.solverPause) && (
+                    <button
+                      disabled={busy}
+                      onClick={() =>
+                        void run(async () => {
+                          playback.cancel(false);
+                          setHand(
+                            await gameCall<HandView>("game_solver_resume", {
+                              handId: hand!.id,
+                              handRevision: hand!.revision,
+                            }),
+                          );
+                        })
+                      }
+                    >
+                      重试当前策略
+                    </button>
                   )}
-                </div>
+                  <button
+                    disabled={busy}
+                    onClick={() =>
+                      void run(async () => {
+                        playback.cancel(false);
+                        setHand(
+                          await gameCall<HandView>("game_solver_stop", {
+                            handId: hand!.id,
+                            handRevision: hand!.revision,
+                          }),
+                        );
+                      })
+                    }
+                  >
+                    停止本手，不计胜负
+                  </button>
+                </section>
+              )}
+            {!reviewMode && hand!.stopped && (
+              <section className={s.actionArea} aria-label="本手已停止">
+                <strong>本手已停止</strong>
+                <p>原行动已保存，没有自动弃牌，也未记录胜负或 EV 损失。</p>
+                <button disabled={busy} onClick={() => void run(create)}>
+                  按设置开始新练习
+                </button>
               </section>
             )}
+            {!reviewMode &&
+              !hand!.solverPause &&
+              !hand!.stopped &&
+              (!hand!.complete || playback.playing) && (
+                <section className={s.actionArea} aria-label="行动区">
+                  <div className={s.actionHeading}>
+                    <strong
+                      role={busy && !playback.playing ? "status" : undefined}
+                      aria-live="polite"
+                    >
+                      {playback.playing
+                        ? "对手动作播放中"
+                        : busy
+                          ? optimistic
+                            ? "行动确认中…"
+                            : "正在处理行动…"
+                          : "轮到你"}
+                      {!playback.playing && !optimistic && callAction
+                        ? ` · 待跟注 ${amount(callAction.amount!)}`
+                        : ""}
+                    </strong>
+                    <button
+                      disabled={
+                        busy ||
+                        playback.playing ||
+                        hand!.marks.includes(hand!.events.length)
+                      }
+                      onClick={() =>
+                        void run(async () =>
+                          setHand(
+                            await gameCall<HandView>("game_mark", {
+                              handId: hand!.id,
+                              decision: hand!.events.length,
+                            }),
+                          ),
+                        )
+                      }
+                    >
+                      {hand!.marks.includes(hand!.events.length)
+                        ? "已标记疑问"
+                        : "标记疑问"}
+                    </button>
+                  </div>
+                  {syncRequired && (
+                    <p role="alert">
+                      尚未确认服务器状态，请先
+                      <button
+                        disabled={busy}
+                        onClick={() =>
+                          void run(async () => {
+                            const id = hand!.id,
+                              origin = route.current;
+                            const saved = await gameCall<HandView>("game_get", {
+                              handId: id,
+                            });
+                            if (mounted.current && route.current === origin) {
+                              setHand(saved);
+                              setSyncRequired(false);
+                            }
+                          })
+                        }
+                      >
+                        同步当前手牌
+                      </button>
+                    </p>
+                  )}
+                  <div
+                    className={s.actions}
+                    inert={playback.playing || busy || syncRequired}
+                    style={{
+                      visibility: playback.playing ? "hidden" : undefined,
+                    }}
+                  >
+                    {hand!.legal
+                      .filter((a) => a.kind !== "raise")
+                      .map((a) => (
+                        <button
+                          key={a.kind}
+                          disabled={busy}
+                          onClick={() => void run(() => act(a))}
+                        >
+                          {actionName(a.kind)}
+                          {a.kind === "call" ? ` ${amount(a.amount!)}` : ""}
+                        </button>
+                      ))}
+                    {raiseAction && (
+                      <>
+                        {hand?.sng && (
+                          <label>
+                            下注单位
+                            <select
+                              aria-label="下注单位"
+                              value={raiseInChips ? "chips" : "bb"}
+                              onChange={(e) => {
+                                setRaiseInChips(e.target.value === "chips");
+                                setRaise("");
+                              }}
+                            >
+                              <option value="bb">当前 BB</option>
+                              <option value="chips">筹码</option>
+                            </select>
+                          </label>
+                        )}
+                        <label>
+                          下注/加注至{" "}
+                          {hand?.sng && raiseInChips ? "筹码" : "bb"}
+                          <input
+                            aria-label={
+                              hand?.sng && raiseInChips
+                                ? "下注/加注至筹码"
+                                : "下注/加注至 bb"
+                            }
+                            type="number"
+                            step={hand?.sng && raiseInChips ? "1" : "any"}
+                            min={raiseAction.min! / raiseUnit}
+                            max={raiseAction.max! / raiseUnit}
+                            value={raise}
+                            placeholder={String(raiseAction.min! / raiseUnit)}
+                            onChange={(e) => setRaise(e.target.value)}
+                          />
+                        </label>
+                        <button
+                          className={s.primary}
+                          disabled={busy}
+                          onClick={() => void run(() => act(raiseAction))}
+                        >
+                          下注/加注
+                        </button>
+                        <button
+                          disabled={busy}
+                          onClick={() => {
+                            setRaise(String(raiseAction.max! / raiseUnit));
+                          }}
+                        >
+                          填入全下额
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </section>
+              )}
             {view.complete &&
               !snapshot &&
               !playback.playing &&
@@ -1190,7 +1371,7 @@ export function PlayPage() {
                     本手结束 · Hero {hand!.payoffs[hand!.hero] >= 0 ? "+" : ""}
                     {amount(hand!.payoffs[hand!.hero])}
                   </strong>
-                  <span>已保存 {hand!.decisions.length} 次原始决策</span>
+                  <span>已保存 {hand!.events.length} 次行动</span>
                   {!reviewMode && (
                     <>
                       <button
@@ -1239,12 +1420,14 @@ export function PlayPage() {
             )}
             {reviewMode && !hand!.complete && (
               <div className={s.result}>
-                <span>本手尚未完成</span>
+                <span>
+                  {hand!.stopped ? "本手已停止，未计胜负" : "本手尚未完成"}
+                </span>
                 <button
                   className={s.primary}
                   onClick={() => navigate(`/play?hand=${hand!.id}`)}
                 >
-                  继续这手牌
+                  {hand!.stopped ? "返回练习" : "继续这手牌"}
                 </button>
               </div>
             )}
@@ -1252,20 +1435,31 @@ export function PlayPage() {
           <aside className={s.rail}>
             {reviewMode && hand!.complete ? (
               <>
-                <h2>你的决定</h2>
+                <h2>全手行动</h2>
                 <div className={s.decisions}>
-                  {hand!.decisions.map((d) => (
-                    <button
-                      key={d.sequence}
-                      aria-pressed={decision === d.sequence}
-                      disabled={busy || reviewLoading}
-                      onClick={() => void run(() => selectDecision(d.sequence))}
-                    >
-                      {streetNames[d.street]} · {actionName(d.kind)}
-                      {d.amount ? ` ${amount(d.amount)}` : ""}
-                      {d.marked ? " · 有疑问" : ""}
-                    </button>
-                  ))}
+                  {hand!.events
+                    .map((e, sequence) => ({
+                      ...e,
+                      sequence,
+                      marked: hand!.marks.includes(sequence),
+                    }))
+                    .map((d) => (
+                      <button
+                        key={d.sequence}
+                        aria-pressed={decision === d.sequence}
+                        disabled={busy || reviewLoading}
+                        onClick={() =>
+                          void run(() => selectDecision(d.sequence))
+                        }
+                      >
+                        {d.actor === hand!.hero
+                          ? "Hero"
+                          : `Bot${hand!.players > 2 ? ` ${d.actor + 1}` : ""}`}{" "}
+                        · {streetNames[d.street]} · {actionName(d.kind)}
+                        {d.amount ? ` ${amount(d.amount)}` : ""}
+                        {d.marked ? " · 有疑问" : ""}
+                      </button>
+                    ))}
                 </div>
                 {snapshot && (
                   <button
@@ -1323,7 +1517,7 @@ export function PlayPage() {
           </aside>
         </div>
       )}
-      {(!hand || hand.complete) && !playback.playing && (
+      {(!hand || hand.complete || hand.stopped) && !playback.playing && (
         <details className={s.backup}>
           <summary>练习备份</summary>
           <p>备份包含重放所需的完整发牌数据，不用于未见题。</p>

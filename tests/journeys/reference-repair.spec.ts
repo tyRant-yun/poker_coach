@@ -2,10 +2,11 @@ import { huSngReferenceId } from "../../src/modules/play/seating";
 import { test, expect } from "./test";
 import { mkdirSync } from "node:fs";
 import type { HandView } from "../../src/modules/play/domain";
-import { heroPreflopWeights } from "../../src/modules/play/hero-range-model";
+import { handClasses } from "../../src/modules/study/domain";
+import { canonicalCombo } from "../../src/modules/play/strategy";
 import { hash } from "../../runtime/store";
 
-test("data enhanced SNG: preflop EV, fractional ranges, flop multi-size EV and exact research return", async ({
+test("experimental SNG: fixed preflop frequencies, fractional ranges, flop EV and research return", async ({
   page,
   request,
 }) => {
@@ -68,9 +69,13 @@ test("data enhanced SNG: preflop EV, fractional ranges, flop multi-size EV and e
       { timeout: 140000, intervals: [500, 1000] },
     )
     .toBe("completed");
-  const preflop = report.nodes.find((n: any) => n.street === 0 && n.estimate),
+  const preflop = report.nodes.find(
+      (n: any) => n.street === 0 && n.referenceStrategy,
+    ),
     flop = report.nodes.find((n: any) => n.street === 1 && n.solutionId);
-  expect(preflop?.estimate.samples).toBeGreaterThanOrEqual(16);
+  expect(preflop?.quality).toBe("frequency-only");
+  expect(preflop?.gapBb).toBeUndefined();
+  expect(preflop?.estimate).toBeUndefined();
   expect(report.preflopFlow?.length).toBeGreaterThanOrEqual(2);
   expect(report.preflopFlow[0].action).toContain("limp");
   await page
@@ -78,10 +83,10 @@ test("data enhanced SNG: preflop EV, fractional ranges, flop multi-size EV and e
     .getByRole("button", { name: /^翻前/ })
     .click();
   await expect(
-    page.getByLabel("真实行动EV比较", { exact: true }),
+    page.getByLabel("来源策略频率（无EV评价）", { exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByLabel("真实行动EV比较", { exact: true }),
+    page.getByLabel("来源策略频率（无EV评价）", { exact: true }),
   ).toContainText("limp");
   await expect(
     page.getByLabel("四街决定EV差时间线").getByRole("button").first(),
@@ -110,13 +115,18 @@ test("data enhanced SNG: preflop EV, fractional ranges, flop multi-size EV and e
     ),
   ).toBeTruthy();
   expect(flop.actions.length).toBeGreaterThan(3);
-  expect(flop.heroRangeModel).toBe("same-bot-preflop");
-  const heroWeights = heroPreflopWeights(
-    report.preflopFlow,
-    hand.hero,
-    flop.sequence,
-    flop.board,
-  )!;
+  // This clean journey workspace has no accepted reference pack.
+  expect(flop.heroRangeModel).toBe("uniform-public");
+  const heroWeights = Object.fromEntries(
+    handClasses
+      .flatMap((h) => h.combos)
+      .filter(
+        (c) =>
+          !flop.board.includes(c.slice(0, 2)) &&
+          !flop.board.includes(c.slice(2)),
+      )
+      .map((c) => [canonicalCombo(c), 1]),
+  );
   expect(flop.heroRangeHash).toBe(
     hash(
       Object.fromEntries(
@@ -141,6 +151,10 @@ test("data enhanced SNG: preflop EV, fractional ranges, flop multi-size EV and e
   const range = page
     .locator("summary")
     .filter({ hasText: /展开筛选后的实际范围/ });
+  const botTheory = page.getByLabel("Bot动作理论对照", { exact: true });
+  await botTheory.locator("summary").click();
+  await expect(botTheory).toContainText("可对照 0 /", { timeout: 30000 });
+  await expect(botTheory).toContainText("未覆盖不能证明动作合理");
   await range.click();
   await expect(
     page
@@ -148,6 +162,151 @@ test("data enhanced SNG: preflop EV, fractional ranges, flop multi-size EV and e
       .locator("button small")
       .first(),
   ).toContainText("%");
+  const botRange = page.getByLabel("Bot范围匹配与筛选", { exact: true });
+  await expect(botRange.getByLabel("对手范围筛选路径")).not.toContainText(
+    "公共牌过滤",
+  );
+  const actionStep = botRange
+    .getByLabel("对手范围筛选路径")
+    .getByRole("button")
+    .filter({ hasText: "本步动作频率" })
+    .first();
+  await expect(actionStep).toContainText(
+    /Bot.*limp|Bot.*过牌|Bot.*跟注|Bot.*加注|Bot.*下注/,
+  );
+  await actionStep.click();
+  await expect(botRange.getByLabel("所选范围步骤依据")).toContainText(
+    "固定策略",
+  );
+  await expect(
+    botRange.getByText("本步动作频率", { exact: true }),
+  ).toBeVisible();
+  const heroRange = page.getByLabel("Hero可能范围", { exact: true });
+  await expect(heroRange).toHaveCount(1);
+  await expect(heroRange).toContainText("本机没有已接纳的标准参考表");
+  await heroRange
+    .getByRole("button", { name: "当前解范围", exact: true })
+    .click();
+  await expect(heroRange).toContainText("当前解 · 等权先验");
+  await heroRange
+    .locator("summary")
+    .filter({ hasText: "展开Hero可能范围" })
+    .click();
+  await expect(
+    heroRange.getByLabel("筛选后的13×13牌类范围", { exact: true }),
+  ).toBeVisible();
+  mkdirSync(".artifacts/range-step-hero-browser", { recursive: true });
+  await botRange.screenshot({
+    path: ".artifacts/range-step-hero-browser/bot-desktop.png",
+  });
+  await heroRange.screenshot({
+    path: ".artifacts/range-step-hero-browser/hero-desktop.png",
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await botRange.screenshot({
+    path: ".artifacts/range-step-hero-browser/bot-mobile.png",
+  });
+  await heroRange.screenshot({
+    path: ".artifacts/range-step-hero-browser/hero-mobile.png",
+  });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const comparison = page.getByLabel("双方范围权益与EV对比", { exact: true });
+  await comparison.locator("summary").click();
+  const distribution = page.getByRole("region", {
+    name: "双方范围分布",
+    exact: true,
+  });
+  const slider = distribution.getByRole("slider");
+  await expect(slider).toBeVisible({ timeout: 30000 });
+  const selectedHands = () =>
+    distribution
+      .locator('[aria-label*="分位手牌"]')
+      .evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+  await slider.press("Home");
+  await expect(slider).toHaveValue("0");
+  const firstHands = await selectedHands();
+  await slider.press("ArrowRight");
+  expect(await selectedHands()).not.toEqual(firstHands);
+  for (let i = 0; i < 8; i++) {
+    const before = await selectedHands();
+    await slider.press("ArrowRight");
+    expect(await selectedHands()).not.toEqual(before);
+  }
+  await slider.evaluate((input) => {
+    input.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
+    );
+    for (let i = 0; i < 12; i++)
+      input.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "ArrowRight",
+          repeat: true,
+          bubbles: true,
+        }),
+      );
+  });
+  const held = await slider.inputValue();
+  await slider.evaluate((input) => {
+    for (let i = 0; i < 12; i++)
+      input.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "ArrowRight",
+          repeat: true,
+          bubbles: true,
+        }),
+      );
+  });
+  await expect(slider).toHaveValue(held);
+  await slider.press("End");
+  await expect(slider).toHaveValue("100");
+  await expect(slider).toHaveAttribute("aria-valuetext", "100.0% 范围分位");
+  const lastHands = await selectedHands();
+  await slider.press("ArrowLeft");
+  expect(await selectedHands()).not.toEqual(lastHands);
+  await distribution
+    .getByRole("button", { name: "最右 100%", exact: true })
+    .click();
+  expect(await selectedHands()).toEqual(lastHands);
+  expect(await slider.evaluate((e) => getComputedStyle(e).padding)).toBe("0px");
+  const track = await slider.boundingBox();
+  expect(track).toBeTruthy();
+  await slider.press("Home");
+  await page.mouse.move(track!.x + 2, track!.y + track!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(
+    track!.x + track!.width - 1,
+    track!.y + track!.height / 2,
+    { steps: 8 },
+  );
+  await page.mouse.up();
+  await expect(slider).toHaveValue("100");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await distribution
+    .getByRole("button", { name: "最左 0%", exact: true })
+    .click();
+  await expect(slider).toHaveValue("0");
+  await distribution
+    .getByRole("button", { name: "最右 100%", exact: true })
+    .click();
+  await expect(slider).toHaveValue("100");
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  mkdirSync(".artifacts/range-inspector-browser", { recursive: true });
+  await distribution.screenshot({
+    path: ".artifacts/range-inspector-browser/mobile.png",
+  });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await distribution.screenshot({
+    path: ".artifacts/range-inspector-browser/desktop.png",
+  });
   await page.getByRole("button", { name: "研究此决策", exact: true }).click();
   await expect(
     page.getByLabel("固定解研究工作台", { exact: true }),

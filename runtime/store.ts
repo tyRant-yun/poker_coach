@@ -344,8 +344,14 @@ export class DiskStore {
   artifactFile(
     file: { path: string; hash: string; bytes: number },
     mediaType = "application/octet-stream",
+    limit = 2 * 1024 * 1024 * 1024,
   ): Artifact {
-    const limit = 2 * 1024 * 1024 * 1024;
+    if (
+      !Number.isSafeInteger(limit) ||
+      limit < 1 ||
+      limit > 4 * 1024 * 1024 * 1024
+    )
+      throw Error("ARTIFACT_INCOMPLETE: invalid file capacity");
     const stat = lstatSync(file.path);
     if (
       !/^[a-f0-9]{64}$/.test(file.hash) ||

@@ -108,14 +108,14 @@ export function botCatalog() {
     },
     {
       id: huSngReferenceId,
-      name: "HU 数据增强 Bot",
+      name: "HU 实验 Bot · 固定翻前表与启发式续街",
       version: "0.5.0",
       tableSizes: [2],
       available:
         existsSync(python()) &&
         referenceCatalog(huSngReferenceId).some((s) => s.available),
       status: "experimental",
-      description: "真实翻前混频＋原HU 2.2.2续街与河牌保护；支持连续筹码和升盲",
+      description: "匹配的100BB翻前固定表；深度变化、离树及翻后采用旧启发式，完整SNG策略未完成",
       scenarios: referenceCatalog(huSngReferenceId),
     },
     {

@@ -177,7 +177,7 @@ test(
 );
 
 test(
-  "new SNG provider produces honest preflop model EV instead of blanket unsupported",
+  "new SNG report uses exact fixed frequencies without rollout EV grading",
   { timeout: 120000 },
   async () => {
     const directory = mkdtempSync(join(tmpdir(), "reference-ev-"));
@@ -219,17 +219,27 @@ test(
       assert.equal(report.status, "completed", JSON.stringify(report));
       const n = report.nodes[0];
       assert.equal(n.status, "completed", n.reason);
-      assert.equal(n.quality, "model-estimate");
-      assert(n.estimate.samples >= 16);
-      assert(n.actions.length >= 4);
+      assert.equal(n.quality, "frequency-only");
+      assert(n.referenceStrategy.length >= 2);
       assert(
-        n.actions.every(
-          (a: any) =>
-            Number.isFinite(a.evBb) && Number.isFinite(a.standardErrorBb),
-        ),
+        Math.abs(
+          n.referenceStrategy.reduce(
+            (sum: number, a: any) => sum + a.frequency,
+            0,
+          ) - 1,
+        ) < 1e-6,
       );
-      assert.equal(n.actions.find((a: any) => a.action === "Fold").evBb, 0);
+      assert.equal(n.estimate, undefined);
+      assert.equal(n.actions, undefined);
+      assert.equal(n.gapBb, undefined);
       assert(n.botRange.status === "available");
+      const heroRange: any = await call("game_review_hero_range", {
+        handId: h.id,
+        decision: n.sequence,
+      });
+      assert.equal(heroRange.status, "unavailable");
+      assert.equal(heroRange.weights, undefined);
+      assert.equal(n.heroRangeModel, "uniform-public");
     } finally {
       service.close();
       rmSync(directory, { recursive: true, force: true });

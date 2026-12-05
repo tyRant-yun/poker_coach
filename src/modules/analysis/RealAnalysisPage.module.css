@@ -375,3 +375,24 @@
 .page [hidden] {
   display: none !important;
 }
+
+.spotSummary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: #f0f6f2;
+  border: 1px solid #bed3c5;
+  padding: 12px 14px;
+  border-radius: 8px;
+  margin: 12px 0;
+}
+.spotSummary > span {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: #2c5240;
+}
+.researchContext {
+  padding: 14px 18px;
+}

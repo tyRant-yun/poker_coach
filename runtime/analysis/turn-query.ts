@@ -1,6 +1,7 @@
 import type { TurnPage, WideFlopPage } from "../../contracts/solver/turn.ts";
 import type { TurnInput } from "../../contracts/solver/turn.ts";
 import type { WidePostflopPage } from "../../contracts/solver/wide-postflop.ts";
+import type { GeneralPostflopPage } from "../../contracts/solver/general-postflop.ts";
 import type {
   RealInputs,
   RealSolution,
@@ -57,7 +58,12 @@ export function projectTurnPage(
   input: PageInput,
   a: Query,
   selection: ReturnType<typeof turnSelection>,
-  page: TurnPage | WideFlopPage | WidePostflopPage,
+  page:
+    | TurnPage
+    | WideFlopPage
+    | WidePostflopPage
+    | GeneralPostflopPage
+    | (Omit<GeneralPostflopPage, "schemaVersion"> & { schemaVersion: 9 }),
 ) {
   const mass = page.aggregate.denominator,
     n = page.node,

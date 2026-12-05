@@ -138,7 +138,8 @@ test(
         report = await call("game_review_report", { handId });
       }
       assert.equal(report.status, "completed", JSON.stringify(report));
-      assert.equal(report.nodes.length, 4);
+      assert.equal(report.nodes.length, 8);
+      assert.equal(report.nodes.filter((n) => n.actorRole !== "bot").length, 4);
       mkdirSync(".artifacts/auto-review", { recursive: true });
       writeFileSync(
         ".artifacts/auto-review/evidence.json",
@@ -164,7 +165,9 @@ test(
         ),
       );
       assert.equal(
-        report.nodes.filter((n) => n.status === "completed").length,
+        report.nodes.filter(
+          (n) => n.status === "completed" && n.actorRole !== "bot",
+        ).length,
         3,
         JSON.stringify(report),
       );
@@ -173,7 +176,9 @@ test(
         service.state.exposures.includes("real-analysis:possible"),
         "reading a completed report records reference exposure",
       );
-      for (const node of report.nodes.filter((n) => n.status === "completed")) {
+      for (const node of report.nodes.filter(
+        (n) => n.status === "completed" && n.actorRole !== "bot",
+      )) {
         const snapshot = inputs.find(
           (i) => i.sequence === node.sequence,
         )!.snapshot;
@@ -236,15 +241,21 @@ test(
         sourceId: string;
         caseId: string;
         sessionId: string;
-      }>("game_review_open", { handId, decision: report.nodes[3].sequence });
-      assert.equal(opened.caseId, report.nodes[3].caseId);
+      }>("game_review_open", {
+        handId,
+        decision: report.nodes.filter((n) => n.actorRole !== "bot")[3].sequence,
+      });
+      assert.equal(
+        opened.caseId,
+        report.nodes.filter((n) => n.actorRole !== "bot")[3].caseId,
+      );
       const origin = await call<ResearchSession>("real_research_get", {
         sessionId: opened.sessionId,
       });
       assert.equal(origin.origin.reportId, cachedReport.reportId);
       assert.equal(
         origin.origin.original!.solution.id,
-        report.nodes[3].solutionId,
+        report.nodes.filter((n) => n.actorRole !== "bot")[3].solutionId,
       );
       assert.equal(origin.origin.workspaceId, "local");
       const fork = await call<ResearchSession>("real_research_fork", {
@@ -316,7 +327,10 @@ test(
         handId,
       });
       assert.equal(recovered.status, "cancelled");
-      assert.equal(recovered.nodes[3].solutionId, report.nodes[3].solutionId);
+      assert.equal(
+        recovered.nodes.filter((n) => n.actorRole !== "bot")[3].solutionId,
+        report.nodes.filter((n) => n.actorRole !== "bot")[3].solutionId,
+      );
       assert.deepEqual(
         await call("real_research_get", { sessionId: origin.id }),
         origin,

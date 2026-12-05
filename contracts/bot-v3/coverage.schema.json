@@ -1,0 +1,210 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "contract": {
+      "type": "string",
+      "const": "riverline-policy-coverage/1"
+    },
+    "provider": {
+      "type": "string",
+      "enum": ["hu-equilibrium/1", "sixmax-equilibrium/1"]
+    },
+    "status": {
+      "type": "string",
+      "enum": ["candidate", "qualified"]
+    },
+    "policyReleaseSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "sourceSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "engineSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "rules": {
+      "type": "object",
+      "properties": {
+        "originPlayers": {
+          "anyOf": [
+            {
+              "type": "number",
+              "const": 2
+            },
+            {
+              "type": "number",
+              "const": 6
+            }
+          ]
+        },
+        "modes": {
+          "minItems": 1,
+          "maxItems": 2,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["fixed-stack", "hu-sng"]
+          }
+        },
+        "rake": {
+          "type": "string",
+          "const": "zero"
+        },
+        "ante": {
+          "type": "number",
+          "const": 0
+        },
+        "utility": {
+          "type": "string",
+          "const": "current-hand-chip-ev/1"
+        }
+      },
+      "required": ["originPlayers", "modes", "rake", "ante", "utility"],
+      "additionalProperties": false
+    },
+    "depthDomain": {
+      "type": "object",
+      "properties": {
+        "minChips": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 1000000
+        },
+        "maxChips": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 1000000
+        },
+        "minBigBlind": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 1000000
+        },
+        "maxBigBlind": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 1000000
+        },
+        "gridBb": {
+          "minItems": 1,
+          "maxItems": 128,
+          "type": "array",
+          "items": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 10000
+          }
+        },
+        "betweenGrid": {
+          "type": "string",
+          "enum": [
+            "qualified-interpolation",
+            "constrained-resolve",
+            "unsupported"
+          ]
+        },
+        "shortBlind": {
+          "type": "string",
+          "enum": ["exact-model", "unsupported"]
+        }
+      },
+      "required": [
+        "minChips",
+        "maxChips",
+        "minBigBlind",
+        "maxBigBlind",
+        "gridBb",
+        "betweenGrid",
+        "shortBlind"
+      ],
+      "additionalProperties": false
+    },
+    "streets": {
+      "minItems": 1,
+      "maxItems": 4,
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 3
+      }
+    },
+    "offTree": {
+      "type": "string",
+      "enum": ["exact-prefix-constrained-resolve", "unsupported"]
+    },
+    "foldedPlayerCorrelation": {
+      "type": "string",
+      "enum": [
+        "not-applicable-native-hu",
+        "modelled-and-qualified",
+        "unqualified"
+      ]
+    },
+    "numericalCertificateSha256": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "strengthCertificateSha256": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "resourceCertificateSha256": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "missingQualifiedAction": {
+      "type": "string",
+      "const": "pause"
+    },
+    "legacyCoreCallsAllowed": {
+      "type": "number",
+      "const": 0
+    }
+  },
+  "required": [
+    "contract",
+    "provider",
+    "status",
+    "policyReleaseSha256",
+    "sourceSha256",
+    "engineSha256",
+    "rules",
+    "depthDomain",
+    "streets",
+    "offTree",
+    "foldedPlayerCorrelation",
+    "numericalCertificateSha256",
+    "strengthCertificateSha256",
+    "resourceCertificateSha256",
+    "missingQualifiedAction",
+    "legacyCoreCallsAllowed"
+  ],
+  "additionalProperties": false,
+  "$comment": "Structural schema only. Apply bot-v3 semantic gates and request binding before accepting an action; see README.md."
+}

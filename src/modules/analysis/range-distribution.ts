@@ -13,6 +13,61 @@ export type RangeDistributionSeries = {
 };
 export type DistributionMetric = "equity" | "evBb";
 
+type Segment = { x0: number; x1: number };
+
+export function segmentAtQuantile<T extends Segment>(
+  segments: readonly T[] | null,
+  quantile: number,
+) {
+  if (!segments?.length) return undefined;
+  if (quantile >= 1) return segments[segments.length - 1];
+  return (
+    segments.find((segment) => quantile < segment.x1) ??
+    segments[segments.length - 1]
+  );
+}
+
+/** Move across one weighted interval, so one press changes at least one hand. */
+export function adjacentQuantile(
+  series: (readonly Segment[] | null)[],
+  quantile: number,
+  direction: -1 | 1,
+) {
+  const q = Math.max(0, Math.min(1, quantile));
+  const boundaries = [
+    ...new Set([
+      0,
+      1,
+      ...series.flatMap((s) => (s ?? []).flatMap(({ x0, x1 }) => [x0, x1])),
+    ]),
+  ]
+    .filter((x) => x >= 0 && x <= 1)
+    .sort((a, b) => a - b);
+  const current = series.flatMap((segments) => {
+    const segment = segmentAtQuantile(segments, q);
+    return segment ? [segment] : [];
+  });
+  if (!current.length) return direction === 1 ? 1 : 0;
+  if (direction === 1) {
+    const edge = Math.min(...current.map((s) => s.x1));
+    const next = boundaries.find((x) => x > edge + 1e-14);
+    return next === undefined ? 1 : (edge + next) / 2;
+  }
+  const edge = Math.max(...current.map((s) => s.x0));
+  let index = boundaries.length - 1;
+  while (index > 0 && boundaries[index] >= edge - 1e-14) index--;
+  return edge <= 0 ? 0 : (boundaries[index] + edge) / 2;
+}
+
+export function quantileLabel(value: number) {
+  if (value <= 0) return "0.0%";
+  if (value >= 100) return "100.0%";
+  // A tiny final interval must never be rounded into a false endpoint.
+  if (value > 99.9) return ">99.9%";
+  if (value < 0.1) return "<0.1%";
+  return `${value.toFixed(1)}%`;
+}
+
 export function summarizeRange(rows: RangeDistributionRow[]) {
   const positive = rows.filter(
     (r) => r.conditionalProbability !== null && r.conditionalProbability > 0,

@@ -1,3 +1,7 @@
+import {
+  practicalReviewNode,
+  practicalAuditNode,
+} from "../policy/practical-projection.ts";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -23,15 +27,19 @@ import {
   actionIndex,
 } from "../../src/modules/play/review.ts";
 import { usesTurnPath } from "../../src/modules/analysis/real-domain.ts";
-import { evaluatePreflopActions } from "./preflop-rollout.ts";
+import { fixedPreflopComparison } from "../../src/modules/play/preflop-comparison.ts";
 import { preflopRangeFlow } from "./preflop-flow.ts";
-import {
-  heroPreflopWeights,
-  heroRangeDescription,
-} from "../../src/modules/play/hero-range-model.ts";
-import { policyModelWarning } from "../../src/modules/play/feedback.ts";
+import { heroRangeDescription } from "../../src/modules/play/hero-range-model.ts";
 import { queryReference } from "../bots/reference-query.ts";
-import { isReferenceBot } from "../../src/modules/play/seating.ts";
+import {
+  isReferenceBot,
+  huSolverPreviewId,
+  huPracticalId,
+} from "../../src/modules/play/seating.ts";
+import {
+  solverAuditNode,
+  solverReviewNode,
+} from "../policy/review-projection.ts";
 import type {
   RangeProfile,
   ReviewInput,
@@ -142,6 +150,7 @@ export class AutoReviewService {
     useLatestReference = false,
     requestedTarget?: ReviewTarget,
     deferred = false,
+    prioritySequence?: number,
   ) {
     let existing = this.read(handId);
     if (existing && !force) {
@@ -175,6 +184,14 @@ export class AutoReviewService {
           ? existing.referenceHash
           : (this.strategies?.referenceForDepth(this.game.reviewProfile(handId))
               ?.summary.hash ?? null);
+    if (
+      prioritySequence !== undefined &&
+      (!existing?.nodes.some((n) => n.sequence === prioritySequence) ||
+        existing.target !== target ||
+        existing.profile !== profile ||
+        useLatestReference)
+    )
+      throw Error("逐行动分析须使用当前报告的同一目标与范围设置");
     if (force && this.active?.handId === handId) {
       this.cancel(handId);
       existing = this.read(handId);
@@ -192,6 +209,7 @@ export class AutoReviewService {
     const report: ReviewReport = {
       deferred,
       version: "auto-review/3",
+      actionCoverage: "all",
       target,
       handId,
       reportId: randomUUID(),
@@ -201,6 +219,18 @@ export class AutoReviewService {
       status: "queued",
       updated: "",
       nodes: [],
+      ...(prioritySequence !== undefined && existing
+        ? {
+            prioritySequence,
+            handHash: existing.handHash,
+            heroReferenceHash: existing.heroReferenceHash,
+            nodes: structuredClone(existing.nodes).map((n) =>
+              n.sequence === prioritySequence
+                ? { ...n, status: "facts" as const }
+                : n,
+            ),
+          }
+        : {}),
     };
     this.save(report);
     return report;
@@ -285,10 +315,69 @@ export class AutoReviewService {
       reportId?: string;
       useLatestReference?: boolean;
       target?: ReviewTarget;
+      allowActionTemplate?: boolean;
     },
   ) {
     if (this.game.restricted() || this.store.state.independent)
       throw Error("INFORMATION_RESTRICTED: 完成当前整手或独立题后再查看报告");
+    if (name === "game_review_hero_range") {
+      const selected = (await this.game.reviewInputs(input.handId, "all")).find(
+        (i) => i.sequence === input.decision,
+      );
+      if (!selected) throw Error("原行动不存在");
+      selected.snapshot = {
+        ...selected.snapshot,
+        hero: this.game.reviewProfile(input.handId).hero,
+      };
+      return (
+        this.strategies?.heroReference(selected, {
+          allowApproximateDepth: true,
+          allowActionTemplate: input.allowActionTemplate,
+        }) ?? {
+          status: "unavailable",
+          approximate: false,
+          adjustments: [],
+          path: [],
+          reason: "标准参考库未接入",
+        }
+      );
+    }
+    if (name === "game_review_bot_theory") {
+      const inputs = await this.game.reviewInputs(input.handId, "bot");
+      if (this.game.reviewProfile(input.handId).botId === huPracticalId) {
+        const nodes = [];
+        for (const i of inputs) {
+          const result = await this.game.reviewPracticalPolicy(
+            input.handId,
+            i.sequence,
+          );
+          if (result) nodes.push(practicalAuditNode(result, i));
+        }
+        return { engineId: "theory-practical/1", handId: input.handId, nodes };
+      }
+      if (this.game.reviewProfile(input.handId).botId === huSolverPreviewId) {
+        const nodes = [];
+        for (const i of inputs) {
+          const result = await this.game.reviewSolverPolicy(
+            input.handId,
+            i.sequence,
+          );
+          if (result) nodes.push(solverAuditNode(result, i));
+        }
+        return {
+          engineId: this.strategies?.policy.id ?? "unavailable",
+          handId: input.handId,
+          nodes,
+        };
+      }
+      return (
+        this.strategies?.auditBot(input.handId, inputs) ?? {
+          engineId: "unavailable",
+          handId: input.handId,
+          nodes: [],
+        }
+      );
+    }
     if (name === "game_review_report") {
       // Validate completion even before an old hand's derived cache exists.
       const hand = await this.game.execute("game_get", {
@@ -297,7 +386,15 @@ export class AutoReviewService {
       });
       if (!hand.ok || !(hand.data as { complete: boolean }).complete)
         throw Error("INFORMATION_RESTRICTED: 本手尚未完成");
-      const existing = this.read(input.handId, input.reportId);
+      let existing = this.read(input.handId, input.reportId);
+      if (existing && !input.reportId && existing.actionCoverage !== "all")
+        existing = this.enqueue(
+          input.handId,
+          existing.profile,
+          true,
+          false,
+          existing.target,
+        );
       if (input.reportId && !existing)
         throw Error("指定报告版本不存在，未切换到当前报告");
       const report = existing ?? this.enqueue(input.handId);
@@ -417,6 +514,8 @@ export class AutoReviewService {
         true,
         input.useLatestReference,
         input.target,
+        false,
+        input.decision,
       );
     } else if (name === "game_review_cancel")
       result = this.cancel(input.handId);
@@ -433,7 +532,7 @@ export class AutoReviewService {
       });
       if (!sourceReply.ok) throw Error(sourceReply.message);
       const source = sourceReply.data as ResearchSource;
-      const chosen = (await this.game.reviewInputs(input.handId)).find(
+      const chosen = (await this.game.reviewInputs(input.handId, "all")).find(
         (i) => i.sequence === input.decision,
       )!;
       const solution = node?.solutionId
@@ -878,11 +977,96 @@ export class AutoReviewService {
     node: ReviewNode,
     report: ReviewReport,
     token: string,
+    allowLocal = true,
   ) {
     const started = performance.now();
     node.status = "running";
     node.reason = "按当手固定Bot版本与公开行动重建对手范围";
     this.save(report);
+    const practical = await this.game.reviewPracticalPolicy(
+      report.handId,
+      input.sequence,
+    );
+    if (this.cancelled(token)) return;
+    if (practical) {
+      Object.assign(node, practicalReviewNode(practical, input.actorRole));
+      this.save(report);
+      if (node.street > 0) {
+        node.localAnalysis = {
+          basis: "separate-local-reference",
+          status: "pending",
+        };
+        try {
+          if (!allowLocal)
+            throw Error(
+              "本手自动局部EV分析已达8个节点上限；实际频率与范围仍保留",
+            );
+          if (
+            practical.actorRange.status !== "available" ||
+            practical.opponentRange.status !== "available"
+          )
+            throw Error("双方近似范围不可用，不能补填局部EV");
+          const ownRange = Object.fromEntries(
+            Object.entries(practical.actorRange.weights!).map(([c, w]) => [
+              c,
+              w * 10000,
+            ]),
+          );
+          await this.analyzeRanges(
+            input,
+            node,
+            report,
+            token,
+            ownRange,
+            practical.opponentRange.weights!,
+            {
+              provider: huPracticalId,
+              sourceHash: practical.binding.executionReleaseHash,
+              rangeHash: hash([ownRange, practical.opponentRange.weights]),
+            },
+            node.street === 3 ? 20 : 30,
+          );
+          if (!this.cancelled(token)) node.localAnalysis.status = "completed";
+        } catch (error) {
+          if (this.cancelled(token)) return;
+          node.localAnalysis = {
+            basis: "separate-local-reference",
+            status: "unavailable",
+            reason: (error as Error).message,
+          };
+          node.status = "facts";
+          node.reason += " 独立局部EV暂不可用：" + (error as Error).message;
+        }
+      }
+      node.elapsedMs = performance.now() - started;
+      return;
+    }
+    const original = await this.game.reviewSolverPolicy(
+      report.handId,
+      input.sequence,
+      () => this.cancelled(token),
+    );
+    if (this.cancelled(token)) return;
+    if (original) {
+      Object.assign(node, solverReviewNode(original, input));
+      node.elapsedMs = performance.now() - started;
+      return;
+    }
+    if (input.actorRole === "bot") {
+      const evaluation = this.strategies?.evaluate(
+        input,
+        report.heroReferenceHash,
+      );
+      if (node.street === 0 && evaluation) Object.assign(node, evaluation);
+      else {
+        node.status = "facts";
+        node.reason =
+          "保留Bot实际公开行动；此旧版本暂无该行动的同源EV分析，可使用独立标准策略对照。";
+      }
+      return;
+    }
+    if (!allowLocal && node.street > 0)
+      throw Error("本手自动局部EV分析已达8个节点上限");
     let context;
     try {
       context = await this.game.reviewBotContext(report.handId, input, () =>
@@ -906,16 +1090,19 @@ export class AutoReviewService {
     if (!weights || result.status !== "available")
       throw Error(result.reason ?? "固定Bot条件范围不可用");
     const hero = localHeroPlayer(input);
+    const reference = this.strategies?.heroReference(
+      input,
+      { allowApproximateDepth: false },
+      report.heroReferenceHash ?? null,
+    );
+    node.heroReference = reference;
     const hypothesis =
-      node.street > 0
-        ? heroPreflopWeights(
-            report.preflopFlow,
-            input.snapshot.hero,
-            input.sequence,
-            input.snapshot.board,
-          )
+      reference?.status === "available" && !reference.approximate
+        ? reference.weights
         : undefined;
-    node.heroRangeModel = hypothesis ? "same-bot-preflop" : "uniform-public";
+    node.heroRangeModel = hypothesis
+      ? "standard-reference-preflop"
+      : "uniform-public";
     const ownRange = hypothesis
       ? Object.fromEntries(
           Object.entries(hypothesis).map(([c, w]) => [c, w * 10000]),
@@ -946,21 +1133,8 @@ export class AutoReviewService {
         ? [ownClasses, opponentClasses]
         : [opponentClasses, ownClasses];
     if (node.street === 0) {
-      const estimate = await evaluatePreflopActions({
-        input,
-        opponentWeights: weights,
-        provider: context.provider,
-        reference: context.reference,
-        samples: 128,
-        maxSeconds: 45,
-        cancelled: () => this.cancelled(token),
-      });
-      node.actions = estimate.actions.map((a) => ({
-        ...a,
-        action: a.action.startsWith("Raise ")
-          ? `Raise(${a.action.slice(6)})`
-          : a.action[0].toUpperCase() + a.action.slice(1),
-      }));
+      // Evaluate only an exact table hit. Frozen-core/off-tree responses describe
+      // actual opponent behavior, but cannot serve as a poker theory answer.
       if (
         context.reference &&
         isReferenceBot(context.provider) &&
@@ -972,64 +1146,64 @@ export class AutoReviewService {
           { op: "probabilities", request: context.decisionRequest },
           () => this.cancelled(token),
         );
-        if (
-          policy.provider !== context.provider ||
-          !Array.isArray(policy.distribution)
-        )
-          throw Error("翻前精确频率来源不符");
-        for (const action of node.actions) {
-          const match = /^Raise\((\d+)\)$/.exec(action.action);
-          action.frequency = policy.distribution.reduce(
-            (sum: number, entry: any) =>
-              sum +
-              (entry[0]?.kind ===
-                (match ? "raise" : action.action.toLowerCase()) &&
-              (!match || entry[0].amount === Number(match[1]))
-                ? entry[1]
-                : 0),
-            0,
-          );
-        }
+        if (policy.provider !== context.provider)
+          throw Error("翻前频率来源不符");
+        Object.assign(node, fixedPreflopComparison(policy));
+      } else {
+        Object.assign(node, fixedPreflopComparison({}));
       }
-      node.chosenIndex = estimate.chosenIndex;
-      node.estimate = {
-        samples: estimate.samples,
-        model: estimate.model,
-        sourceHash: estimate.sourceHash,
-        gapLowBb: estimate.pairedGap.lowBb,
-        gapHighBb: estimate.pairedGap.highBb,
-      };
-      const bestEstimate = node.actions.reduce((a, b) =>
-        a.evBb > b.evBb ? a : b,
-      );
-      if (
-        bestEstimate.boundary &&
-        bestEstimate.opponentResponses?.fold === estimate.samples
-      )
-        node.estimate.responseWarning =
-          "本批全下样本中对手全部弃牌，尚未采到跟注或再加注；零样本标准误不证明全下无风险，不据此判定确定损失。";
-      node.quality = "model-estimate";
-      if (
-        estimate.pairedGap.lowBb > 0 &&
-        !policyModelWarning(node) &&
-        !node.estimate.responseWarning
-      )
-        node.gapBb = estimate.pairedGap.estimateBb;
-      node.status = "completed";
-      node.reason = `按固定Bot策略和动作条件范围，重新抽取未知手牌/未来牌，使用${estimate.samples}组共同样本完整结算。当前BB下的模型EV估计；后续Hero也按同Bot策略，不是完整GTO。候选最佳与原行动差值区间[${estimate.pairedGap.lowBb.toFixed(3)}, ${estimate.pairedGap.highBb.toFixed(3)}] bb，区间含0不判确定错误。${["hu-cfr-reference/0.4", "hu-cfr-reference/0.5"].includes(context.provider) ? "频率来自固定策略的精确查询。" : "频率是该策略样本中的选择比例。"}`;
+      node.elapsedMs = performance.now() - started;
       return;
     }
-    const config = botPostflopConfiguration(input, weights);
+    await this.analyzeRanges(input, node, report, token, ownRange, weights, {
+      provider: context.provider,
+      sourceHash: result.sourceHash,
+      rangeHash: result.rangeHash,
+    });
+    node.elapsedMs = performance.now() - started;
+  }
+  private async analyzeRanges(
+    input: ReviewInput,
+    node: ReviewNode,
+    report: ReviewReport,
+    token: string,
+    ownRange: Record<string, number>,
+    weights: Record<string, number>,
+    identity: { provider: string; sourceHash?: string; rangeHash?: string },
+    maxSeconds?: number,
+  ) {
+    const hero = localHeroPlayer(input);
+    node.status = "running";
+    this.save(report);
+    node.player = hero;
+    node.rangeCounts =
+      hero === 0
+        ? [
+            Object.values(ownRange).filter((w) => w > 0).length,
+            Object.values(weights).filter((w) => w > 0).length,
+          ]
+        : [
+            Object.values(weights).filter((w) => w > 0).length,
+            Object.values(ownRange).filter((w) => w > 0).length,
+          ];
+    const config = botPostflopConfiguration(
+      input,
+      weights,
+      node.practicalPolicy ? [1 / 3, 0.75, 1.5] : undefined,
+    );
     config.config.ranges[hero] = ownRange;
     node.sourceTableContext = config.tableContext;
     const solved = await this.obtainSolution(
       config,
       token,
-      { maxIterations: 100000, maxSeconds: node.street === 3 ? 30 : 180 },
+      {
+        maxIterations: 100000,
+        maxSeconds: maxSeconds ?? (node.street === 3 ? 30 : 180),
+      },
       hash([
-        context.provider,
-        result.sourceHash,
-        result.rangeHash,
+        identity.provider,
+        identity.sourceHash,
+        identity.rangeHash,
         config.tableContext,
       ]),
       config.publicBetLock,
@@ -1102,7 +1276,7 @@ export class AutoReviewService {
         ? undefined
         : row.evBb * scale;
     node.coverage = {
-      source: "bot-policy",
+      source: node.practicalPolicy ? "assumed-range" : "bot-policy",
       actions: "partial",
       continuation: multiStreet ? "checkdown" : "bounded-tree",
       missingActions: [
@@ -1110,8 +1284,8 @@ export class AutoReviewService {
         ...(multiStreet ? ["当前候选后的再加注；后续街下注"] : []),
       ],
       evidence: [
-        result.sourceHash!,
-        result.rangeHash!,
+        identity.sourceHash!,
+        identity.rangeHash!,
         solution.ref.contentHash,
       ],
     };
@@ -1120,9 +1294,11 @@ export class AutoReviewService {
         scale *
         Math.max(0, Math.max(...row.actionEvBb) - row.actionEvBb[chosenIndex]);
     node.status = "completed";
-    node.elapsedMs = performance.now() - started;
+
     node.reason =
-      "对手采用当手固定Bot版本及其此前公开行动的条件范围；" +
+      (node.practicalPolicy
+        ? "双方范围来自公开历史下的理论近似假设；独立Solver只比较本次声明的局部模型，非实战Bot的行动EV。"
+        : "对手采用当手固定Bot版本及其此前公开行动的条件范围；") +
       heroRangeDescription(node.heroRangeModel) +
       "查询实际手牌时按联合兼容组合处理阻断。历史投入沉入局部底池，已发生下注固定为公共前缀，短码跟注不能赢取的超额部分按未跟注退款处理，避免再次筛选范围。后续按本树参考策略延续，属于Bot条件范围下的参考EV，不是锁定Bot全策略的剥削收益。" +
       (multiStreet
@@ -1268,8 +1444,15 @@ export class AutoReviewService {
     try {
       report.status = "running";
       this.save(report);
-      const inputs = await this.game.reviewInputs(report.handId);
+      const inputs = await this.game.reviewInputs(report.handId, "all");
       if (this.cancelled(token)) return;
+      if (report.heroReferenceHash === undefined) {
+        report.heroReferenceHash = inputs.length
+          ? (this.strategies?.heroReference(inputs[0], {
+              allowApproximateDepth: false,
+            }).source?.hash ?? null)
+          : null;
+      }
       const oldNodes = report.handHash === hash(inputs) ? report.nodes : [];
       report.handHash = hash(inputs);
       if (report.referenceHash === undefined)
@@ -1299,7 +1482,7 @@ export class AutoReviewService {
             );
             report.preflopFlow = await preflopRangeFlow(
               context,
-              inputs[0].snapshot.hero,
+              this.game.reviewProfile(report.handId).hero,
               () => this.cancelled(token),
             );
           } catch (error) {
@@ -1317,21 +1500,23 @@ export class AutoReviewService {
           .filter((n) => n.status !== "completed")
           .sort(
             (a, b) =>
-              Number(b.marked) - Number(a.marked) || a.street - b.street,
+              Number(b.sequence === report.prioritySequence) -
+                Number(a.sequence === report.prioritySequence) ||
+              Number(b.marked) - Number(a.marked) ||
+              Number(a.actorRole === "bot") - Number(b.actorRole === "bot") ||
+              b.street - a.street ||
+              a.sequence - b.sequence,
           );
-        for (const [index, node] of ordered.entries()) {
+        let localCount = 0;
+        for (const node of ordered) {
           if (this.cancelled(token)) return;
-          if (index >= 8) {
-            node.status = "unsupported";
-            node.reason = "本手最多自动分析8个节点";
-            continue;
-          }
           try {
             await this.analyzeBot(
               inputs.find((i) => i.sequence === node.sequence)!,
               node,
               report,
               token,
+              node.street === 0 || localCount++ < 8,
             );
           } catch (error) {
             if (this.cancelled(token)) return;
@@ -1362,9 +1547,13 @@ export class AutoReviewService {
         }
       }
       const candidates = report.nodes
-        .filter((n) => n.street >= 1)
+        .filter((n) => n.street >= 1 && n.status !== "completed")
         .sort(
-          (a, b) => Number(b.marked) - Number(a.marked) || b.street - a.street,
+          (a, b) =>
+            Number(b.sequence === report.prioritySequence) -
+              Number(a.sequence === report.prioritySequence) ||
+            Number(b.marked) - Number(a.marked) ||
+            b.street - a.street,
         );
       for (const node of candidates) {
         try {

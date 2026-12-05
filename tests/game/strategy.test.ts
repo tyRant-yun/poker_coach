@@ -103,6 +103,14 @@ test("AF: immutable candidate import, bounded query, persistence and synthetic-d
     assert.equal(summary.status, "candidate");
     assert.equal(s.import(p).hash, summary.hash);
     assert.equal(s.list().length, 1);
+    assert.equal(
+      s.heroReference(
+        { snapshot: { players: 2, stackBb: 100 } } as ReviewInput,
+        { allowApproximateDepth: true },
+      ).weights,
+      undefined,
+      "candidate/synthetic source cannot become Hero standard",
+    );
     assert.equal(s.query(summary.hash, [], "AhAs").availability, "available");
     assert.throws(
       () =>
@@ -139,7 +147,19 @@ test("AF: shared application commands and information gate protect strategy impo
       true,
     );
     assert.equal((await call("game_strategy_list")).ok, true);
-    await call("game_create", { players: 2 });
+    const created = await call("game_create", { players: 2 });
+    assert(created.ok);
+    const heroRange = await call("game_review_hero_range", {
+      handId: (created.data as { id: string }).id,
+      decision: 0,
+    });
+    assert.equal(heroRange.ok, false);
+    if (!heroRange.ok) assert.equal(heroRange.code, "INFORMATION_RESTRICTED");
+    const botAudit = await call("game_review_bot_theory", {
+      handId: (created.data as { id: string }).id,
+    });
+    assert.equal(botAudit.ok, false);
+    if (!botAudit.ok) assert.equal(botAudit.code, "INFORMATION_RESTRICTED");
     for (const name of ["game_strategy_list", "game_strategy_import"]) {
       const r = await call(
         name,

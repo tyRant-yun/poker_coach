@@ -1,15 +1,3 @@
-import { explicitRiverSchema } from "../../contracts/solver/river-tree.ts";
-import type { ExplicitRiverInput } from "../../contracts/solver/river-tree.ts";
-import {
-  turnInputSchema,
-  flopInputSchema,
-  wideFlopInputSchema,
-} from "../../contracts/solver/turn.ts";
-import type {
-  TurnInput,
-  FlopInput,
-  WideFlopInput,
-} from "../../contracts/solver/turn.ts";
 import { spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync, readFileSync, lstatSync } from "node:fs";
@@ -21,19 +9,16 @@ import {
   engineEventSchema,
   engineIdentitySchema,
   engineProtocol,
-  riverInputSchema,
 } from "../../contracts/solver/engine.ts";
 import type {
   EngineEvent,
   EngineIdentity,
-  RiverInput,
 } from "../../contracts/solver/engine.ts";
 
 import { fingerprintFile } from "../blob-file.ts";
-import {
-  widePostflopInputSchema,
-  type WidePostflopInput,
-} from "../../contracts/solver/wide-postflop.ts";
+import { parseSolverInput, type SolverInput } from "../analysis/model.ts";
+import { solverModel } from "../../contracts/solver/model-capabilities.ts";
+import { takeEngineSearchSlot } from "./search-budget.ts";
 
 const binary = fileURLToPath(
   new URL(
@@ -56,13 +41,20 @@ export type EngineRunResult = {
 
 /** No workspace state here: caller owns job transitions and atomic artifact publication. */
 export function startEngine(
-  input:
-    | RiverInput
-    | ExplicitRiverInput
-    | TurnInput
-    | FlopInput
-    | WideFlopInput
-    | WidePostflopInput,
+  input: SolverInput,
+  options: Parameters<typeof startEngineUnscheduled>[1],
+) {
+  const release = takeEngineSearchSlot();
+  try {
+    const run = startEngineUnscheduled(input, options);
+    return { ...run, result: run.result.finally(release) };
+  } catch (e) {
+    release();
+    throw e;
+  }
+}
+function startEngineUnscheduled(
+  input: SolverInput,
   options: {
     directory: string;
     jobId?: string;
@@ -74,18 +66,8 @@ export function startEngine(
   cancel: () => void;
   interrupt: () => void;
 } {
-  const parsed =
-    input.schemaVersion === 7
-      ? widePostflopInputSchema.parse(input)
-      : input.schemaVersion === 6
-        ? wideFlopInputSchema.parse(input)
-        : input.schemaVersion === 5
-          ? flopInputSchema.parse(input)
-          : input.schemaVersion === 3 || input.schemaVersion === 4
-            ? turnInputSchema.parse(input)
-            : input.schemaVersion === 2
-              ? explicitRiverSchema.parse(input)
-              : riverInputSchema.parse(input);
+  const parsed = parseSolverInput(input);
+  const model = solverModel(parsed.schemaVersion);
   const directory = resolve(options.directory);
   // Exclusive fresh directory prevents retry artifacts and symlink substitutions being reused.
   mkdirSync(directory, { recursive: false });
@@ -104,29 +86,10 @@ export function startEngine(
   });
   const binaryHash = digest(readFileSync(binary));
   writeFileSync(join(directory, "input.json"), inputBytes, { flag: "wx" });
-  const child = spawn(
-    binary,
-    [
-      parsed.schemaVersion === 7
-        ? "worker-wide-postflop-page"
-        : parsed.schemaVersion === 6
-          ? "worker-flop-wide-page"
-          : parsed.schemaVersion === 5
-            ? "worker-flop-page"
-            : parsed.schemaVersion === 4
-              ? "worker-turn-page"
-              : parsed.schemaVersion === 3
-                ? "worker-turn"
-                : parsed.schemaVersion === 2
-                  ? "worker-tree"
-                  : "worker",
-      directory,
-    ],
-    {
-      stdio: ["pipe", "pipe", "pipe"],
-      windowsHide: true,
-    },
-  );
+  const child = spawn(binary, [model.worker, directory], {
+    stdio: ["pipe", "pipe", "pipe"],
+    windowsHide: true,
+  });
   let pending = Buffer.alloc(0),
     stderr = "",
     seq = -1,
@@ -149,13 +112,10 @@ export function startEngine(
     cancelRequestedAt = performance.now();
     if (hello) send("cancel");
     else cancelledEarly = true;
-    cancellationTimer = setTimeout(
-      () => {
-        forced = true;
-        child.kill();
-      },
-      parsed.schemaVersion === 6 || parsed.schemaVersion === 7 ? 5000 : 2000,
-    );
+    cancellationTimer = setTimeout(() => {
+      forced = true;
+      child.kill();
+    }, model.cancelTimeoutMs);
   };
   const interrupt = () => {
     forced = true;
@@ -167,9 +127,7 @@ export function startEngine(
   };
   const timeout = setTimeout(
     () => fail("worker wall-time budget exceeded"),
-    (parsed.limits.maxSeconds +
-      (parsed.schemaVersion === 6 || parsed.schemaVersion === 7 ? 90 : 15)) *
-      1000,
+    (parsed.limits.maxSeconds + model.publishAllowanceSeconds) * 1000,
   );
   const result = new Promise<EngineRunResult>((resolveResult) => {
     child.on("error", (error) => {
@@ -271,10 +229,7 @@ export function startEngine(
         )
           throw Error("unexpected artifact name");
         const inspect = (name: string) => {
-          if (
-            (parsed.schemaVersion === 6 || parsed.schemaVersion === 7) &&
-            name === "solution.bin"
-          ) {
+          if (model.fileBacked && name === "solution.bin") {
             const path = join(directory, name);
             return fingerprintFile(path, 2147483648);
           }

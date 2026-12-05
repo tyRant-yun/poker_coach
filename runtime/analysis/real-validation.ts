@@ -1,3 +1,4 @@
+import { usesTypedPath as usesTurnPath } from "../../contracts/solver/model-capabilities.ts";
 import { z } from "zod";
 import { hash } from "../store.ts";
 import {
@@ -22,12 +23,7 @@ export function validateRealState(s: RuntimeState) {
   };
   for (const [id, view] of Object.entries(s.real.views ?? {})) {
     const solution = fixed(s.real.solutions, view.solution),
-      turn =
-        solution.queryModel === "native-turn/3" ||
-        solution.queryModel === "native-turn-paged/4" ||
-        solution.queryModel === "native-flop-paged/5" ||
-        solution.queryModel === "native-flop-paged/6" ||
-        solution.queryModel === "native-postflop-paged/7";
+      turn = usesTurnPath(solution.queryModel);
     if (
       id !== solution.ref.id ||
       (turn ? view.path.length !== 0 : view.turnPath.length !== 0)
@@ -56,10 +52,7 @@ export function validateRealState(s: RuntimeState) {
     ]) {
       if (!view) continue;
       const solution = fixed(s.real.solutions, view.solution);
-      const turn =
-        solution.queryModel?.startsWith("native-turn") ||
-        solution.queryModel?.startsWith("native-flop") ||
-        solution.queryModel === "native-postflop-paged/7";
+      const turn = usesTurnPath(solution.queryModel);
       if (turn ? view.path.length : view.turnPath.length)
         throw Error("研究路径与模型不同");
     }
@@ -114,7 +107,11 @@ export function validateRealState(s: RuntimeState) {
         .array(z.string())
         .length(
           c.turn
-            ? c.turn.kind === "hu-wide-postflop/7"
+            ? [
+                "hu-wide-postflop/7",
+                "hu-general-postflop/8",
+                "hu-compressed-postflop/9",
+              ].includes(c.turn.kind)
               ? c.board.length
               : c.turn.kind === "hu-flop/5" || c.turn.kind === "hu-flop/6"
                 ? 3
@@ -134,6 +131,12 @@ export function validateRealState(s: RuntimeState) {
         ![3, 4].includes(c.board.length)
       )
         throw Error("宽范围翻后模型公共牌不匹配");
+      if (
+        (c.turn.kind === "hu-general-postflop/8" ||
+          c.turn.kind === "hu-compressed-postflop/9") &&
+        ![3, 4, 5].includes(c.board.length)
+      )
+        throw Error("多街菜单模型公共牌不匹配");
       if (c.tree) throw Error("转牌与河牌树模型不能同时存在");
     }
     c.ranges.forEach((r) => fixed(s.ranges, r));
@@ -165,11 +168,7 @@ export function validateRealState(s: RuntimeState) {
     if (
       solution.dataKind !== "engine-computed" ||
       (solution.queryModel === "native-paged/2" ||
-      solution.queryModel === "native-turn/3" ||
-      solution.queryModel === "native-turn-paged/4" ||
-      solution.queryModel === "native-flop-paged/5" ||
-      solution.queryModel === "native-flop-paged/6" ||
-      solution.queryModel === "native-postflop-paged/7"
+      usesTurnPath(solution.queryModel)
         ? solution.nodes.length !== 0
         : solution.queryModel !== undefined || solution.nodes.length !== 6) ||
       solution.engineCommit !== "9d1509fe5077d019825f833eed04b16d342dfda1"

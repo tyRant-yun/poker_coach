@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve, join } from "node:path";
 import { copyWorkspaceFixture } from "../tests/helpers/workspace-fixture.ts";
+import { copyAcceptedStrategies } from "../tests/helpers/accepted-strategy-fixture.ts";
 import { randomUUID } from "node:crypto";
 import {
   assertJourneyInventory,
@@ -47,6 +48,16 @@ for (const name of plan.files) {
   if (stopped) break;
   console.log(`\nJourney workspace: ${name}`);
   const result = resolve(directory, `${name}.json`);
+  if (name === "solver-policy") {
+    if (!process.env.RIVERLINE_POLICY_STRATEGIES)
+      throw Error(
+        "Solver policy journey requires RIVERLINE_POLICY_STRATEGIES with genuine accepted sources",
+      );
+    await copyAcceptedStrategies(
+      process.env.RIVERLINE_POLICY_STRATEGIES,
+      resolve(directory, name, "data"),
+    );
+  }
   if (
     ["wide-flow", "research-navigation"].includes(name) &&
     process.env.RIVERLINE_H05_DIRECTORY

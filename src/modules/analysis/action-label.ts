@@ -1,3 +1,4 @@
+import { displayBb } from "../../shared/poker-display";
 export type ActionSizeContext = {
   bigBlind?: number;
   potBb: number;
@@ -16,7 +17,7 @@ export function actionLabel(action: string, context?: ActionSizeContext) {
   const kind = match[1].toLowerCase();
   const name =
     kind === "allin" ? "全下至" : kind === "raise" ? "加注至" : "下注至";
-  const exact = `${name} ${amountBb} bb`;
+  const exact = `${name} ${displayBb(amountBb)} bb`;
   if (!context || context.actor === null || context.potBb <= 0) return exact;
   const own = context.investedBb[context.actor];
   const other = context.investedBb[1 - context.actor];

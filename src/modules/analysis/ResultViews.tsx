@@ -1,3 +1,4 @@
+import { rangeWeightStyle } from "../../shared/range-heat";
 import { handClasses } from "../study/domain";
 import { actionLabel, type ActionSizeContext } from "./action-label";
 export { actionLabel } from "./action-label";
@@ -126,8 +127,8 @@ export function ResultMatrix({
             if (stops.length)
               background = `linear-gradient(to right,${stops.join(",")})`;
           }
-          if (metric === "weight" && mass > 0)
-            background = `rgba(36,151,123,${0.12 + 0.83 * Math.min(1, mass * 10)})`;
+          if (metric === "weight")
+            background = rangeWeightStyle(mass).background;
           if (metric === "equity" && equity !== null)
             background = `rgba(32,146,116,${0.06 + equity * 0.75})`;
           if (metric === "ev" && ev !== null)
@@ -139,12 +140,22 @@ export function ResultMatrix({
               title={`${h.label} 条件占比 ${pct(probability)} · 权益 ${pct(equity)} · EV ${ev === null ? "—" : ev.toFixed(4)} bb`}
               style={{
                 background,
+                ...(metric === "weight"
+                  ? { color: rangeWeightStyle(mass).color }
+                  : {}),
               }}
               onClick={() => onSelect(h.label)}
             >
-              <span className={background ? s.handLabel : undefined}>
+              <span
+                className={
+                  background && metric !== "weight" ? s.handLabel : undefined
+                }
+              >
                 {h.label}
               </span>
+              {metric === "weight" && probability !== null && (
+                <small>{pct(probability)}</small>
+              )}
               {metric === "equity" && mass > 0 && <small>{pct(equity)}</small>}
               {metric === "ev" && mass > 0 && (
                 <small>{ev?.toFixed(2) ?? "—"}</small>
@@ -157,7 +168,7 @@ export function ResultMatrix({
         {metric === "strategy"
           ? "色段宽度为行动频率；下注/加注尺寸从小到大：浅橙 → 深橙，按当前节点菜单排序。点击牌类查看具体组合。"
           : metric === "weight"
-            ? "浅 → 深：当前条件分布中的牌类占比。"
+            ? "浅 → 深：当前条件分布中的牌类占比；低于0.1%为白色，原始权重保留。"
             : metric === "equity"
               ? "权益：0%（浅）→ 100%（深）；灰色为无数据。"
               : `EV：红色负值 ← 0 → 绿色正值；本节点色标 ±${maxEv.toFixed(2)} bb。`}

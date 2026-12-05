@@ -101,13 +101,17 @@ export function ReviewActionChart({ node }: { node: ReviewNode }) {
         </fieldset>
       </div>
       <p id={`${id}-help`} className={s.help}>
-        默认把本模型最佳行动设为 0，其余显示相差多少
-        bb；切换「行动EV」可看真实正负值。{frequencyLabel}
-        是该模型采用此行动的比例，并非对手频率或胜率。
-        尺度同时标注底池比例和精确金额；加注比例按跟注后底池计算，受最小加注与有效筹码限制。
-        {node.estimate &&
-          "固定策略频率描述既有策略；EV是各候选对固定Bot的模拟收益，二者不等同。全下只作为有效筹码边界对照，不代表默认推荐。"}
+        同一模型内比较行动价值；混合策略中的低频动作也可能合理。
       </p>
+      <details className={s.help}>
+        <summary>指标说明</summary>
+        <p>
+          EV差以本模型最佳行动为零；频率是该模型采用此动作的比例，不是胜率。
+          加注比例按跟注后底池计算。未展示的尺度没有EV结论。
+          {node.estimate &&
+            "历史模拟收益来自对固定Bot的对打，与原策略频率属于不同指标，不作最优打法建议。"}
+        </p>
+      </details>
       {!ready && (
         <p className={s.notice} role="note">
           {node.quality ? "求解尚未达到质量目标" : "求解质量目标尚未确认"}

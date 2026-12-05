@@ -36,7 +36,9 @@ pub fn load_turn(
         || !valid_hash(&request.input_sha256)
         || request.max_memory_bytes == 0
         || request.max_memory_bytes
-            > if version >= 6 {
+            > if version == 9 {
+                4 * 1024 * 1024 * 1024
+            } else if version >= 6 {
                 2 * 1024 * 1024 * 1024
             } else {
                 256 * 1024 * 1024
@@ -72,13 +74,20 @@ pub fn load_turn(
     let mut reader = BufReader::with_capacity(65536, file);
     let (game, memo): (PostFlopGame, String) =
         load_data_from_std_read(&mut reader, Some(request.max_memory_bytes))?;
-    let expected_memo = if version == 7 {
+    let expected_memo = if version == 9 {
+        format!("riverline-compressed-postflop/9:{}", request.input_sha256)
+    } else if version == 8 {
+        format!("riverline-general-postflop/8:{}", request.input_sha256)
+    } else if version == 7 {
         format!("riverline-wide-postflop/7:{}", request.input_sha256)
     } else {
         format!("riverline-turn/{version}:{}", request.input_sha256)
     };
     if memo != expected_memo {
         return Err("artifact-error: turn model/input mismatch".into());
+    }
+    if game.is_memory_allocated() != Some(version == 9) {
+        return Err("artifact-error: native storage mode differs".into());
     }
     if [0, 1].iter().any(|&p| game.private_cards(p).len() > limit) {
         return Err(format!(
@@ -91,6 +100,15 @@ pub fn load_turn(
                 && [0, 1].iter().any(|&p| game.private_cards(p).len() > 1128)))
     {
         return Err("artifact-error: invalid wide postflop root".into());
+    }
+    if (version == 8 || version == 9)
+        && (!(3..=5).contains(&game.current_board().len())
+            || [0, 1].iter().any(|&p| {
+                game.private_cards(p).len()
+                    > (52 - game.current_board().len()) * (51 - game.current_board().len()) / 2
+            }))
+    {
+        return Err("artifact-error: invalid general postflop root".into());
     }
     Ok(game)
 }

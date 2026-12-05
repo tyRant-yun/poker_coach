@@ -6,6 +6,14 @@ import {
   turnPathSchema,
 } from "../../../contracts/solver/turn.ts";
 import { riverActionSchema } from "../../../contracts/solver/river-tree.ts";
+import {
+  generalPostflopProfileSchema,
+  compressedPostflopProfileSchema,
+} from "../../../contracts/solver/general-postflop.ts";
+import {
+  usesTypedPath,
+  type SolverQueryModel,
+} from "../../../contracts/solver/model-capabilities.ts";
 const widePostflopProfileSchema = turnProfileSchema
   .extend({
     kind: z.literal("hu-wide-postflop/7"),
@@ -16,6 +24,8 @@ const widePostflopProfileSchema = turnProfileSchema
 export const analysisTurnProfileSchema = z.union([
   turnProfileSchema,
   widePostflopProfileSchema,
+  generalPostflopProfileSchema,
+  compressedPostflopProfileSchema,
 ]);
 export type AnalysisTurnProfile = z.infer<typeof analysisTurnProfileSchema>;
 type TurnProfile = AnalysisTurnProfile;
@@ -197,13 +207,7 @@ export const realSchemas = {
 export type RealTool = keyof typeof realSchemas;
 // One capability predicate for paths across UI, MCP, saved sessions and reports.
 export function usesTurnPath(model?: string) {
-  return [
-    "native-turn/3",
-    "native-turn-paged/4",
-    "native-flop-paged/5",
-    "native-flop-paged/6",
-    "native-postflop-paged/7",
-  ].includes(model ?? "");
+  return usesTypedPath(model);
 }
 export type RealInputs = { [K in RealTool]: z.infer<(typeof realSchemas)[K]> };
 export const realTools: Record<RealTool, string> = {
@@ -271,6 +275,8 @@ export type RealSpec = {
     | "given-range-flop-subgame";
   operation: "solve-equilibrium";
   valueModel:
+    | "exact-postflop-runouts-all-street-menus/8"
+    | "exact-postflop-runouts-all-street-menus-u16/9"
     | "exact-river-terminal"
     | "exact-turn-river-runouts"
     | "exact-flop-turn-river-runouts";
@@ -321,13 +327,7 @@ export type RealSolution = {
   native: Ref;
   summary: Ref;
   nodes: { path: number[]; artifact: Ref }[];
-  queryModel?:
-    | "native-paged/2"
-    | "native-turn/3"
-    | "native-turn-paged/4"
-    | "native-flop-paged/5"
-    | "native-flop-paged/6"
-    | "native-postflop-paged/7";
+  queryModel?: SolverQueryModel;
   handCounts: [number, number];
   metricDefinition: {
     unit: "bb";

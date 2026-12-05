@@ -174,7 +174,7 @@ test(
 );
 
 test(
-  "SNG: terminal payout ends match, no rebuy via next hand, short blinds settle and model EV is qualified",
+  "SNG: terminal payout ends match, no rebuy via next hand, short blinds settle and missing tables stay unscored",
   { timeout: 30000 },
   async () => {
     const directory = mkdtempSync(join(tmpdir(), "riverline-sng-end-"));
@@ -277,12 +277,14 @@ test(
       }
       assert.equal(report.status, "completed");
       assert(
-        report.nodes.some(
-          (n: any) =>
-            n.quality === "model-estimate" &&
-            n.estimate.samples >= 16 &&
-            n.actions.every((a: any) => Number.isFinite(a.evBb)),
-        ),
+        report.nodes
+          .filter((n: any) => n.street === 0)
+          .every(
+            (n: any) =>
+              n.status === "unsupported" &&
+              n.estimate === undefined &&
+              n.gapBb === undefined,
+          ),
       );
       const short = await rules.replay({
         players: 2,

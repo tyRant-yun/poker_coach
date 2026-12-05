@@ -25,10 +25,15 @@ import {
   type EquityBucket,
 } from "./workbench-data";
 import s from "./ResearchWorkbench.module.css";
+import {
+  researchStreetTargets,
+  type ResearchStreetTarget,
+} from "./chart-street-navigation";
 
 type Metric = "strategy" | "weight" | "equity" | "ev";
 type Tab = "strategy" | "ranges" | "composition";
 type Props = {
+  evScale?: number;
   rows: ResultRow[];
   classes: { hand: string; probability: number | null }[];
   actions: string[];
@@ -45,6 +50,9 @@ type Props = {
   metric: Metric;
   onMetric: (metric: Metric) => void;
   onInspect: (combo: string) => void;
+  pathLabels?: string[];
+  nodeReady?: boolean;
+  onNavigatePath?: (target: ResearchStreetTarget) => void;
 };
 const tabs = [
   ["strategy", "策略"],
@@ -68,6 +76,11 @@ const bb = (value: number | null | undefined) =>
 
 /** A new immutable node identity remounts all local selections and pending reads. */
 export function ResearchWorkbench(props: Props) {
+  const [tab, setTab] = useState<Tab>("strategy");
+  const [visited, setVisited] = useState<{
+    solutionId: string;
+    nodes: ResearchStreetTarget[];
+  }>({ solutionId: props.solutionId, nodes: [] });
   const identity = JSON.stringify([
     props.solutionId,
     props.path,
@@ -75,10 +88,64 @@ export function ResearchWorkbench(props: Props) {
     props.player,
     props.board,
   ]);
-  return <WorkbenchNode key={identity} {...props} />;
+  useEffect(() => setTab("strategy"), [props.solutionId]);
+  useEffect(() => {
+    if (!props.nodeReady || props.loading || props.error) return;
+    const current: ResearchStreetTarget = {
+      board: [...props.board],
+      path: [...props.path],
+      turnPath: props.turnPath ? [...props.turnPath] : undefined,
+      labels: [...(props.pathLabels ?? [])],
+    };
+    setVisited((previous) => {
+      const nodes =
+        previous.solutionId === props.solutionId
+          ? previous.nodes.filter(
+              (n) => n.board.length !== current.board.length,
+            )
+          : [];
+      return { solutionId: props.solutionId, nodes: [...nodes, current] };
+    });
+  }, [identity, props.nodeReady, props.loading, props.error]);
+  const targets = researchStreetTargets(
+    {
+      board: props.board,
+      path: props.path,
+      turnPath: props.turnPath,
+      labels: props.pathLabels ?? [],
+    },
+    visited.solutionId === props.solutionId ? visited.nodes : [],
+  );
+  return (
+    <WorkbenchNode
+      key={identity}
+      {...props}
+      tab={tab}
+      setTab={setTab}
+      streetOptions={([1, 2, 3] as const).map((street) => ({
+        street,
+        board: targets[street]?.board,
+        available: !!props.onNavigatePath && !!targets[street],
+        reason: "该街尚无同一研究路径的可读节点，请先沿行动路径发牌",
+      }))}
+      onSelectStreet={(street) => {
+        const target = targets[street];
+        if (target) props.onNavigatePath?.(target);
+      }}
+    />
+  );
 }
 
-function WorkbenchNode(props: Props) {
+function WorkbenchNode(
+  props: Props & {
+    tab: Tab;
+    setTab: (tab: Tab) => void;
+    streetOptions: import("./chart-street-navigation").ChartStreetOption[];
+    onSelectStreet: (
+      street: import("./chart-street-navigation").ChartStreet,
+    ) => void;
+  },
+) {
   const {
     rows,
     classes,
@@ -96,10 +163,11 @@ function WorkbenchNode(props: Props) {
     metric,
     onMetric,
     onInspect,
+    tab,
+    setTab,
   } = props;
   const id = useId();
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const [tab, setTab] = useState<Tab>("strategy");
   const [hand, setHand] = useState(heroRow?.hand || comboHand(hero) || "AA");
   const [bucket, setBucket] = useState<EquityBucket>("all");
   const [rangeHands, setRangeHands] = useState<[string, string]>(["AA", "AA"]);
@@ -113,7 +181,7 @@ function WorkbenchNode(props: Props) {
     key: string;
     value: Awaited<ReturnType<typeof readRangeComparison>>;
   }>();
-  const rangeKey = JSON.stringify([solutionId, path, turnPath]);
+  const rangeKey = JSON.stringify([solutionId, path, turnPath, props.evScale]);
   useEffect(() => {
     if (tab !== "ranges" || ranges?.key === rangeKey || loading || error)
       return;
@@ -124,6 +192,7 @@ function WorkbenchNode(props: Props) {
       path,
       turnPath,
       cancelled: () => !active,
+      evScale: props.evScale,
     })
       .then((value) => {
         if (active) setRanges({ key: rangeKey, value });
@@ -208,11 +277,11 @@ function WorkbenchNode(props: Props) {
       <header className={s.heading}>
         <div>
           <p className={s.eyebrow}>
-            当前固定解 · {player === 0 ? "OOP" : "IP"}
+            当前查看 · {player === 0 ? "OOP · 先行动方" : "IP · 后行动方"}
           </p>
-          <h3>研究工作台</h3>
+          <h3>策略与范围</h3>
         </div>
-        <span className={s.nodeTag}>同一节点 · 不修改解</span>
+        <span className={s.nodeTag}>点击牌类查看花色组合</span>
       </header>
       <div className={s.tabs} role="tablist" aria-label="研究视图">
         {tabs.map(([value, label], index) => (
@@ -298,8 +367,7 @@ function WorkbenchNode(props: Props) {
               <span>{details.length} 个理论组合</span>
             </div>
             <p className={s.hint}>
-              动作频率为拿到该组合时的选择比例。点击可用组合更新
-              Hero；公共牌冲突与范围外组合保留状态。
+              动作频率为拿到该组合时的选择比例。点击可用组合查看行动EV；公共牌冲突与范围外组合保留状态。
             </p>
             <div className={s.comboList}>
               {details.map(({ combo, row, blocked, reason }) => (
@@ -360,7 +428,7 @@ function WorkbenchNode(props: Props) {
               ))}
             </div>
             <div className={s.heroSummary}>
-              <strong>Hero {hero || "尚未选择"}</strong>
+              <strong>关注手牌 {hero || "尚未选择"}</strong>
               <span>
                 权益 {percent(observed?.equity)} · EV {bb(observed?.evBb)}
               </span>
@@ -414,6 +482,8 @@ function WorkbenchNode(props: Props) {
                 hero={{ player, combo: hero }}
                 quality={ranges.value.quality}
                 board={ranges.value.board}
+                streetOptions={props.streetOptions}
+                onSelectStreet={props.onSelectStreet}
               />
               <div className={s.filterBar}>
                 <fieldset className={s.bucketControls}>

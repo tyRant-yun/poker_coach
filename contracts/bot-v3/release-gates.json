@@ -1,0 +1,132 @@
+{
+  "contract": "riverline-release-gates/1",
+  "id": "bot-vnext-n01-20261204",
+  "status": "thresholds-frozen-pilot-pending",
+  "productionEnabled": false,
+  "numerical": {
+    "huMetric": "NashConv/2/currentNominalBigBlindChips",
+    "unit": "BB per hand in the declared complete model",
+    "smallGameOracleAbsoluteToleranceBb": 1e-9,
+    "huTotalExploitabilityUpperBoundBb": 0.01,
+    "includedAbstractionBoundaryAndCompositionErrorBudgetBb": 0.005,
+    "empiricalLeafErrorIsCertifiedUpperBound": false,
+    "sixmaxLocalDeviationUpper95Bb": 0.02,
+    "sixmaxDeviationDomain": "preregistered restricted unilateral deviations; not general Nash certification",
+    "requiredTextures": [
+      "A65-rainbow",
+      "A65-two-tone",
+      "low-connected",
+      "paired",
+      "monotone",
+      "extreme-SPR"
+    ],
+    "requiresCompleteModelHashAndIndependentOracle": true
+  },
+  "correctness": {
+    "illegalActions": 0,
+    "chipLedgerErrors": 0,
+    "privateOrFutureInformationLeaks": 0,
+    "legacyCoreCalls": 0,
+    "staleOrDuplicateCommits": 0,
+    "faultInjectionCountsAsSuccessfulDecision": false
+  },
+  "coverage": {
+    "ordinaryQualifiedOutputRate": 0.995,
+    "eachDepthStreetQualifiedOutputRate": 0.99,
+    "adversarialOffTreeQualifiedOutputRate": 0.99,
+    "failuresAndPausesInDenominator": true,
+    "minimumFullSngSeeds": 20,
+    "sngSeeds": [
+      6120401, 6120403, 6120407, 6120411, 6120413, 6120417, 6120419, 6120421,
+      6120427, 6120431, 6120433, 6120437, 6120439, 6120443, 6120449, 6120451,
+      6120457, 6120461, 6120463, 6120467
+    ],
+    "requiredStrata": [
+      "both-buttons",
+      "hand-10-to-11",
+      "all-blind-levels",
+      "depth-grid-and-between-grid",
+      "below-0.5BB-short-blind",
+      "fractional-BB",
+      "effective-all-in-and-refund",
+      "sixmax-side-pots",
+      "sixmax-to-HU"
+    ]
+  },
+  "strength": {
+    "confidence": 0.95,
+    "power": 0.9,
+    "primaryHuComparison": "new HU vs pinned production hu-cfr-reference/0.5",
+    "huPrimaryMinimumEffectBbPer100": 1,
+    "huPrimaryRequiredLowerConfidenceBbPer100": 0,
+    "otherHuNoninferiorityMarginBbPer100": -1,
+    "sngPrimaryMinimumWinProbabilityEffect": 0.02,
+    "sngNoninferiorityWinProbabilityMargin": -0.01,
+    "opponentPanel": [
+      {
+        "role": "current-production",
+        "provider": "hu-cfr-reference/0.5",
+        "sourceCommit": "154a1c1b61f6600ce23fd307622865841be9d6c2"
+      },
+      {
+        "role": "frozen-regression",
+        "provider": "hu-v2.2.2-experimental",
+        "sourceCommit": "dc4824d29d6253a3a16bdfa1d5a9c830743ac8d4"
+      },
+      {
+        "role": "independent-style-control",
+        "provider": "independent-structured-style/1",
+        "qualifiesAsStrongOpponent": false
+      },
+      {
+        "role": "independent-strong-HU",
+        "provider": null,
+        "status": "qualification-and-immutable-hash-required-before-formal-run"
+      },
+      {
+        "role": "independent-strong-sixmax",
+        "provider": null,
+        "status": "qualification-and-immutable-hash-required-before-formal-run"
+      }
+    ],
+    "pilot": {
+      "status": "not-run",
+      "huDeckPairsPerSeedPerOpponent": 100,
+      "sngSessionPairsPerSeedPerOpponent": 10,
+      "sixmaxTableBlocksPerSeed": 100,
+      "seeds": [6120481, 6120487, 6120491, 6120493, 6120497],
+      "excludedFromFormalResults": true,
+      "formalSampleRule": "Freeze ceil(((1.96+1.281552)*pilotUpper95Sd/targetEffect)^2) independent paired units per primary comparison, minimum 20 independent seed blocks. Pilot upper SD uses seed/table-cluster bootstrap. Freeze candidate, opponents, strata, random algorithms, counts and all hashes before creating formal holdout. Stop at exact count; insufficient power is failure, not sample extension.",
+      "formalSampleCounts": null,
+      "formalRunAllowed": false
+    },
+    "statistics": "HU deck-pair or complete-SNG-pair is the paired observation; report paired difference and seed-cluster bootstrap CI (10000 fixed-seed replicates), separately by opponent/depth. Sixmax uses duplicate table/seat-rotation blocks and table/seed-cluster bootstrap, never individual hand independence. A preregistered primary lower CI must exceed zero; all other registered noninferiority lower CIs must exceed margins, with Holm family adjustment for secondary claims. Noncompleted units remain in failure counts and cannot be silently dropped.",
+    "sixmaxEffectUnit": "BB/100 per duplicate table block, stratified by seat and table composition",
+    "sixmaxMinimumEffectBbPer100": 1,
+    "sixmaxNoninferiorityMarginBbPer100": -1
+  },
+  "resources": {
+    "profiles": {
+      "fast": { "endToEndMs": 500, "processTreeMemoryMiB": 512 },
+      "standard": { "endToEndMs": 2000, "processTreeMemoryMiB": 1024 },
+      "deep": { "endToEndMs": 8000, "processTreeMemoryMiB": 2048 }
+    },
+    "singleGlobalActiveSearchSlot": true,
+    "activeSearchTreeGlobalMemoryMiB": 2048,
+    "p99MaximumFractionOfBudget": 0.95,
+    "maximumAcceptedActionElapsedFraction": 1,
+    "cancelSlotReleaseTargetMs": 100,
+    "continuousSngSessions": 100,
+    "cacheAccounting": "bounded under the selected process-tree limit, including native children",
+    "coldWarmMissMeasuredSeparately": true,
+    "runtimeKernelBenchmarked": false,
+    "sixmaxTrainingCostProved": false
+  },
+  "remainingPrerequisites": [
+    "N01: independent strong opponent identities, licenses, qualification and immutable hashes",
+    "N01: sixmax computation route dependency and measured cost proof",
+    "N01: representative native numerical-kernel and process-tree resource pilot",
+    "Before N08: pilot variance and frozen powered formal sample counts",
+    "Before any action: trusted coverage/certificate registry and N06 supervisor cancellation/commit validation"
+  ]
+}

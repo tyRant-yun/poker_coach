@@ -71,6 +71,77 @@ test.beforeEach(async () => {
   }
 });
 
+for (const model of ["general", "compressed"])
+  test(`${model} 每街菜单：真实混合均衡、节点切换与刷新保留`, async ({
+    page,
+  }) => {
+    await page.goto("/solver/real");
+    await page.getByLabel("研究起点", { exact: true }).selectOption(model);
+    await expect(
+      page.getByRole("heading", { name: "多街范围研究", exact: true }),
+    ).toBeVisible();
+    await page
+      .getByLabel("作品名称", { exact: true })
+      .fill("schema8 浏览器独立均衡");
+    await page.getByText("公共牌牌码输入", { exact: true }).click();
+    await page.getByLabel("公共牌", { exact: true }).fill("2c 3d 7h 9s Jc");
+    await page.getByLabel("根底池 bb", { exact: true }).fill("2");
+    await page.getByLabel("有效后手 bb", { exact: true }).fill("10");
+    for (const street of ["翻牌", "转牌", "河牌"])
+      for (const position of ["OOP", "IP"]) {
+        await page
+          .getByLabel(`${street} ${position} 下注`, { exact: true })
+          .fill(street === "河牌" && position === "OOP" ? "50%" : "");
+        await page
+          .getByLabel(`${street} ${position} 加注`, { exact: true })
+          .fill("");
+      }
+    await page.getByText("范围文本输入", { exact: true }).click();
+    await page
+      .getByLabel("OOP 输入范围", { exact: true })
+      .fill("AcAd:100\nQcQd:50");
+    await page.getByLabel("IP 输入范围", { exact: true }).fill("KcKd:100");
+    await page.getByText("分步保存与计算", { exact: true }).click();
+    await page
+      .getByRole("button", { name: "保存局面与范围", exact: true })
+      .click();
+    await expect(page.getByRole("status")).toContainText(
+      "局面与范围版本已保存",
+    );
+    await page
+      .getByRole("button", { name: "固定规格并预检", exact: true })
+      .click();
+    await expect(page.getByRole("status")).toContainText("原生引擎预检通过");
+    await page
+      .getByRole("button", { name: "运行真实分析", exact: true })
+      .click();
+    await expect(
+      page.getByText("执行完成", { exact: true }).first(),
+    ).toBeVisible();
+    await page
+      .getByRole("button", { name: "打开真实解", exact: true })
+      .first()
+      .click();
+    await expect(
+      page.getByRole("heading", { name: "全范围与 Hero", exact: true }),
+    ).toBeVisible();
+    await page
+      .getByRole("button", { name: "下注至 1 bb · 50%底池", exact: true })
+      .click();
+    await expect(page.getByText(/IP 行动/).first()).toBeVisible();
+    await expect(
+      page.getByText("研究位置已保存", { exact: true }),
+    ).toBeVisible();
+    await page.reload();
+    await expect(page.getByLabel("研究起点", { exact: true })).toHaveValue(
+      model,
+    );
+    await expect(page.getByLabel("河牌 OOP 下注", { exact: true })).toHaveValue(
+      "50%",
+    );
+    await expect(page.getByText(/IP 行动/).first()).toBeVisible();
+  });
+
 test("R2 HU: new ranges and nonfixture input → real solve → Hero/full range → derive → refresh and export", async ({
   page,
 }) => {
@@ -421,6 +492,22 @@ test("Range curves identify flop, turn and river from the queried node and rende
   }
   await expect(meanEquity()).toHaveText("100.0%");
   expect(await meanEquity().innerText()).not.toBe(flopEquity);
+  await chart
+    .getByRole("button", { name: "切换到翻牌范围曲线", exact: true })
+    .click();
+  await expect(
+    page.getByRole("tab", { name: "双方范围", exact: true }),
+  ).toHaveAttribute("aria-selected", "true");
+  await inspect("翻牌", ["2s", "3h", "4d"]);
+  expect(Number.parseFloat(await meanEquity().innerText())).toBeLessThan(100);
+  await chart
+    .getByRole("button", { name: "切换到转牌范围曲线", exact: true })
+    .click();
+  await inspect("转牌", ["2s", "3h", "4d", "5c"]);
+  await chart
+    .getByRole("button", { name: "切换到河牌范围曲线", exact: true })
+    .click();
+  await inspect("河牌", ["2s", "3h", "4d", "5c", "9s"]);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(chart.getByLabel("曲线当前街道", { exact: true })).toBeVisible();
   expect(

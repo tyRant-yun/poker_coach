@@ -4,6 +4,7 @@ import type { HandView } from "../../src/modules/play/domain";
 import type { ReviewReport } from "../../src/modules/play/review";
 import { handClasses } from "../../src/modules/study/domain";
 import { canonicalCombo } from "../../src/modules/play/strategy";
+import { rangeStepLabel } from "../../src/modules/play/range-step-view";
 async function call<T>(
   request: APIRequestContext,
   tool: string,
@@ -87,7 +88,12 @@ test("Bot review shows real multi-size EV charts and range flow, preserves separ
   const snapshots = river.botRange!.snapshots!;
   await expect(
     rangePanel.getByLabel("对手范围筛选路径").getByRole("button"),
-  ).toHaveCount(snapshots.length);
+  ).toHaveCount(
+    snapshots.filter((snapshot) => snapshot.kind !== "board").length,
+  );
+  await expect(rangePanel.getByLabel("对手范围筛选路径")).not.toContainText(
+    "公共牌过滤",
+  );
   await rangePanel
     .getByRole("button", { name: "查看初始先验后的范围", exact: true })
     .click();
@@ -97,7 +103,7 @@ test("Bot review shows real multi-size EV charts and range flow, preserves separ
   const early = snapshots.find((s) => s.kind === "action")!;
   await rangePanel
     .getByRole("button", {
-      name: `查看${["翻前", "翻牌", "转牌", "河牌"][early.street]} · 行动 ${early.sequence! + 1}后的范围`,
+      name: `查看${rangeStepLabel(early, hand, river.sequence, river.bigBlind ?? 100)}后的范围`,
       exact: true,
     })
     .click();
@@ -256,9 +262,20 @@ test("Bot review shows real multi-size EV charts and range flow, preserves separ
   await rangePanel.screenshot({
     path: ".artifacts/combo-frequency-20261129/screenshots/actual-bot-range-mobile.png",
   });
+  await comparison.locator("summary").click();
+  for (const street of ["翻牌", "转牌", "河牌"]) {
+    await rangeChart
+      .getByRole("button", { name: `切换到${street}范围曲线`, exact: true })
+      .click();
+    await expect(
+      rangeChart.getByLabel("曲线当前街道", { exact: true }),
+    ).toHaveText(`${street} · 当前固定解节点`, { timeout: 30000 });
+    await expect(comparison).toHaveAttribute("open", "");
+  }
+  await comparison.locator("summary").click();
   await rangeToggle.click();
   await panel
-    .getByRole("button", { name: "图形深入研究", exact: true })
+    .getByRole("button", { name: "进入研究", exact: true })
     .click();
   await expect(page).toHaveURL(/solver\/real\?session=/);
   await expect(page.getByLabel("真实结果矩阵", { exact: true })).toBeVisible();
@@ -298,7 +315,7 @@ test("Bot review shows real multi-size EV charts and range flow, preserves separ
     page.getByLabel("固定解研究工作台", { exact: true }),
   ).toBeVisible();
   const expand = page.getByRole("button", {
-    name: "展开研究输入",
+    name: "调整局面与范围",
     exact: true,
   });
   if (await expand.isVisible()) await expand.click();

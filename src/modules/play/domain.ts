@@ -40,12 +40,21 @@ export const gameSchemas = {
   game_review_report: baseInput
     .extend({ ...identity, reportId: z.string().min(1).optional() })
     .strict(),
+  game_review_hero_range: baseInput
+    .extend({
+      ...identity,
+      decision: z.number().int().nonnegative(),
+      allowActionTemplate: z.boolean().default(false),
+    })
+    .strict(),
+  game_review_bot_theory: baseInput.extend(identity).strict(),
   game_review_retry: write
     .extend({
       ...identity,
       profile: z.enum(["tight", "standard", "wide"]).default("standard"),
       useLatestReference: z.boolean().default(false),
       target: z.enum(["bot", "reference"]).optional(),
+      decision: z.number().int().nonnegative().optional(),
     })
     .strict(),
   game_review_cancel: write.extend(identity).strict(),
@@ -57,6 +66,12 @@ export const gameSchemas = {
     })
     .strict(),
   game_get: baseInput.extend(identity).strict(),
+  game_solver_resume: write
+    .extend({ ...identity, handRevision: z.number().int().nonnegative() })
+    .strict(),
+  game_solver_stop: write
+    .extend({ ...identity, handRevision: z.number().int().nonnegative() })
+    .strict(),
   game_transition_query: baseInput
     .extend({
       ...identity,
@@ -119,11 +134,18 @@ export const gameTools: Record<GameTool, string> = {
     "按固定策略包哈希、精确路径和组合读取策略/行动EV及原口径",
   game_review_report:
     "手后读取自动参考报告，包含四街事实、真实局部行动EV及未覆盖原因",
+  game_review_hero_range:
+    "手后按公开翻前路径读取已接纳Hero标准参考范围；邻近深度及主动选取的尺寸模板仅作对照，不参与EV评分",
+  game_review_bot_theory:
+    "手后逐个核对Bot实际动作与独立标准理论引擎；仅精确匹配显示参考频率和模型内EV差，未覆盖不记零",
   game_review_retry:
     "按实际Bot动作条件范围或独立标准参考重新分析，生成新报告并保留历史版本",
   game_review_cancel: "取消该手后台自动报告并停止其在途真实作业",
   game_review_open: "从报告打开同一固定真实研究案例与解，无需手动填写范围",
   game_bot_list: "读取本地对手发行版本、支持桌型与实际可用状态，不返回策略答案",
+  game_solver_resume:
+    "在同一公开状态与策略版本重试暂停的Solver对手，不替换为启发式",
+  game_solver_stop: "结束已暂停的Solver预览手牌，保留原行动且不记胜负或弃牌",
   game_list: "列出整手练习摘要，不返回私牌或未来信息",
   game_get: "读取整手练习的当前安全视角及合法行动",
   game_transition_query:
@@ -169,6 +191,8 @@ export type RuleView = {
   events: (GameAction & { street: number })[];
 };
 export type HandView = Omit<RuleView, "holes" | "shown"> & {
+  solverPause?: import("./solver-pause").SolverPause;
+  stopped?: boolean;
   sng?: SngView;
   stackBb?: TrainingDepth;
   session?: SeatContext;
@@ -238,6 +262,8 @@ export type RuleTrace = {
   nextOffset: number | null;
 };
 export type HandSummary = {
+  stopped?: boolean;
+  paused?: boolean;
   sng?: { bigBlind: number; level: number };
   stackBb?: TrainingDepth;
   position?: string;

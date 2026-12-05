@@ -60,7 +60,7 @@ for (const width of [1440, 390]) {
     );
     await page.getByText("自动范围与计算条件", { exact: true }).click();
     await page
-      .getByRole("button", { name: "图形深入研究", exact: true })
+      .getByRole("button", { name: "进入研究", exact: true })
       .click();
     const banner = page.getByLabel("原决策与当前研究", { exact: true });
     await expect(banner.getByLabel("当前研究位置")).toContainText(
@@ -192,7 +192,7 @@ for (const width of [1440, 390]) {
     await saved(page);
 
     await page
-      .getByRole("button", { name: "展开研究输入", exact: true })
+      .getByRole("button", { name: "调整局面与范围", exact: true })
       .click();
     await page.getByText("范围文本输入", { exact: true }).click();
     const range = page.getByLabel("OOP 输入范围", { exact: true });
@@ -223,7 +223,7 @@ for (const width of [1440, 390]) {
       },
     });
     await page
-      .getByRole("button", { name: "展开研究输入", exact: true })
+      .getByRole("button", { name: "调整局面与范围", exact: true })
       .click();
     await page.getByText("范围文本输入", { exact: true }).click();
     changedRange = changedRange.replace(":0.01", ":0.02");

@@ -41,7 +41,7 @@ test("H05 actual full-range report opens the same three-street solution, survive
     await page.goto(`/hands?hand=${receipt.handId}&decision=${decision}`);
     const panel = page.getByLabel("自动复盘报告", { exact: true });
     await expect(panel).toBeVisible();
-    await expect(panel.getByText("图形深入研究", { exact: true })).toBeVisible({
+    await expect(panel.getByText("进入研究", { exact: true })).toBeVisible({
       timeout: 20000,
     });
     const before = await call("game_review", {
@@ -49,7 +49,7 @@ test("H05 actual full-range report opens the same three-street solution, survive
       decision,
     });
     await panel
-      .getByRole("button", { name: "图形深入研究", exact: true })
+      .getByRole("button", { name: "进入研究", exact: true })
       .click();
     await expect(page).toHaveURL(/solver\/real\?session=/);
     await expect(page.getByLabel("真实结果矩阵", { exact: true })).toBeVisible({
@@ -59,7 +59,7 @@ test("H05 actual full-range report opens the same three-street solution, survive
       timeout: 60000,
     });
     await page
-      .getByRole("button", { name: "展开研究输入", exact: true })
+      .getByRole("button", { name: "调整局面与范围", exact: true })
       .click();
     await expect(
       page.getByRole("combobox", { name: "研究起点", exact: true }),

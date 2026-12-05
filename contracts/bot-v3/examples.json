@@ -1,0 +1,412 @@
+{
+  "format": "riverline-bot-v3-synthetic-examples/1",
+  "productionUsable": false,
+  "requests": [
+    {
+      "id": "hand-10",
+      "value": {
+        "requestId": "00000000-0000-4000-8000-000000000001",
+        "sessionId": "00000000-0000-4000-8000-000000000002",
+        "handId": "00000000-0000-4000-8000-000000000003",
+        "revision": 1,
+        "sequence": 0,
+        "generation": 0,
+        "contract": "riverline-bot/3",
+        "type": "decide",
+        "provider": "hu-equilibrium/1",
+        "policyReleaseSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "registrationSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "publicState": {
+          "originPlayers": 2,
+          "mode": "hu-sng",
+          "actor": 0,
+          "dealerSeat": 0,
+          "street": 0,
+          "board": [],
+          "smallBlind": 50,
+          "bigBlind": 100,
+          "ante": 0,
+          "rake": "zero",
+          "handIndex": 10,
+          "startingStacks": [10000, 10000],
+          "stacks": [9950, 9900],
+          "streetBets": [50, 100],
+          "totalContributions": [50, 100],
+          "active": [true, true],
+          "raiseRights": [true, true],
+          "lastFullRaiseIncrement": 100,
+          "pot": 150,
+          "history": [],
+          "sng": {
+            "scheduleId": "hu-ten-hands/1",
+            "level": 1,
+            "handsUntilNextLevel": 0,
+            "totalChips": 20000
+          }
+        },
+        "ownCards": ["As", "Kd"],
+        "legal": [
+          {
+            "kind": "fold"
+          },
+          {
+            "kind": "call",
+            "amount": 50
+          },
+          {
+            "kind": "raise",
+            "minRaiseTo": 200,
+            "maxRaiseTo": 10000
+          }
+        ],
+        "publicStateSha256": "ae7f5e9308da8cc45909586bad5a2dff4c948e75a77740a06a46c8c9978d9937",
+        "decisionInputSha256": "bc0e33216e22881e205f4f5d10059d6909557288788522c8a5ee44cb38932731",
+        "random": {
+          "algorithm": "sha256-counter/1",
+          "seed": "contract-example",
+          "counter": 0
+        },
+        "budget": {
+          "profile": "standard",
+          "issuedAtUnixMs": 100000,
+          "deadlineAtUnixMs": 102000,
+          "endToEndMs": 2000,
+          "processTreeMemoryMiB": 1024,
+          "activeSearchSlots": 1
+        }
+      }
+    },
+    {
+      "id": "hand-11",
+      "value": {
+        "requestId": "00000000-0000-4000-8000-000000000001",
+        "sessionId": "00000000-0000-4000-8000-000000000002",
+        "handId": "00000000-0000-4000-8000-000000000003",
+        "revision": 1,
+        "sequence": 0,
+        "generation": 0,
+        "contract": "riverline-bot/3",
+        "type": "decide",
+        "provider": "hu-equilibrium/1",
+        "policyReleaseSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "registrationSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "publicState": {
+          "originPlayers": 2,
+          "mode": "hu-sng",
+          "actor": 1,
+          "dealerSeat": 1,
+          "street": 0,
+          "board": [],
+          "smallBlind": 75,
+          "bigBlind": 150,
+          "ante": 0,
+          "rake": "zero",
+          "handIndex": 11,
+          "startingStacks": [12000, 8000],
+          "stacks": [11850, 7925],
+          "streetBets": [150, 75],
+          "totalContributions": [150, 75],
+          "active": [true, true],
+          "raiseRights": [true, true],
+          "lastFullRaiseIncrement": 150,
+          "pot": 225,
+          "history": [],
+          "sng": {
+            "scheduleId": "hu-ten-hands/1",
+            "level": 2,
+            "handsUntilNextLevel": 9,
+            "totalChips": 20000
+          }
+        },
+        "ownCards": ["As", "Kd"],
+        "legal": [
+          {
+            "kind": "fold"
+          },
+          {
+            "kind": "call",
+            "amount": 75
+          },
+          {
+            "kind": "raise",
+            "minRaiseTo": 300,
+            "maxRaiseTo": 8000
+          }
+        ],
+        "publicStateSha256": "90c475f36fea75976346f5b8c735d5e41c589f07cd8fa103bc912dddca1244a1",
+        "decisionInputSha256": "736e88d013e3901d432f4e745e57ef5e0ace49bc7fe2cf10f8f221bc71ad89ff",
+        "random": {
+          "algorithm": "sha256-counter/1",
+          "seed": "contract-example",
+          "counter": 0
+        },
+        "budget": {
+          "profile": "standard",
+          "issuedAtUnixMs": 100000,
+          "deadlineAtUnixMs": 102000,
+          "endToEndMs": 2000,
+          "processTreeMemoryMiB": 1024,
+          "activeSearchSlots": 1
+        }
+      }
+    },
+    {
+      "id": "short-sb",
+      "value": {
+        "requestId": "00000000-0000-4000-8000-000000000001",
+        "sessionId": "00000000-0000-4000-8000-000000000002",
+        "handId": "00000000-0000-4000-8000-000000000003",
+        "revision": 1,
+        "sequence": 0,
+        "generation": 0,
+        "contract": "riverline-bot/3",
+        "type": "decide",
+        "provider": "hu-equilibrium/1",
+        "policyReleaseSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "registrationSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "publicState": {
+          "originPlayers": 2,
+          "mode": "hu-sng",
+          "actor": 0,
+          "dealerSeat": 0,
+          "street": 0,
+          "board": [],
+          "smallBlind": 50,
+          "bigBlind": 100,
+          "ante": 0,
+          "rake": "zero",
+          "handIndex": 10,
+          "startingStacks": [80, 19920],
+          "stacks": [30, 19820],
+          "streetBets": [50, 100],
+          "totalContributions": [50, 100],
+          "active": [true, true],
+          "raiseRights": [true, true],
+          "lastFullRaiseIncrement": 100,
+          "pot": 150,
+          "history": [],
+          "sng": {
+            "scheduleId": "hu-ten-hands/1",
+            "level": 1,
+            "handsUntilNextLevel": 0,
+            "totalChips": 20000
+          }
+        },
+        "ownCards": ["As", "Kd"],
+        "legal": [
+          {
+            "kind": "fold"
+          },
+          {
+            "kind": "call",
+            "amount": 30
+          }
+        ],
+        "publicStateSha256": "c4779bc40da7cf6fd17461fd198ed87478e7fc0c8d751e2dd187a3e00de620e5",
+        "decisionInputSha256": "069e8831755252b8a399cb3050f755620bfc1aa22ed9e176927f21a680ecb185",
+        "random": {
+          "algorithm": "sha256-counter/1",
+          "seed": "contract-example",
+          "counter": 0
+        },
+        "budget": {
+          "profile": "standard",
+          "issuedAtUnixMs": 100000,
+          "deadlineAtUnixMs": 102000,
+          "endToEndMs": 2000,
+          "processTreeMemoryMiB": 1024,
+          "activeSearchSlots": 1
+        }
+      }
+    },
+    {
+      "id": "refund-to-bb",
+      "value": {
+        "requestId": "00000000-0000-4000-8000-000000000001",
+        "sessionId": "00000000-0000-4000-8000-000000000002",
+        "handId": "00000000-0000-4000-8000-000000000003",
+        "revision": 1,
+        "sequence": 0,
+        "generation": 0,
+        "contract": "riverline-bot/3",
+        "type": "decide",
+        "provider": "hu-equilibrium/1",
+        "policyReleaseSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "registrationSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "publicState": {
+          "originPlayers": 2,
+          "mode": "fixed-stack",
+          "actor": 1,
+          "dealerSeat": 0,
+          "street": 0,
+          "board": [],
+          "smallBlind": 50,
+          "bigBlind": 100,
+          "ante": 0,
+          "rake": "zero",
+          "handIndex": 10,
+          "startingStacks": [40, 19960],
+          "stacks": [0, 19860],
+          "streetBets": [40, 100],
+          "totalContributions": [40, 100],
+          "active": [true, true],
+          "raiseRights": [true, true],
+          "lastFullRaiseIncrement": 100,
+          "pot": 140,
+          "history": [],
+          "sng": null
+        },
+        "ownCards": ["As", "Kd"],
+        "legal": [
+          {
+            "kind": "check"
+          }
+        ],
+        "publicStateSha256": "c021a0130b01fc1eb8871921fc1154f27310c5b0523b0d32e1ed13548836f987",
+        "decisionInputSha256": "f810500f78292d4d913e134283c8d705d55d921ca75647dcb66896d48092ea03",
+        "random": {
+          "algorithm": "sha256-counter/1",
+          "seed": "contract-example",
+          "counter": 0
+        },
+        "budget": {
+          "profile": "standard",
+          "issuedAtUnixMs": 100000,
+          "deadlineAtUnixMs": 102000,
+          "endToEndMs": 2000,
+          "processTreeMemoryMiB": 1024,
+          "activeSearchSlots": 1
+        }
+      }
+    }
+  ],
+  "results": [
+    {
+      "request": "hand-10",
+      "elapsedAtReceiptMs": 25,
+      "value": {
+        "contract": "riverline-bot/3",
+        "type": "result",
+        "provider": "hu-equilibrium/1",
+        "requestId": "00000000-0000-4000-8000-000000000001",
+        "sessionId": "00000000-0000-4000-8000-000000000002",
+        "handId": "00000000-0000-4000-8000-000000000003",
+        "revision": 1,
+        "sequence": 0,
+        "generation": 0,
+        "status": "action",
+        "action": {
+          "kind": "raise",
+          "raiseTo": 237
+        },
+        "distribution": [
+          {
+            "action": {
+              "kind": "raise",
+              "raiseTo": 237
+            },
+            "probability": 0.999
+          },
+          {
+            "action": {
+              "kind": "fold"
+            },
+            "probability": 0.001
+          }
+        ],
+        "evidence": {
+          "publicStateSha256": "ae7f5e9308da8cc45909586bad5a2dff4c948e75a77740a06a46c8c9978d9937",
+          "decisionInputSha256": "bc0e33216e22881e205f4f5d10059d6909557288788522c8a5ee44cb38932731",
+          "identity": {
+            "sourceSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "engineSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "policyReleaseSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "treeSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "rangeStateSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "boundarySha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "valueModelSha256": null,
+            "utility": "current-hand-chip-ev/1",
+            "coverageManifestSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "registrationSha256": "0000000000000000000000000000000000000000000000000000000000000000"
+          },
+          "origin": "pack",
+          "quality": {
+            "kind": "hu-certified-bound",
+            "domainSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "exploitabilityUpperBoundBb": 0.01,
+            "errorBudgetUpperBoundBb": 0.001,
+            "compositionCertified": true,
+            "certificateSha256": "0000000000000000000000000000000000000000000000000000000000000000"
+          },
+          "usage": {
+            "elapsedMs": 20,
+            "queueMs": 1,
+            "serializationMs": 1,
+            "searchMs": 10,
+            "validationMs": 1,
+            "processTreePeakRssBytes": 100000,
+            "iterations": 0,
+            "cache": "not-applicable"
+          },
+          "random": {
+            "algorithm": "sha256-counter/1",
+            "counter": 0
+          }
+        }
+      }
+    },
+    {
+      "request": "hand-10",
+      "elapsedAtReceiptMs": 2100,
+      "value": {
+        "contract": "riverline-bot/3",
+        "type": "result",
+        "provider": "hu-equilibrium/1",
+        "requestId": "00000000-0000-4000-8000-000000000001",
+        "sessionId": "00000000-0000-4000-8000-000000000002",
+        "handId": "00000000-0000-4000-8000-000000000003",
+        "revision": 1,
+        "sequence": 0,
+        "generation": 0,
+        "status": "paused",
+        "reason": "coverage-missing",
+        "detail": "Synthetic example: no qualified source",
+        "publicStateSha256": "ae7f5e9308da8cc45909586bad5a2dff4c948e75a77740a06a46c8c9978d9937",
+        "decisionInputSha256": "bc0e33216e22881e205f4f5d10059d6909557288788522c8a5ee44cb38932731",
+        "usage": {
+          "elapsedMs": 20,
+          "queueMs": 1,
+          "serializationMs": 1,
+          "searchMs": 10,
+          "validationMs": 1,
+          "processTreePeakRssBytes": 100000,
+          "iterations": 0,
+          "cache": "not-applicable"
+        }
+      }
+    }
+  ],
+  "cancel": {
+    "contract": "riverline-bot/3",
+    "requestId": "00000000-0000-4000-8000-000000000001",
+    "sessionId": "00000000-0000-4000-8000-000000000002",
+    "handId": "00000000-0000-4000-8000-000000000003",
+    "revision": 1,
+    "sequence": 0,
+    "generation": 0,
+    "type": "cancel",
+    "reason": "deadline"
+  },
+  "cancelAck": {
+    "contract": "riverline-bot/3",
+    "requestId": "00000000-0000-4000-8000-000000000001",
+    "sessionId": "00000000-0000-4000-8000-000000000002",
+    "handId": "00000000-0000-4000-8000-000000000003",
+    "revision": 1,
+    "sequence": 0,
+    "generation": 0,
+    "type": "cancel-ack",
+    "outcome": "cancelled",
+    "releasedSearchSlot": true
+  }
+}

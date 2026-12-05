@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { gameCall } from "./client";
 import type { FramePage, HandView, PublicFrame } from "./domain";
+import { isAcknowledgedFrame } from "./optimistic-action";
 
 export type PlaybackSpeed = "comfort" | "fast" | "instant";
 export class PlaybackClock {
@@ -85,7 +86,11 @@ export function usePlayback(onError: (message: string) => void) {
       document.removeEventListener("visibilitychange", hidden);
     };
   }, []);
-  const play = async (hand: HandView, onTarget: () => void) => {
+  const play = async (
+    hand: HandView,
+    onTarget: () => void,
+    acknowledged?: { actor: number; actionCount: number },
+  ) => {
     cancel(false);
     if (!hand.transition || speedRef.current === "instant" || document.hidden) {
       onTarget();
@@ -146,7 +151,10 @@ export function usePlayback(onError: (message: string) => void) {
           if (!alive.current || generation.current !== ticket) return;
           setThinking(undefined);
           setFrame(item);
-          if (!(await clock.current.wait(frameDelay(item, speedRef.current))))
+          if (
+            !isAcknowledgedFrame(item, acknowledged) &&
+            !(await clock.current.wait(frameDelay(item, speedRef.current)))
+          )
             return;
         }
         if (page.nextOffset === null) break;

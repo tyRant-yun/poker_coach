@@ -5,6 +5,10 @@ import { verifyTurnPageRoot } from "../engines/turn-page-access.ts";
 import { parseSolverInput, caseTreeHash } from "./model.ts";
 import { allCombos } from "../../src/modules/analysis/content.ts";
 import { hash } from "../store.ts";
+import {
+  solverModel,
+  hasStreetMenus,
+} from "../../contracts/solver/model-capabilities.ts";
 
 import { validateNode } from "./native-node.ts";
 export { validateNode } from "./native-node.ts";
@@ -49,39 +53,45 @@ export function validateRealArtifacts(
       hash(input.board) !== hash(c.board) ||
       input.pot !== c.pot ||
       input.stack !== c.stack ||
-      (input.schemaVersion === 7
-        ? !c.turn ||
-          c.turn.kind !== "hu-wide-postflop/7" ||
+      (input.schemaVersion === 8 || input.schemaVersion === 9
+        ? !hasStreetMenus(c.turn) ||
+          c.turn.kind !== solverModel(input.schemaVersion).targetModel ||
           !!c.tree ||
-          hash(input.treeLines) !== hash(c.turn.treeLines) ||
-          hash(input.turnBets) !== hash(c.turn.turnBets) ||
-          hash(input.riverBets) !== hash(c.turn.riverBets)
-        : input.schemaVersion === 3 ||
-            input.schemaVersion === 4 ||
-            input.schemaVersion === 5 ||
-            input.schemaVersion === 6
+          hash(input.streetMenus) !== hash(c.turn.streetMenus)
+        : input.schemaVersion === 7
           ? !c.turn ||
-            input.schemaVersion !==
-              (c.turn.kind === "hu-flop/6"
-                ? 6
-                : c.turn.kind === "hu-flop/5"
-                  ? 5
-                  : c.turn.kind === "hu-turn/4"
-                    ? 4
-                    : 3) ||
+            c.turn.kind !== "hu-wide-postflop/7" ||
             !!c.tree ||
+            hash(input.treeLines) !== hash(c.turn.treeLines) ||
             hash(input.turnBets) !== hash(c.turn.turnBets) ||
-            hash(input.riverBets) !== hash(c.turn.riverBets) ||
-            ((input.schemaVersion === 5 || input.schemaVersion === 6) &&
-              hash(input.flopBets) !== hash(c.turn.flopBets))
-          : input.schemaVersion === 2
-            ? !!c.turn ||
-              !c.tree ||
-              hash(input.treeLines) !== hash(c.tree.lines)
-            : input.schemaVersion !== 1 ||
-              !!c.turn ||
+            hash(input.riverBets) !== hash(c.turn.riverBets)
+          : input.schemaVersion === 3 ||
+              input.schemaVersion === 4 ||
+              input.schemaVersion === 5 ||
+              input.schemaVersion === 6
+            ? !c.turn ||
+              hasStreetMenus(c.turn) ||
+              input.schemaVersion !==
+                (c.turn.kind === "hu-flop/6"
+                  ? 6
+                  : c.turn.kind === "hu-flop/5"
+                    ? 5
+                    : c.turn.kind === "hu-turn/4"
+                      ? 4
+                      : 3) ||
               !!c.tree ||
-              input.sizes[0][0] !== `${c.betPercent}%`) ||
+              hash(input.turnBets) !== hash(c.turn.turnBets) ||
+              hash(input.riverBets) !== hash(c.turn.riverBets) ||
+              ((input.schemaVersion === 5 || input.schemaVersion === 6) &&
+                hash(input.flopBets) !== hash(c.turn.flopBets))
+            : input.schemaVersion === 2
+              ? !!c.turn ||
+                !c.tree ||
+                hash(input.treeLines) !== hash(c.tree.lines)
+              : input.schemaVersion !== 1 ||
+                !!c.turn ||
+                !!c.tree ||
+                input.sizes[0][0] !== `${c.betPercent}%`) ||
       (spec.constraints.kind === "none"
         ? input.locks.length !== 0
         : ![2, 7].includes(input.schemaVersion) ||
@@ -90,18 +100,24 @@ export function validateRealArtifacts(
           hash(input.locks[0].path) !== hash(spec.constraints.path)) ||
       spec.treeHash !== caseTreeHash(c) ||
       spec.scope !==
-        (input.schemaVersion === 7
+        (input.schemaVersion === 8 || input.schemaVersion === 9
           ? input.board.length === 3
             ? "given-range-flop-subgame"
-            : "given-range-turn-subgame"
-          : input.schemaVersion === 3 ||
-              input.schemaVersion === 4 ||
-              input.schemaVersion === 5 ||
-              input.schemaVersion === 6
-            ? input.schemaVersion === 5 || input.schemaVersion === 6
+            : input.board.length === 4
+              ? "given-range-turn-subgame"
+              : "given-range-river-subgame"
+          : input.schemaVersion === 7
+            ? input.board.length === 3
               ? "given-range-flop-subgame"
               : "given-range-turn-subgame"
-            : "given-range-river-subgame") ||
+            : input.schemaVersion === 3 ||
+                input.schemaVersion === 4 ||
+                input.schemaVersion === 5 ||
+                input.schemaVersion === 6
+              ? input.schemaVersion === 5 || input.schemaVersion === 6
+                ? "given-range-flop-subgame"
+                : "given-range-turn-subgame"
+              : "given-range-river-subgame") ||
       input.limits.targetExploitability !==
         (c.pot * spec.targetNashConvPotFraction) / 2
     )
@@ -126,6 +142,8 @@ export function validateRealArtifacts(
         exploitability: number;
         stopReason: string;
         input?: unknown;
+        valueModel?: string;
+        targetModel?: string;
       };
     if (
       summary.engineCommit !== spec.engineCommit ||
@@ -143,10 +161,20 @@ export function validateRealArtifacts(
           : "unraked-nashconv-equals-two-times-native-exploitability")
     )
       throw Error("ARTIFACT_INCOMPLETE: result binding differs");
-    const file =
-      input.schemaVersion === 6 || input.schemaVersion === 7
-        ? nativeFile?.(solution.native)
-        : undefined;
+    if (
+      (input.schemaVersion === 8 || input.schemaVersion === 9) &&
+      (spec.valueModel !== solverModel(input.schemaVersion).valueModel ||
+        summary.valueModel !== spec.valueModel ||
+        summary.targetModel !== solverModel(input.schemaVersion).targetModel ||
+        (summary.stopReason === "quality-target" &&
+          summary.exploitability > input.limits.targetExploitability))
+    )
+      throw Error(
+        "ARTIFACT_INCOMPLETE: general postflop model or quality binding differs",
+      );
+    const file = solverModel(input.schemaVersion).fileBacked
+      ? nativeFile?.(solution.native)
+      : undefined;
     const native = file ? undefined : read(solution.native);
     if (
       native &&
@@ -174,21 +202,14 @@ export function validateRealArtifacts(
       input.schemaVersion === 4 ||
       input.schemaVersion === 5 ||
       input.schemaVersion === 6 ||
-      input.schemaVersion === 7
+      input.schemaVersion === 7 ||
+      input.schemaVersion === 8 ||
+      input.schemaVersion === 9
     ) {
       if (hash(summary.input) !== hash(input))
         throw Error("ARTIFACT_INCOMPLETE: turn summary input differs");
       if (
-        solution.queryModel !==
-          (input.schemaVersion === 7
-            ? "native-postflop-paged/7"
-            : input.schemaVersion === 5 || input.schemaVersion === 6
-              ? input.schemaVersion === 6
-                ? "native-flop-paged/6"
-                : "native-flop-paged/5"
-              : input.schemaVersion === 4
-                ? "native-turn-paged/4"
-                : "native-turn/3") ||
+        solution.queryModel !== solverModel(input.schemaVersion).queryModel ||
         solution.nodes.length !== 0
       )
         throw Error("ARTIFACT_INCOMPLETE: unexpected turn projection");
@@ -201,8 +222,10 @@ export function validateRealArtifacts(
         board: input.board,
         ...(input.schemaVersion === 5 ||
         input.schemaVersion === 6 ||
-        input.schemaVersion === 7
-          ? { version: input.schemaVersion as 5 | 6 | 7 }
+        input.schemaVersion === 7 ||
+        input.schemaVersion === 8 ||
+        input.schemaVersion === 9
+          ? { version: input.schemaVersion as 5 | 6 | 7 | 8 | 9 }
           : {}),
       };
       if (input.schemaVersion >= 4) verifyTurnPageRoot(context);

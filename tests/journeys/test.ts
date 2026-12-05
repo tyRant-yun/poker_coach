@@ -43,20 +43,31 @@ export const test = base.extend<{ isolateJourney: void }>({
       let list = await call("game_list");
       if (!list.ok) throw Error(JSON.stringify(list));
       const latest = list.data[0];
-      if (latest && !latest.complete) {
+      if (latest && !latest.complete && !latest.stopped) {
         let reply = await call("game_get", { handId: latest.id });
-        for (let n = 0; reply.ok && !reply.data.complete && n < 100; n++) {
+        for (
+          let n = 0;
+          reply.ok && !reply.data.complete && !reply.data.stopped && n < 100;
+          n++
+        ) {
           const h = reply.data,
             a =
               h.legal.find((a: any) => a.kind === "fold") ??
               h.legal.find((a: any) => a.kind === "check" || a.kind === "call");
+          if (h.solverPause) {
+            reply = await call("game_solver_stop", {
+              handId: h.id,
+              handRevision: h.revision,
+            });
+            break;
+          }
           reply = await call("game_act", {
             handId: h.id,
             handRevision: h.revision,
             kind: a.kind,
           });
         }
-        if (!reply.ok || !reply.data.complete)
+        if (!reply.ok || (!reply.data.complete && !reply.data.stopped))
           throw Error("prior journey left an unfinishable hand");
       }
       list = await call("game_list");

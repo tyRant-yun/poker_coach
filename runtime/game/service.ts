@@ -1,9 +1,15 @@
 import {
+  packPracticalSession,
+  unpackPracticalBackup,
+} from "../policy/practical-backup.ts";
+import {
   botSupportsTable,
   huReferenceId,
   huSngReferenceId,
   huLegacySngReferenceId,
   isReferenceBot,
+  huSolverPreviewId,
+  huPracticalId,
 } from "../../src/modules/play/seating.ts";
 import { referenceIdentity } from "../bots/hu-reference-package.ts";
 import { randomInt, randomUUID } from "node:crypto";
@@ -15,6 +21,30 @@ import { contractVersion } from "../../src/modules/analysis/domain.ts";
 import type { Reply } from "../../src/modules/analysis/domain.ts";
 import { BotRegistry, botCatalog } from "../bots/registry.ts";
 import type { BotRequest } from "../../contracts/bot.ts";
+import type { StrategyService } from "../analysis/strategy-service.ts";
+import {
+  LivePolicyRuntime,
+  type LiveSolverSession,
+  type LiveSolverPause,
+  type LiveSolverDecision,
+  type LivePolicyReview,
+} from "../policy/live-runtime.ts";
+import {
+  PracticalPolicyRuntime,
+  practicalSessionSchema,
+  type PracticalSession,
+} from "../policy/practical-runtime.ts";
+import type { PublicObservation } from "../../engines/policy-core/live.ts";
+import {
+  canRetrySolverPause,
+  solverPauseDescription,
+  solverPreviewNotice,
+} from "../../src/modules/play/solver-pause.ts";
+import {
+  liveSessionSchema,
+  livePauseSchema,
+  liveDecisionSchema,
+} from "../policy/session-schema.ts";
 import { makeSeating, validateSeating } from "./seating.ts";
 import {
   seatContext,
@@ -47,6 +77,11 @@ import {
 } from "../../src/modules/play/sng.ts";
 
 type Hand = {
+  practicalSession?: PracticalSession;
+  solverSession?: LiveSolverSession;
+  solverPause?: LiveSolverPause;
+  solverDecisions?: LiveSolverDecision[];
+  stopped?: boolean;
   botAudit?: {
     sequence: number;
     origin: string;
@@ -99,7 +134,13 @@ export class GameService {
   private rules = new Rules();
   private providers = new BotRegistry();
   private queue: Promise<unknown> = Promise.resolve();
-  constructor(private store: DiskStore) {
+  private live?: LivePolicyRuntime;
+  private practical?: PracticalPolicyRuntime;
+  constructor(
+    private store: DiskStore,
+    private strategies?: StrategyService,
+    private entropy: { handId?: () => string; deck?: () => string[] } = {},
+  ) {
     this.db = new DatabaseSync(join(store.directory, "hands.sqlite"));
     this.db
       .exec(`PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA busy_timeout=3000;
@@ -117,8 +158,18 @@ export class GameService {
       this.db.close();
       throw Error("练习数据库属于其他工作区");
     }
+    if (strategies) {
+      this.live = new LivePolicyRuntime(
+        store.directory,
+        () => strategies.policy,
+      );
+      strategies.attachNativePolicy(this.live.native.engine);
+      this.practical = new PracticalPolicyRuntime(strategies.policy);
+    }
   }
   close() {
+    this.live?.close();
+    this.practical?.close();
     this.rules.close();
     this.providers.close();
     this.db.close();
@@ -127,17 +178,97 @@ export class GameService {
     const row = this.db
       .prepare("SELECT document FROM hands ORDER BY number DESC LIMIT 1")
       .get() as { document: string } | undefined;
-    return !!row && !JSON.parse(row.document).state.complete;
+    return (
+      !!row &&
+      !JSON.parse(row.document).state.complete &&
+      !JSON.parse(row.document).stopped
+    );
   }
   reviewProfile(handId: string) {
     const hand = this.get(handId);
     demand(hand.state.complete, "完成本手后生成报告", "INFORMATION_RESTRICTED");
     return {
       players: hand.players,
+      hero: hand.seating?.ruleToPhysical[hand.hero] ?? hand.hero,
       stackBb: hand.stackBb ?? 100,
       botId: hand.seating?.botId,
       sng: !!hand.sng,
     };
+  }
+  async reviewSolverPolicy(
+    handId: string,
+    sequence: number,
+    cancelled: () => boolean = () => false,
+  ): Promise<LivePolicyReview | undefined> {
+    const hand = this.get(handId);
+    demand(
+      hand.state.complete && !this.restricted(),
+      "完成当前作答后读取策略",
+      "INFORMATION_RESTRICTED",
+    );
+    if (hand.seating?.botId !== huSolverPreviewId) return;
+    demand(
+      this.live && hand.solverSession,
+      "原策略会话缺失",
+      "UNSUPPORTED_INPUT",
+    );
+    const action = hand.actions[sequence];
+    demand(
+      action && Number.isInteger(sequence) && sequence >= 0,
+      "原决定不存在",
+    );
+    const prefix = hand.actions.slice(0, sequence),
+      state = await this.replay(hand, prefix);
+    const result = await this.live!.review({
+      handId,
+      sequence,
+      session: hand.solverSession!,
+      observation: this.publicObservation(hand, state, prefix),
+      ownCards: state.holes[action.actor],
+      actual: {
+        kind: action.kind,
+        ...(action.kind === "raise" ? { amount: action.amount } : {}),
+      },
+      cancelled,
+    });
+    demand(
+      !this.restricted(),
+      "当前作答期间禁止读取策略",
+      "INFORMATION_RESTRICTED",
+    );
+    return result;
+  }
+  async reviewPracticalPolicy(handId: string, sequence: number) {
+    const hand = this.get(handId);
+    demand(
+      hand.state.complete && !this.restricted(),
+      "完成当前作答后读取策略",
+      "INFORMATION_RESTRICTED",
+    );
+    if (hand.seating?.botId !== huPracticalId) return;
+    demand(
+      this.practical && hand.practicalSession,
+      "原近似策略会话缺失",
+      "UNSUPPORTED_INPUT",
+    );
+    const action = hand.actions[sequence];
+    demand(
+      action && Number.isInteger(sequence) && sequence >= 0,
+      "原决定不存在",
+    );
+    const state = await this.replay(hand, hand.actions.slice(0, sequence));
+    return this.practical!.review(
+      handId,
+      hand.practicalSession!,
+      sequence,
+      state.holes[action.actor],
+    );
+  }
+  private practicalState(hand: Hand) {
+    demand(this.practical, "近似策略运行器尚未准备");
+    const observation = this.publicObservation(hand);
+    hand.practicalSession ??= this.practical!.newSession(observation);
+    return { observation, session: hand.practicalSession };
   }
   async reviewBotContext(
     handId: string,
@@ -299,12 +430,19 @@ export class GameService {
       false,
     );
   }
-  async reviewInputs(handId: string): Promise<ReviewInput[]> {
+  async reviewInputs(
+    handId: string,
+    actorMode: "hero" | "bot" | "all" = "hero",
+  ): Promise<ReviewInput[]> {
     const hand = this.get(handId);
     demand(hand.state.complete, "完成本手后生成报告", "INFORMATION_RESTRICTED");
     const result: ReviewInput[] = [];
     for (let sequence = 0; sequence < hand.actions.length; sequence++) {
-      if (hand.actions[sequence].actor !== hand.hero) continue;
+      if (
+        actorMode !== "all" &&
+        (hand.actions[sequence].actor === hand.hero) !== (actorMode === "hero")
+      )
+        continue;
       const before = hand.actions.slice(0, sequence),
         state = await this.replay(hand, before);
       let start = sequence;
@@ -316,6 +454,10 @@ export class GameService {
         ...a,
         actor: hand.seating?.ruleToPhysical[a.actor] ?? a.actor,
       });
+      // Post-hand audit may inspect this simulated Bot's own cards, but its
+      // theory query still receives only those cards and the public prefix.
+      const viewpoint = (s: RuleView, actions: GameAction[]) =>
+        this.reviewView(hand, s, actions, hand.actions[sequence].actor);
       const flopStart =
         state.street >= 1
           ? hand.state.events.findIndex((event) => event.street === 1)
@@ -328,13 +470,14 @@ export class GameService {
       result.push({
         ...(flopState
           ? {
-              flopRoot: this.project(hand, flopState, flopActions),
+              flopRoot: viewpoint(flopState, flopActions!),
               flopPrefix: hand.actions.slice(flopStart, sequence).map(physical),
             }
           : {}),
         sequence,
-        snapshot: this.project(hand, state, before),
-        root: this.project(hand, root, rootActions),
+        actorRole: hand.actions[sequence].actor === hand.hero ? "hero" : "bot",
+        snapshot: viewpoint(state, before),
+        root: viewpoint(root, rootActions),
         prefix: hand.actions.slice(start, sequence).map(physical),
         chosen: physical(hand.actions[sequence]),
       });
@@ -362,6 +505,33 @@ export class GameService {
       )
       .run(hand.id, hand.number, JSON.stringify(hand));
   }
+  private reviewView(
+    hand: Hand,
+    state: RuleView,
+    actions: GameAction[],
+    actor = hand.hero,
+  ): HandView {
+    const view = this.project(hand, state, actions);
+    if (actor === hand.hero) return view;
+    return {
+      ...view,
+      hero: hand.seating?.ruleToPhysical[actor] ?? actor,
+      heroCards: [...state.holes[actor]],
+      decisions: state.events.flatMap((a, sequence) =>
+        a.actor === actor
+          ? [
+              {
+                sequence,
+                street: a.street,
+                kind: a.kind,
+                ...(a.amount === undefined ? {} : { amount: a.amount }),
+                marked: false,
+              },
+            ]
+          : [],
+      ),
+    };
+  }
   private project(
     hand: Hand,
     state = hand.state,
@@ -377,6 +547,15 @@ export class GameService {
     };
     return {
       ...safe,
+      ...(hand.solverPause
+        ? {
+            solverPause: {
+              ...hand.solverPause,
+              detail: solverPauseDescription(hand.solverPause),
+            },
+          }
+        : {}),
+      ...(hand.stopped ? { stopped: true } : {}),
       ...(hand.sng
         ? {
             sng: {
@@ -478,6 +657,97 @@ export class GameService {
       demand(i < 200, "对手行动超过本手限制");
       const actor = hand.state.actor!;
       const botId = hand.seating?.botId ?? "baseline-heuristic/1";
+      if (botId === huPracticalId) {
+        const { observation, session } = this.practicalState(hand);
+        const selected = this.practical!.choose(
+          hand.id,
+          observation,
+          hand.state.holes[actor],
+          session,
+        );
+        const action: GameAction = {
+          actor,
+          kind: selected.action.kind,
+          ...(selected.action.kind === "raise"
+            ? { amount: selected.action.amount }
+            : {}),
+        };
+        const legal = hand.state.legal.find((a) => a.kind === action.kind);
+        demand(
+          legal &&
+            (action.kind !== "raise" ||
+              (action.amount! >= legal.min! && action.amount! <= legal.max!)),
+          "近似策略输出不符合当前规则",
+        );
+        this.practical!.observe(
+          hand.id,
+          observation,
+          action,
+          session,
+          false,
+          selected.evidence,
+        );
+        (hand.botDecisions ??= []).push({
+          sequence: hand.actions.length,
+          actor,
+          requested: botId,
+          executed: botId,
+          elapsedMs: selected.evidence.elapsedMs,
+        });
+        hand.actions.push(action);
+        hand.state = await this.replay(hand);
+        continue;
+      }
+      if (botId === huSolverPreviewId) {
+        demand(this.live, "统一Solver策略运行器尚未准备");
+        hand.solverSession ??= this.live!.newSession();
+        const observation = this.publicObservation(hand);
+        const selected = await this.live!.decide({
+          handId: hand.id,
+          sequence: hand.actions.length,
+          observation,
+          ownCards: [...hand.state.holes[actor]],
+          seed: hash([hand.id, hand.actions.length, "solver-policy/1"]),
+          session: hand.solverSession,
+          flopRoot: async () => {
+            const end = hand.state.events.findIndex((e) => e.street > 0),
+              count = end < 0 ? hand.actions.length : end;
+            const actions = hand.actions.slice(0, count),
+              state = await this.replay(hand, actions);
+            return this.publicObservation(hand, state, actions);
+          },
+        });
+        if (selected.status === "paused") {
+          hand.solverPause = selected.pause;
+          return;
+        }
+        delete hand.solverPause;
+        const action: GameAction = {
+          actor,
+          kind: selected.action.kind,
+          ...(selected.action.kind === "raise"
+            ? { amount: selected.action.amount }
+            : {}),
+        };
+        const legal = hand.state.legal.find((a) => a.kind === action.kind);
+        demand(
+          legal &&
+            (action.kind !== "raise" ||
+              (action.amount! >= legal.min! && action.amount! <= legal.max!)),
+          "Solver输出不符合当前规则",
+        );
+        (hand.solverDecisions ??= []).push(selected.evidence);
+        (hand.botDecisions ??= []).push({
+          sequence: hand.actions.length,
+          actor,
+          requested: botId,
+          executed: botId,
+          elapsedMs: selected.evidence.elapsedMs,
+        });
+        hand.actions.push(action);
+        hand.state = await this.replay(hand);
+        continue;
+      }
       const reply = await this.providers.decide(
         botId,
         this.botObservation(hand),
@@ -500,6 +770,57 @@ export class GameService {
       hand.actions.push(action);
       hand.state = await this.replay(hand);
     }
+  }
+  private publicObservation(
+    hand: Hand,
+    state = hand.state,
+    actions = hand.actions,
+  ): PublicObservation {
+    const view = this.project(hand, state, actions);
+    return {
+      originPlayers: hand.players,
+      actor: view.actor!,
+      dealerSeat: hand.seating?.dealerSeat ?? hand.players - 1,
+      street: state.street,
+      board: [...state.board],
+      stacks: view.stacks,
+      startingStacks:
+        hand.sng?.startingStacks ??
+        Array(hand.players).fill(startingChips(hand.stackBb)),
+      bets: view.bets,
+      active: view.active,
+      pot: state.pot,
+      smallBlind: hand.sng?.smallBlind ?? 50,
+      bigBlind: hand.sng?.bigBlind ?? 100,
+      history: view.events,
+      legal: state.legal,
+    };
+  }
+  private catalog() {
+    return [
+      ...botCatalog(),
+      {
+        id: huPracticalId,
+        name: "HU 理论近似 · 连续练习",
+        version: "1",
+        tableSizes: [2],
+        available: !!this.practical,
+        status: "experimental",
+        description:
+          "精确翻前表优先；其他节点按范围权益、底池赔率和有限尺度近似。支持变化筹码与合法新尺寸，不作GTO EV评分。",
+      },
+      {
+        id: huSolverPreviewId,
+        name: "HU Solver 研究预览 · 翻后覆盖有限",
+        version: "1-preview",
+        tableSizes: [2],
+        available:
+          !!this.live &&
+          !!this.strategies?.list().some((s) => s.status === "accepted"),
+        status: "experimental",
+        description: solverPreviewNotice,
+      },
+    ];
   }
   private botObservation(hand: Hand): BotRequest {
     const s = hand.state,
@@ -538,6 +859,8 @@ export class GameService {
   }
   private summary(hand: Hand): HandSummary {
     return {
+      ...(hand.stopped ? { stopped: true } : {}),
+      ...(hand.solverPause && !hand.stopped ? { paused: true } : {}),
       ...(hand.sng
         ? { sng: { bigBlind: hand.sng.bigBlind, level: hand.sng.level } }
         : {}),
@@ -605,9 +928,14 @@ export class GameService {
           // Keep retries of the active hand safe; do not reopen past research or showdown data.
           if (this.restricted()) {
             demand(
-              ["game_create", "game_next", "game_act", "game_mark"].includes(
-                name,
-              ),
+              [
+                "game_create",
+                "game_next",
+                "game_act",
+                "game_mark",
+                "game_solver_resume",
+                "game_solver_stop",
+              ].includes(name),
               "完成当前整手后再查看历史或研究",
               "INFORMATION_RESTRICTED",
             );
@@ -615,7 +943,9 @@ export class GameService {
               ? (cached.data as { id?: string }).id
               : undefined;
             demand(
-              handId && !this.get(handId).state.complete,
+              handId &&
+                !this.get(handId).state.complete &&
+                !this.get(handId).stopped,
               "完成当前整手后再读取旧行动回执",
               "INFORMATION_RESTRICTED",
             );
@@ -653,13 +983,16 @@ export class GameService {
             "game_transition_query",
             "game_act",
             "game_mark",
+            "game_solver_resume",
+            "game_solver_stop",
           ].includes(name),
           "完成当前整手后再查看历史、研究或开始下一手",
           "INFORMATION_RESTRICTED",
         );
         if (name === "game_get" || name === "game_transition_query")
           demand(
-            !this.get(arg.handId).state.complete,
+            !this.get(arg.handId).state.complete &&
+              !this.get(arg.handId).stopped,
             "完成当前整手后再查看历史手牌",
             "INFORMATION_RESTRICTED",
           );
@@ -669,7 +1002,7 @@ export class GameService {
         saveSource: ResearchSource | undefined;
       const importHands: Hand[] = [],
         importSources: ResearchSource[] = [];
-      if (name === "game_bot_list") result = botCatalog();
+      if (name === "game_bot_list") result = this.catalog();
       else if (name === "game_list") {
         result = (
           this.db
@@ -714,7 +1047,9 @@ export class GameService {
           .prepare("SELECT document FROM hands ORDER BY number DESC LIMIT 1")
           .get() as { document: string } | undefined;
         demand(
-          !unfinished || JSON.parse(unfinished.document).state.complete,
+          !unfinished ||
+            JSON.parse(unfinished.document).state.complete ||
+            JSON.parse(unfinished.document).stopped,
           "已有未完成手牌，请先继续",
         );
         const number = Number(
@@ -741,7 +1076,12 @@ export class GameService {
             : "baseline-heuristic/1");
         demand(
           !sngMode ||
-            ["baseline-heuristic/1", huSngReferenceId].includes(selectedBot) ||
+            [
+              "baseline-heuristic/1",
+              huSngReferenceId,
+              huSolverPreviewId,
+              huPracticalId,
+            ].includes(selectedBot) ||
             (name === "game_next" &&
               ["hu-v2.2.2-experimental", huLegacySngReferenceId].includes(
                 selectedBot,
@@ -787,10 +1127,15 @@ export class GameService {
           "参考场景仅适用于参考候选",
         );
         demand(
-          botCatalog().some((b) => b.id === seating.botId && b.available),
+          this.catalog().some((b) => b.id === seating.botId && b.available),
           "对手发行包或运行环境不可用，请检查固定Bot包和Python环境",
         );
-        await this.providers.warm(seating.botId, seating.reference);
+        if (
+          ![huSolverPreviewId, huPracticalId].includes(
+            seating.botId as typeof huSolverPreviewId,
+          )
+        )
+          await this.providers.warm(seating.botId, seating.reference);
         const hand: Hand = {
           ...(sngMode
             ? {
@@ -809,13 +1154,16 @@ export class GameService {
             : {}),
           stackBb,
           seating,
+          ...(seating.botId === huSolverPreviewId
+            ? { solverSession: this.live!.newSession() }
+            : {}),
           botDecisions: [],
-          id: randomUUID(),
+          id: this.entropy.handId?.() ?? randomUUID(),
           number,
           revision: 0,
           players,
           hero: seating.ruleToPhysical.indexOf(seating.heroSeat),
-          deck: shuffle(),
+          deck: this.entropy.deck?.() ?? shuffle(),
           actions: [],
           marks: [],
           state: undefined!,
@@ -923,12 +1271,53 @@ export class GameService {
         );
       } else if (name === "game_get")
         result = this.project(this.get(arg.handId));
-      else if (name === "game_act" || name === "game_mark") {
+      else if (name === "game_solver_resume" || name === "game_solver_stop") {
+        const hand = this.get(arg.handId),
+          revision = arg.handRevision;
+        demand(
+          hand.seating?.botId === huSolverPreviewId &&
+            hand.solverPause &&
+            !hand.stopped &&
+            !hand.state.complete,
+          "当前没有可操作的Solver暂停节点",
+        );
+        demand(
+          hand.revision === revision,
+          "该手牌已变化，请刷新后重试",
+          "REVISION_CONFLICT",
+        );
+        const fromAction = hand.actions.length,
+          fromRevision = hand.revision;
+        if (name === "game_solver_stop") {
+          this.live?.cancel();
+          hand.stopped = true;
+        } else {
+          demand(
+            canRetrySolverPause(hand.solverPause!),
+            solverPauseDescription(hand.solverPause!),
+            "UNSUPPORTED_INPUT",
+          );
+          await this.bots(hand);
+        }
+        hand.revision++;
+        hand.transition = {
+          batchId: hash([hand.id, hand.revision, hand.actions]),
+          fromRevision,
+          toRevision: hand.revision,
+          fromAction,
+          toAction: hand.actions.length,
+        };
+        saveHand = hand;
+        result = this.project(hand);
+      } else if (name === "game_act" || name === "game_mark") {
         const hand = this.get(arg.handId);
         const fromRevision = hand.revision,
           fromAction = hand.actions.length;
         demand(
-          !hand.state.complete && hand.state.actor === hand.hero,
+          !hand.state.complete &&
+            !hand.stopped &&
+            !hand.solverPause &&
+            hand.state.actor === hand.hero,
           "当前不是你的行动节点",
         );
         if (name === "game_mark") {
@@ -954,6 +1343,19 @@ export class GameService {
               "金额不在合法范围内",
             );
           else demand(arg.amount === undefined, "此行动不需要下注额");
+          if (hand.seating?.botId === huPracticalId) {
+            const { observation, session } = this.practicalState(hand);
+            this.practical!.observe(
+              hand.id,
+              observation,
+              {
+                kind: arg.kind!,
+                ...(arg.kind === "raise" ? { amount: arg.amount } : {}),
+              },
+              session,
+              true,
+            );
+          }
           hand.actions.push({
             actor: hand.hero,
             kind: arg.kind,
@@ -984,16 +1386,17 @@ export class GameService {
           result = this.project(hand);
         else {
           const seq = arg.decision!;
-          demand(
-            hand.actions[seq]?.actor === hand.hero,
-            "请选择一次真实 Hero 决策",
-          );
+          demand(hand.actions[seq], "请选择一次真实行动");
           const state = await this.replay(hand, hand.actions.slice(0, seq));
-          const snapshot = this.project(
-            hand,
-            state,
-            hand.actions.slice(0, seq),
-          );
+          const snapshot =
+            name === "game_research"
+              ? this.reviewView(
+                  hand,
+                  state,
+                  hand.actions.slice(0, seq),
+                  hand.actions[seq].actor,
+                )
+              : this.project(hand, state, hand.actions.slice(0, seq));
           if (name === "game_review") result = snapshot;
           else {
             const id = `study-${hand.id}-${seq}`,
@@ -1021,7 +1424,7 @@ export class GameService {
                 hand.actions.slice(0, start),
               );
               source.root = {
-                heroPlayer: root.actor === hand.hero ? 0 : 1,
+                heroPlayer: root.actor === hand.actions[seq].actor ? 0 : 1,
                 board: root.board,
                 pot: root.pot,
                 stack: Math.min(
@@ -1065,7 +1468,9 @@ export class GameService {
         demand(
           source.eligible &&
             (source.root?.board.join() === c!.board.join() ||
-              (c!.turn?.kind === "hu-wide-postflop/7" &&
+              (["hu-wide-postflop/7", "hu-general-postflop/8"].includes(
+                c!.turn?.kind ?? "",
+              ) &&
                 source.snapshot.board.join() === c!.board.join()) ||
               (c!.turn?.kind === "hu-flop/6" &&
                 source.snapshot.players === 2 &&
@@ -1082,7 +1487,15 @@ export class GameService {
             this.db
               .prepare("SELECT document FROM hands ORDER BY number LIMIT 1000")
               .all() as { document: string }[]
-          ).map((r) => JSON.parse(r.document)),
+          ).map((r) => {
+            const hand = JSON.parse(r.document);
+            return hand.practicalSession
+              ? {
+                  ...hand,
+                  practicalSession: packPracticalSession(hand.practicalSession),
+                }
+              : hand;
+          }),
           studies: (
             this.db
               .prepare("SELECT document FROM studies LIMIT 1000")
@@ -1125,6 +1538,14 @@ export class GameService {
                         players: z.union([z.literal(2), z.literal(6)]),
                         stackBb: stackBbSchema.optional(),
                         sng: sngHandSchema.optional(),
+                        practicalSession: practicalSessionSchema.optional(),
+                        solverSession: liveSessionSchema.optional(),
+                        solverPause: livePauseSchema.optional(),
+                        solverDecisions: z
+                          .array(liveDecisionSchema)
+                          .max(300)
+                          .optional(),
+                        stopped: z.literal(true).optional(),
                         botAudit: z
                           .array(
                             z
@@ -1181,8 +1602,7 @@ export class GameService {
             privateReplayData: z.literal(true),
           })
           .strict()
-          .parse(backup);
-        demand(hash(bundle.payload) === bundle.checksum, "练习备份校验失败");
+          .parse(unpackPracticalBackup(backup));
         const unique = new Set<string>(),
           numbers = new Set<number>();
         for (const value of bundle.payload.hands) {
@@ -1194,6 +1614,84 @@ export class GameService {
           demand(!numbers.has(value.number), "备份含重复手牌序号");
           numbers.add(value.number);
           const hand = value as Hand;
+          if (hand.seating?.botId === huPracticalId) {
+            const session = hand.practicalSession;
+            demand(
+              session && session.steps.length === hand.actions.length,
+              "近似策略备份缺少完整公开序列",
+            );
+            for (const [i, step] of session!.steps.entries()) {
+              const prefix = hand.actions.slice(0, i),
+                state = await this.replay(hand, prefix),
+                actual = hand.actions[i];
+              demand(
+                hash(step.observation) ===
+                  hash(this.publicObservation(hand, state, prefix)) &&
+                  step.action.position ===
+                    (actual.actor === 0 ? "BB" : "BTN/SB") &&
+                  step.action.kind === actual.kind &&
+                  (actual.kind !== "raise" ||
+                    actual.amount === step.action.amount),
+                "近似策略证据与真实公开前缀不一致",
+              );
+            }
+            const ranges = structuredClone(session!.initialRanges);
+            for (const step of session!.steps) {
+              ranges[step.action.position === "BB" ? 0 : 1] = step.weights;
+            }
+            demand(
+              hash(ranges) === hash(session!.ranges),
+              "近似策略末步范围不一致",
+            );
+          } else
+            demand(!hand.practicalSession, "旧Bot备份不能注入近似策略状态");
+          if (hand.seating?.botId === huSolverPreviewId) {
+            demand(hand.solverSession, "Solver备份缺少固定策略身份");
+            demand(
+              !hand.stopped || !!hand.solverPause,
+              "停止记录缺少原暂停节点",
+            );
+            demand(
+              !hand.solverSession!.native ||
+                hand.solverSession!.native.root.input.caseId === hand.id,
+              "Solver根与手牌身份不一致",
+            );
+            demand(
+              (hand.solverDecisions?.length ?? 0) ===
+                (hand.botDecisions?.length ?? 0),
+              "Solver行动证据缺失",
+            );
+            for (const evidence of hand.solverDecisions ?? []) {
+              const actual = hand.actions[evidence.sequence],
+                record = hand.botDecisions?.find(
+                  (r) => r.sequence === evidence.sequence,
+                );
+              demand(
+                actual &&
+                  actual.actor !== hand.hero &&
+                  record?.executed === huSolverPreviewId &&
+                  actual.kind === evidence.selectedAction.kind &&
+                  (actual.kind !== "raise" ||
+                    actual.amount === evidence.selectedAction.amount),
+                "Solver记录与实际行动不一致",
+              );
+              if (evidence.model)
+                demand(
+                  evidence.model.inputHash ===
+                    hand.solverSession!.native?.root.inputHash &&
+                    evidence.model.solutionHash ===
+                      hand.solverSession!.native?.root.native.hash,
+                  "Solver行动与固定原生解不一致",
+                );
+            }
+          } else
+            demand(
+              !hand.solverSession &&
+                !hand.solverPause &&
+                !hand.solverDecisions &&
+                !hand.stopped,
+              "旧Bot备份不能注入Solver策略状态",
+            );
           demand(
             hand.players === 2 || (hand.stackBb ?? 100) === 100,
             "六人桌备份深度不支持",
@@ -1210,6 +1708,8 @@ export class GameService {
                   "hu-v2.2.2-experimental",
                   huSngReferenceId,
                   huLegacySngReferenceId,
+                  huSolverPreviewId,
+                  huPracticalId,
                 ].includes(hand.seating.botId),
               "SNG备份模式或对手无效",
             );
@@ -1286,7 +1786,11 @@ export class GameService {
             );
           }
           demand(
-            replayed.complete && hash(replayed) === hash(hand.state),
+            (replayed.complete ||
+              (hand.stopped &&
+                hand.seating?.botId === huSolverPreviewId &&
+                !!hand.solverPause)) &&
+              hash(replayed) === hash(hand.state),
             "备份规则重放不一致或含未完成手牌",
           );
           demand(
@@ -1327,7 +1831,7 @@ export class GameService {
           ) as Hand | undefined;
           demand(
             hand &&
-              hand.actions[source.sequence]?.actor === hand.hero &&
+              !!hand.actions[source.sequence] &&
               source.id === `study-${hand.id}-${source.sequence}` &&
               source.handHash === hash([hand.deck, hand.actions]),
             "研究来源与备份手牌不匹配",
@@ -1338,10 +1842,11 @@ export class GameService {
           );
           demand(
             hash(
-              this.project(
+              this.reviewView(
                 hand!,
                 prior,
                 hand!.actions.slice(0, source.sequence),
+                hand!.actions[source.sequence].actor,
               ),
             ) ===
               hash({
@@ -1366,7 +1871,8 @@ export class GameService {
               hand!.actions.slice(0, start),
             );
             source.root = {
-              heroPlayer: root.actor === hand!.hero ? 0 : 1,
+              heroPlayer:
+                root.actor === hand!.actions[source.sequence].actor ? 0 : 1,
               board: root.board,
               pot: root.pot,
               stack: Math.min(...root.stacks.filter((_, i) => root.active[i])),

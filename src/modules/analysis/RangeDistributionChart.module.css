@@ -217,12 +217,26 @@
 .sliderLabel strong {
   font-variant-numeric: tabular-nums;
 }
-.slider {
+.root .slider {
   width: 100%;
   min-height: 32px;
   margin: 4px 0;
   accent-color: #18724f;
   cursor: pointer;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  border-radius: 0;
+}
+.sliderControls {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.root .sliderControls button {
+  padding: 6px 10px;
+  font-size: 12px;
 }
 .slider:focus-visible {
   outline: 3px solid #275c93;
@@ -264,6 +278,25 @@
   border-radius: 8px;
   background: #f7faf8;
   font-size: 12px;
+  font-family: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.street:not(:disabled):hover {
+  border-color: #18724f;
+  background: #edf6f1;
+}
+.street:focus-visible {
+  outline: 3px solid #275c93;
+  outline-offset: 2px;
+}
+.street:disabled {
+  cursor: default;
+}
+.street:disabled:not([aria-current="step"]) {
+  color: #75827f;
+  border-style: dashed;
 }
 .street[aria-current="step"] {
   border-color: #18724f;
@@ -303,6 +336,9 @@
   white-space: nowrap;
 }
 @media (max-width: 520px) {
+  .sliderControls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .root {
     padding: 14px;
   }

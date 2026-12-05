@@ -1,11 +1,13 @@
 {
   "format": "riverline-three-repo-handoff/1",
-  "date": "2026-12-04",
+  "date": "2026-12-05",
   "entry": "docs/handoff-2026-12-04.md",
   "design": "docs/task-packs/bot-vnext-equilibrium-design-2026-12-04.md",
   "tasks": "docs/task-packs/bot-vnext-plan-2026-12-04.json",
   "nextTask": "N01",
-  "newStrategyImplementationStarted": false,
+  "newStrategyImplementationStarted": true,
+  "latestAcceptance": "docs/task-packs/practice-latency-research-ux-2026-12-05.md",
+  "implementationStatus": "N01 contract implemented; formal numerical and strength gates pending. Independent practical HU, bounded Solver previews, both-actor local review and responsive UI implemented; not full GTO or six-max completion.",
   "repositories": {
     "product": {
       "url": "git@github.com:tyRant-yun/poker_coach.git",
@@ -16,12 +18,12 @@
     "bot": {
       "url": "git@github.com:tyRant-yun/riverline-bot.git",
       "branch": "main",
-      "handoffCommit": "a6e646bbd937af4cadf1d240d39578ba0bd3ae29"
+      "handoffCommit": "4391643b49216757a63906521dc48a74ebefe4bc"
     },
     "solver": {
       "url": "git@github.com:tyRant-yun/riverline-solver.git",
       "branch": "main",
-      "handoffCommit": "44c74440ed7ab680c4cc7d0e41d4fdf8070e6c51"
+      "handoffCommit": "c445d67e9d8a3dcce14625a89f0fe2eeb7e5fd34"
     }
   },
   "runtimeArchive": {

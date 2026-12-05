@@ -242,7 +242,7 @@ test("M1 research: 128 combinations, fixed river/player/metric/Hero survives ref
     page.getByRole("button", { name: "EV", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   await expect(
-    page.getByRole("button", { name: "展开研究输入", exact: true }),
+    page.getByRole("button", { name: "调整局面与范围", exact: true }),
   ).toBeVisible();
   await page.screenshot({
     path: ".artifacts/m1/screenshots/research-desktop.png",

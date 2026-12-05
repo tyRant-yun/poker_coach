@@ -8,6 +8,21 @@ import type { EvaluationCoverage } from "./feedback";
 
 export type RangeProfile = "tight" | "standard" | "wide";
 export type ReviewTarget = "bot" | "reference";
+export type HeroReferenceRange = {
+  status: "available" | "unavailable";
+  weights?: Record<string, number>;
+  actualDepthBb?: number;
+  source?: { hash: string; name: string; depthBb: number };
+  approximate: boolean;
+  adjustments: string[];
+  path: {
+    position: "BB" | "BTN/SB";
+    kind: "fold" | "check" | "call" | "raise";
+    amount?: number;
+  }[];
+  reason?: string;
+  canUseActionTemplate?: boolean;
+};
 export type BotRangeSnapshot = {
   weights?: Record<string, number>;
   kind: "prior" | "board" | "action";
@@ -27,6 +42,9 @@ export type BotRangeEvidence = {
   positiveCombos?: number;
   candidateCount?: number;
   steps?: {
+    action?: string;
+    retainedFrequency?: number;
+    reason?: string;
     sequence: number;
     street: number;
     remaining?: number;
@@ -38,6 +56,7 @@ export type BotRangeEvidence = {
   reason?: string;
 };
 export type ReviewInput = {
+  actorRole?: "hero" | "bot";
   snapshot: HandView;
   flopRoot?: HandView;
   flopPrefix?: GameAction[];
@@ -47,6 +66,26 @@ export type ReviewInput = {
   chosen: GameAction;
 };
 export type ReviewNode = {
+  actorRole?: "hero" | "bot";
+  localAnalysis?: {
+    basis: "separate-local-reference";
+    status: "pending" | "completed" | "unavailable";
+    reason?: string;
+  };
+  practicalPolicy?: {
+    method: "fixed-reference" | "theory-approximation";
+    samples: number;
+    equity?: number;
+    standardError?: number;
+  };
+  policyModel?: import("../../../engines/policy-core/index").PolicyModelEvidence;
+  policyBinding?: {
+    executionReleaseHash: string;
+    readerReleaseHash: string;
+    sourceHash?: string;
+    inputHash?: string;
+    solutionHash?: string;
+  };
   limpAvailable?: boolean;
   bigBlind?: number;
   estimate?: {
@@ -59,7 +98,13 @@ export type ReviewNode = {
   };
   sourceTableContext?: import("./heads-up-context").HeadsUpTableContext;
   postflopModel?: "current-street-with-checkdown";
-  heroRangeModel?: "same-bot-preflop" | "uniform-public";
+  heroRangeModel?:
+    | "same-bot-preflop"
+    | "uniform-public"
+    | "standard-reference-preflop"
+    | "original-native-policy"
+    | "practical-policy";
+  heroReference?: HeroReferenceRange;
   heroRangeHash?: string;
   heroInvestedBb?: number;
   botRange?: BotRangeEvidence;
@@ -125,6 +170,8 @@ export type ReviewNode = {
   turnPath?: import("../../../contracts/solver/turn.ts").TurnPath;
 };
 export type ReviewReport = {
+  actionCoverage?: "all";
+  prioritySequence?: number;
   preflopFlow?: {
     sequence: number;
     actor: number;
@@ -148,6 +195,7 @@ export type ReviewReport = {
   }[];
   handHash: string;
   referenceHash?: string | null;
+  heroReferenceHash?: string | null;
   profile: RangeProfile;
   status:
     | "queued"
@@ -210,6 +258,7 @@ export function nodeFacts(input: ReviewInput): ReviewNode {
     contestablePot = s.pot - excess;
   return {
     sequence: input.sequence,
+    actorRole: input.actorRole ?? "hero",
     limpAvailable:
       s.street === 0 && call > 0 && !s.events.some((e) => e.kind === "raise"),
     bigBlind: unit,

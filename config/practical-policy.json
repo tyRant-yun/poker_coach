@@ -1,0 +1,18 @@
+{
+  "version": "hu-practical/1",
+  "equitySamples": 48,
+  "openBb": 2.5,
+  "threeBetMultiplier": 3.2,
+  "betPotFractions": [0.5, 0.66, 0.75],
+  "realization": [0.7, 0.86, 0.94, 1],
+  "valueEquity": 0.72,
+  "transitionWidth": 0.05,
+  "humanActionNoise": 0.03,
+  "bluffEquity": 0.48,
+  "bluffWidth": 0.25,
+  "bluffWeight": 0.22,
+  "improvementAggression": 0.3,
+  "openEquity": 0.51,
+  "openAggression": 0.85,
+  "outOfPositionPenalty": 0.04
+}

@@ -7,6 +7,9 @@
     "node": ">=24.0.0"
   },
   "scripts": {
+    "bot:contract": "node --import tsx scripts/bot-v3-contract.ts",
+    "test:bot-v3": "node --import tsx --test tests/game/bot-v3-contract.test.ts tests/game/bot-v3-gates.test.ts",
+    "benchmark:bot-v3-contract": "node --import tsx scripts/bot-v3-host-probe.ts",
     "start": "node --import tsx runtime/server.ts --serve",
     "e2e:first-round": "npm run build && node scripts/test-first-round.mjs",
     "rules:setup": "node scripts/setup-rules.mjs",
@@ -35,7 +38,8 @@
     "components:check": "node scripts/components-check.mjs",
     "e2e:all": "npm run build && node scripts/test-first-round.mjs --suite=all",
     "e2e:compatibility": "npm run build && node scripts/test-first-round.mjs --suite=compatibility",
-    "test:pio": "node scripts/test-pio.mjs"
+    "test:pio": "node scripts/test-pio.mjs",
+    "test:solver-policy": "node --import tsx --test --test-concurrency=1 tests/policy-live/*.test.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",

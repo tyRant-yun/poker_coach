@@ -9,7 +9,11 @@ export const botIdSchema = z.enum([
   "hu-cfr-reference/0.1",
   "hu-cfr-reference/0.4",
   "hu-cfr-reference/0.5",
+  "hu-solver-preview/1",
+  "hu-practical/1",
 ]);
+export const huPracticalId = "hu-practical/1" as const;
+export const huSolverPreviewId = "hu-solver-preview/1" as const;
 export const huReferenceId = "hu-cfr-reference/0.1" as const;
 export const huLegacySngReferenceId = "hu-cfr-reference/0.4" as const;
 export const huSngReferenceId = "hu-cfr-reference/0.5" as const;
@@ -71,6 +75,8 @@ export const botSupportsTable = (id: string, players: number) =>
     huReferenceId,
     huSngReferenceId,
     huLegacySngReferenceId,
+    huSolverPreviewId,
+    huPracticalId,
   ].includes(id) &&
     players === 2) ||
   (id === "sixmax-reference/0.2" && players === 6);

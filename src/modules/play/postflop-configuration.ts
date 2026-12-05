@@ -31,6 +31,7 @@ export function uniformPublicRange(board: readonly string[]) {
 function decisionConfiguration(
   input: ReviewInput,
   weights: Record<string, number>,
+  fractions: readonly number[] = BOT_RIVER_POT_FRACTIONS,
 ) {
   const s = input.snapshot;
   if (![1, 2, 3].includes(s.street) || s.board.length !== s.street + 2)
@@ -74,7 +75,7 @@ function decisionConfiguration(
     const min = raise.min! - offset,
       max = Math.min(stack, raise.max! - offset);
     if (min <= max)
-      for (const fraction of BOT_RIVER_POT_FRACTIONS) {
+      for (const fraction of fractions) {
         const desired = pending + Math.round((s.pot + pending) * fraction);
         sizes.add(Math.min(max, Math.max(min, desired)));
       }
@@ -93,7 +94,7 @@ function decisionConfiguration(
   // a bounded reraise response. These are declared tree continuations, not Bot locks.
   if (hero === 0 && !pending) {
     const replies = new Set(
-      BOT_RIVER_POT_FRACTIONS.map((f) =>
+      fractions.map((f) =>
         Math.min(stack, Math.max(s.sng?.bigBlind ?? 100, Math.round(pot * f))),
       ),
     );
@@ -163,8 +164,9 @@ export function botRiverConfiguration(
 export function botPostflopConfiguration(
   input: ReviewInput,
   weights: Record<string, number>,
+  fractions?: readonly number[],
 ) {
-  const local = decisionConfiguration(input, weights);
+  const local = decisionConfiguration(input, weights, fractions);
   if (input.snapshot.street === 3) return local;
   const { tree, ...base } = local.config;
   return {

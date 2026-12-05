@@ -1,7 +1,7 @@
 {
   "format": "riverline-development-plan/1",
   "id": "bot-vnext-2026-12-04",
-  "status": "design-only",
+  "status": "n01-in-progress",
   "design": "bot-vnext-equilibrium-design-2026-12-04.md",
   "productBaseline": "b65b235",
   "scope": [
@@ -29,11 +29,23 @@
     "heavyWork": "serial on this host, isolated directories and ports"
   },
   "proposedComputeProfiles": [
-    { "id": "fast", "endToEndMs": 500, "activeJobMemoryMiB": 512 },
-    { "id": "standard", "endToEndMs": 2000, "activeJobMemoryMiB": 1024 },
-    { "id": "deep", "endToEndMs": 8000, "activeJobMemoryMiB": 2048 }
+    {
+      "id": "fast",
+      "endToEndMs": 500,
+      "activeJobMemoryMiB": 512
+    },
+    {
+      "id": "standard",
+      "endToEndMs": 2000,
+      "activeJobMemoryMiB": 1024
+    },
+    {
+      "id": "deep",
+      "endToEndMs": 8000,
+      "activeJobMemoryMiB": 2048
+    }
   ],
-  "computeStatus": "targets, not implemented or benchmarked; quality requirements identical across profiles",
+  "computeStatus": "targets; contract-only host probe measured; numerical kernels, cancellation supervisor and full process-tree resource limits not yet benchmarked or implemented",
   "legacyPolicy": {
     "newProviderLegacyCoreCallsAllowed": 0,
     "missingQualifiedAction": "explicit pause, no automatic heuristic fold/check",
@@ -45,7 +57,7 @@
   "tasks": [
     {
       "id": "N01",
-      "status": "ready",
+      "status": "in-progress",
       "owner": "product coordinator",
       "dependsOn": [],
       "title": "Freeze next policy contracts, rule domain and release registration",
@@ -60,13 +72,26 @@
         "fixed numerical/strength thresholds and pilot plan"
       ],
       "primaryAcceptance": "SNG chip and blind changes, dual seats, effective prices, off-tree and deadline examples have one unambiguous representation; no default-provider switch",
-      "acceptanceRecord": "bot-vnext-n01-acceptance.md"
+      "acceptanceRecord": "bot-vnext-n01-acceptance.md",
+      "progress": {
+        "contractDelivery": "implemented-and-tested",
+        "runtimeIntegration": "not-started",
+        "releaseRegistration": "thresholds-frozen-pilot-pending",
+        "remainingPrerequisites": [
+          "independent strong HU and sixmax opponent qualification and immutable identities",
+          "sixmax computation route dependency and measured cost proof",
+          "representative native numerical-kernel and process-tree resource pilot"
+        ],
+        "evidence": "bot-vnext-n01-acceptance.md"
+      }
     },
     {
       "id": "N02",
       "status": "planned",
       "owner": "solver data source",
-      "dependsOn": ["N01"],
+      "dependsOn": [
+        "N01"
+      ],
       "title": "Generate and qualify multi-depth HU preflop strategies",
       "writeScope": [
         "solver source exporters and offline solving",
@@ -84,7 +109,9 @@
       "id": "N03",
       "status": "planned",
       "owner": "solver engine source",
-      "dependsOn": ["N01"],
+      "dependsOn": [
+        "N01"
+      ],
       "title": "Implement future-street multi-size trees and constrained re-solving",
       "writeScope": [
         "solver source native engine and new profiles",
@@ -103,7 +130,10 @@
       "id": "N04",
       "status": "planned",
       "owner": "HU bot source",
-      "dependsOn": ["N02", "N03"],
+      "dependsOn": [
+        "N02",
+        "N03"
+      ],
       "title": "Implement qualified HU/SNG runtime without legacy heuristic continuation",
       "writeScope": [
         "bot source new HU provider/runtime/adapter",
@@ -121,7 +151,9 @@
       "id": "N05",
       "status": "planned",
       "owner": "six-max bot source",
-      "dependsOn": ["N01"],
+      "dependsOn": [
+        "N01"
+      ],
       "title": "Develop and independently qualify six-position and multiway strategy",
       "writeScope": [
         "bot source new six-max provider and training",
@@ -139,7 +171,11 @@
       "id": "N06",
       "status": "planned",
       "owner": "product coordinator",
-      "dependsOn": ["N01", "N04", "N05"],
+      "dependsOn": [
+        "N01",
+        "N04",
+        "N05"
+      ],
       "title": "Integrate real compute profiles, pause semantics and decision evidence",
       "writeScope": [
         "product runtime bot supervisor and game service",
@@ -157,7 +193,10 @@
       "id": "N07",
       "status": "planned",
       "owner": "product coordinator",
-      "dependsOn": ["N03", "N06"],
+      "dependsOn": [
+        "N03",
+        "N06"
+      ],
       "title": "Bind review, conditioned ranges and research to played policy",
       "writeScope": [
         "product runtime review/range/research services",
@@ -175,7 +214,12 @@
       "id": "N08",
       "status": "planned",
       "owner": "independent validation role",
-      "dependsOn": ["N04", "N05", "N06", "N07"],
+      "dependsOn": [
+        "N04",
+        "N05",
+        "N06",
+        "N07"
+      ],
       "title": "Run preregistered numerical, strength, SNG, coverage and resource gates",
       "writeScope": [
         "source benchmark harnesses and immutable result receipts",
@@ -193,7 +237,9 @@
       "id": "N09",
       "status": "planned",
       "owner": "product coordinator",
-      "dependsOn": ["N08"],
+      "dependsOn": [
+        "N08"
+      ],
       "title": "Retire weak new-session entries and isolate legacy compatibility",
       "writeScope": [
         "product production bot registry and compatibility modules",
@@ -211,7 +257,9 @@
       "id": "N10",
       "status": "planned",
       "owner": "product coordinator",
-      "dependsOn": ["N09"],
+      "dependsOn": [
+        "N09"
+      ],
       "title": "Freeze all-Bot release and run product integration",
       "writeScope": [
         "product components.lock.json and snapshots",
@@ -234,5 +282,21 @@
     "explicit non-ready behavior for off-tree and low-coverage states"
   ],
   "completionEvidence": [],
-  "nextReadyTask": "N01"
+  "nextReadyTask": "N01",
+  "progressEvidence": [
+    "bot-vnext-n01-acceptance.md"
+  ],
+  "latestEngineeringIncrement": {
+    "date": "2026-12-05",
+    "record": "compressed-postflop-2026-12-05.md",
+    "scope": "schema9 compressed research and local service refresh; prior HU preview execution/review retained",
+    "status": "research-integrated-realtime-full-range-unqualified",
+    "productionEnabled": false,
+    "remaining": [
+      "full-range-flop numerical route within live budget",
+      "continuous SNG and off-tree strategy coverage",
+      "formal process-tree supervision and composition safety",
+      "independent strength and sixmax qualification"
+    ]
+  }
 }

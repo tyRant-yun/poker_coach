@@ -619,8 +619,8 @@ export class AnalysisService {
   private autoReview?: AutoReviewService;
   private strategies?: StrategyService;
   private ensureGame() {
-    this.game ??= new GameService(this.store);
     this.strategies ??= new StrategyService(this.store.directory);
+    this.game ??= new GameService(this.store, this.strategies);
     this.autoReview ??= new AutoReviewService(
       this.store,
       this.game,
@@ -723,6 +723,8 @@ export class AnalysisService {
       if (
         [
           "game_review_report",
+          "game_review_hero_range",
+          "game_review_bot_theory",
           "game_review_retry",
           "game_review_cancel",
           "game_review_open",

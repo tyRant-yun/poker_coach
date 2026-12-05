@@ -15,6 +15,10 @@ export const currentJourneys = [
   "sng",
   "reference-repair",
   "hu-reference",
+  "solver-policy",
+  "both-actions",
+  "research-ux",
+  "optimistic-practice",
 ] as const;
 export const compatibilityJourneys = [
   "d01",

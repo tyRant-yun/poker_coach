@@ -1,0 +1,20 @@
+{
+  "schema": "solver-policy-preview/1",
+  "budgetMs": 8000,
+  "maxMemoryBytes": 2147483648,
+  "maxIterations": 100000,
+  "targetExploitabilityBb": 0.005,
+  "menus": {
+    "bets": {
+      "flop": ["50%", "50%"],
+      "turn": ["50%", "50%"],
+      "river": ["50%", "50%"]
+    },
+    "raiseRootPotFractions": {
+      "flop": [1, 1],
+      "turn": [1, 1],
+      "river": [1, 1]
+    },
+    "raiseCap": 1
+  }
+}

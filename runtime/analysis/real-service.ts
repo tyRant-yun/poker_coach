@@ -5,6 +5,18 @@ import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { researchSessionSchema } from "../../src/modules/analysis/research-context.ts";
 import { widePostflopInputSchema } from "../../contracts/solver/wide-postflop.ts";
+import {
+  generalPostflopInputSchema,
+  compressedPostflopInputSchema,
+} from "../../contracts/solver/general-postflop.ts";
+import {
+  solverModel,
+  allSolverModels,
+  hasStreetMenus,
+  queryModelCapability,
+  usesPagedPath,
+  usesNativeFile,
+} from "../../contracts/solver/model-capabilities.ts";
 import type {
   ResearchOrigin,
   ResearchSession,
@@ -90,6 +102,7 @@ function validCaseStreet(c: {
 }) {
   if (!c.turn) return c.board.length === 5;
   if (c.tree) return false;
+  if (hasStreetMenus(c.turn)) return [3, 4, 5].includes(c.board.length);
   if (c.turn.kind === "hu-wide-postflop/7")
     return (
       [3, 4].includes(c.board.length) &&
@@ -285,7 +298,8 @@ export class RealAnalysisService {
       engineCommit,
       installed: existsSync(binary),
       model:
-        "HU explicit river: up to1081 combos/player, multiple bet/raise/all-in, optional fixed-public-bet prefix; HU flop (legacy16 or wide1176 combos) and turn (128 combos): one fixed bet per player per street, no raises; no rake/bunching or full-policy locks",
+        "HU schema8: uncompressed all-street menus, 2GiB/600s; independent schema9: compressed all-street research, 4GiB/600s, not real-time qualified. Legacy schema1–7 retain their trees; no safe subgame, rake, bunching or multiplayer equilibrium",
+      models: allSolverModels(),
       capabilities: [
         { id: "HU-preflop", status: "unsupported" },
         {
@@ -311,6 +325,10 @@ export class RealAnalysisService {
         widePostflopFlopPositiveCombosPerPlayer: 1176,
         widePostflopTurnPositiveCombosPerPlayer: 1128,
         widePostflopMemoryBytes: 2147483648,
+        compressedPostflopMemoryBytes: solverModel(9).maxMemoryBytes,
+        compressedPostflopMaxSeconds: solverModel(9).maxSeconds,
+        compressedPostflopStorage: "upstream-u16",
+        compressedPostflopRealtimeQualified: false,
         widePostflopMaxSeconds: 600,
         legacyTurnPositiveCombosPerPlayer: solverPositiveComboLimits.legacyTurn,
         explicitTreeLines: 32,
@@ -400,22 +418,7 @@ export class RealAnalysisService {
     );
     const result = spawnSync(
       binary,
-      [
-        input.schemaVersion === 7
-          ? "preflight-wide-postflop-page"
-          : input.schemaVersion === 6
-            ? "preflight-flop-wide-page"
-            : input.schemaVersion === 5
-              ? "preflight-flop-page"
-              : input.schemaVersion === 4
-                ? "preflight-turn-page"
-                : input.schemaVersion === 3
-                  ? "preflight-turn"
-                  : input.schemaVersion === 2
-                    ? "preflight-river-tree"
-                    : "preflight-river",
-        path,
-      ],
+      [solverModel(input.schemaVersion).preflight, path],
       {
         windowsHide: true,
         encoding: "utf8",
@@ -479,11 +482,7 @@ export class RealAnalysisService {
         const a = parsed.data as RealInputs["real_turn_solution_query"],
           solution = this.find(this.store.state, "solutions", a.solutionId);
         demand(
-          solution.queryModel === "native-turn/3" ||
-            solution.queryModel === "native-turn-paged/4" ||
-            solution.queryModel === "native-flop-paged/5" ||
-            solution.queryModel === "native-flop-paged/6" ||
-            solution.queryModel === "native-postflop-paged/7",
+          usesTurnPath(solution.queryModel),
           "UNSUPPORTED_INPUT",
           "此工具只读取转牌版本化路径",
         );
@@ -494,8 +493,7 @@ export class RealAnalysisService {
             solution.summary,
           );
         const context = {
-          ...(solution.queryModel === "native-flop-paged/6" ||
-          solution.queryModel === "native-postflop-paged/7"
+          ...(usesNativeFile(solution.queryModel)
             ? { nativeFile: join(this.store.directory, "blobs", native.hash) }
             : { bytes: this.store.getBytes(native.hash) }),
           nativeHash: native.hash,
@@ -503,25 +501,14 @@ export class RealAnalysisService {
           counts: solution.handCounts,
           cards: summary.privateCards,
           board: this.input(this.store.state, spec).board,
-          ...(solution.queryModel === "native-flop-paged/5" ||
-          solution.queryModel === "native-flop-paged/6" ||
-          solution.queryModel === "native-postflop-paged/7"
-            ? {
-                version:
-                  solution.queryModel === "native-postflop-paged/7"
-                    ? (7 as const)
-                    : solution.queryModel === "native-flop-paged/6"
-                      ? (6 as const)
-                      : (5 as const),
-              }
-            : {}),
+          version: queryModelCapability(solution.queryModel)!.version as
+            | 4
+            | 5
+            | 6
+            | 7
+            | 8,
         };
-        if (
-          solution.queryModel === "native-turn-paged/4" ||
-          solution.queryModel === "native-flop-paged/5" ||
-          solution.queryModel === "native-flop-paged/6" ||
-          solution.queryModel === "native-postflop-paged/7"
-        ) {
+        if (usesPagedPath(solution.queryModel)) {
           const input = this.input(this.store.state, spec);
           await this.turnPages.prepare(
             context,
@@ -787,12 +774,7 @@ export class RealAnalysisService {
       case "real_browse_save": {
         const a = parse(name),
           solution = getFixed(state.solutions, a.view.solution),
-          turn =
-            solution.queryModel === "native-turn/3" ||
-            solution.queryModel === "native-turn-paged/4" ||
-            solution.queryModel === "native-flop-paged/5" ||
-            solution.queryModel === "native-flop-paged/6" ||
-            solution.queryModel === "native-postflop-paged/7";
+          turn = usesTurnPath(solution.queryModel);
         demand(
           turn ? a.view.path.length === 0 : a.view.turnPath.length === 0,
           "VALIDATION_ERROR",
@@ -1008,7 +990,8 @@ export class RealAnalysisService {
           c = this.find(s, "cases", a.caseId),
           ranges = c.ranges.map((r) => getFixed(s.ranges, r));
         demand(
-          c.turn?.kind === "hu-flop/6" ||
+          hasStreetMenus(c.turn) ||
+            c.turn?.kind === "hu-flop/6" ||
             c.turn?.kind === "hu-wide-postflop/7" ||
             a.maxSeconds <= 120,
           "UNSUPPORTED_INPUT",
@@ -1074,16 +1057,27 @@ export class RealAnalysisService {
             maxIterations: a.maxIterations,
             targetExploitability: (c.pot * a.targetNashConvPotFraction) / 2,
             maxMemoryBytes:
-              c.turn?.kind === "hu-flop/6" ||
-              c.turn?.kind === "hu-wide-postflop/7"
-                ? 2147483648
-                : 268435456,
+              c.turn?.kind === "hu-compressed-postflop/9"
+                ? 4294967296
+                : hasStreetMenus(c.turn) ||
+                    c.turn?.kind === "hu-flop/6" ||
+                    c.turn?.kind === "hu-wide-postflop/7"
+                  ? 2147483648
+                  : 268435456,
             maxSeconds: a.maxSeconds,
           },
           locks,
         };
-        const input =
-          c.turn?.kind === "hu-wide-postflop/7"
+        const input = hasStreetMenus(c.turn)
+          ? (c.turn.kind === "hu-compressed-postflop/9"
+              ? compressedPostflopInputSchema
+              : generalPostflopInputSchema
+            ).parse({
+              ...commonInput,
+              schemaVersion: c.turn.kind === "hu-compressed-postflop/9" ? 9 : 8,
+              streetMenus: c.turn.streetMenus,
+            })
+          : c.turn?.kind === "hu-wide-postflop/7"
             ? widePostflopInputSchema.parse({
                 ...commonInput,
                 schemaVersion: 7,
@@ -1138,17 +1132,23 @@ export class RealAnalysisService {
             targetNashConvPotFraction: a.targetNashConvPotFraction,
             engineCommit,
             algorithm: "upstream-dcfr-gamma3-v1",
-            scope: c.turn
-              ? c.board.length === 3
-                ? ("given-range-flop-subgame" as const)
-                : ("given-range-turn-subgame" as const)
-              : ("given-range-river-subgame" as const),
+            scope:
+              c.board.length === 5
+                ? ("given-range-river-subgame" as const)
+                : c.board.length === 3
+                  ? ("given-range-flop-subgame" as const)
+                  : ("given-range-turn-subgame" as const),
             operation: "solve-equilibrium" as const,
-            valueModel: c.turn
-              ? c.board.length === 3
-                ? ("exact-flop-turn-river-runouts" as const)
-                : ("exact-turn-river-runouts" as const)
-              : ("exact-river-terminal" as const),
+            valueModel:
+              c.turn?.kind === "hu-compressed-postflop/9"
+                ? ("exact-postflop-runouts-all-street-menus-u16/9" as const)
+                : hasStreetMenus(c.turn)
+                  ? ("exact-postflop-runouts-all-street-menus/8" as const)
+                  : c.turn
+                    ? c.board.length === 3
+                      ? ("exact-flop-turn-river-runouts" as const)
+                      : ("exact-turn-river-runouts" as const)
+                    : ("exact-river-terminal" as const),
             constraints: publicBetLock
               ? {
                   kind: "fixed-public-bet" as const,
@@ -1202,13 +1202,13 @@ export class RealAnalysisService {
         ]) {
           const a = getFixed(s.artifacts, r);
           if (
-            (solution.queryModel === "native-flop-paged/6" ||
-              solution.queryModel === "native-postflop-paged/7") &&
+            usesNativeFile(solution.queryModel) &&
             r.id === solution.native.id
           ) {
             const file = fingerprintFile(
               join(this.store.directory, "blobs", a.hash),
-              2147483648,
+              queryModelCapability(solution.queryModel)?.maxMemoryBytes ??
+                268435456,
             );
             demand(
               file.hash === a.hash && file.bytes === a.bytes,
@@ -1247,12 +1247,7 @@ export class RealAnalysisService {
       case "real_turn_solution_query": {
         const a = parse(name);
         const solution = this.find(s, "solutions", a.solutionId);
-        if (
-          solution.queryModel === "native-turn-paged/4" ||
-          solution.queryModel === "native-flop-paged/5" ||
-          solution.queryModel === "native-flop-paged/6" ||
-          solution.queryModel === "native-postflop-paged/7"
-        ) {
+        if (usesPagedPath(solution.queryModel)) {
           const spec = getFixed(s.real!.specs, solution.spec),
             input = this.input(s, spec),
             summary = this.artifact<{ privateCards: [string[], string[]] }>(
@@ -1412,8 +1407,7 @@ export class RealAnalysisService {
     path: number[],
   ): NativeNode {
     demand(
-      solution.queryModel !== "native-turn/3" &&
-        solution.queryModel !== "native-turn-paged/4",
+      !usesTurnPath(solution.queryModel),
       "UNSUPPORTED_INPUT",
       "转牌解须使用 real_turn_solution_query 的行动/发牌路径",
     );
@@ -1607,16 +1601,16 @@ export class RealAnalysisService {
                 "ARTIFACT_INCOMPLETE",
                 "不支持的锁定或算法结果",
               );
-              const nativeArtifact =
-                input.schemaVersion === 6 || input.schemaVersion === 7
-                  ? this.store.artifactFile(
-                      result.native!,
-                      "application/x-riverline-native",
-                    )
-                  : this.store.artifact(
-                      readFileSync(result.native!.path),
-                      "application/x-riverline-native",
-                    );
+              const nativeArtifact = solverModel(input.schemaVersion).fileBacked
+                ? this.store.artifactFile(
+                    result.native!,
+                    "application/x-riverline-native",
+                    solverModel(input.schemaVersion).maxMemoryBytes,
+                  )
+                : this.store.artifact(
+                    readFileSync(result.native!.path),
+                    "application/x-riverline-native",
+                  );
               updated.artifacts[nativeArtifact.ref.id] = nativeArtifact;
               const native = nativeArtifact.ref,
                 summary = this.put(updated, readFileSync(result.summary!.path));
@@ -1653,19 +1647,7 @@ export class RealAnalysisService {
                 native,
                 summary,
                 nodes,
-                ...(report.input.schemaVersion === 7
-                  ? { queryModel: "native-postflop-paged/7" as const }
-                  : report.input.schemaVersion === 6
-                    ? { queryModel: "native-flop-paged/6" as const }
-                    : report.input.schemaVersion === 5
-                      ? { queryModel: "native-flop-paged/5" as const }
-                      : report.input.schemaVersion === 4
-                        ? { queryModel: "native-turn-paged/4" as const }
-                        : report.input.schemaVersion === 3
-                          ? { queryModel: "native-turn/3" as const }
-                          : report.input.schemaVersion === 2
-                            ? { queryModel: "native-paged/2" as const }
-                            : {}),
+                queryModel: solverModel(report.input.schemaVersion).queryModel,
                 handCounts: report.privateCards.map((c) => c.length) as [
                   number,
                   number,

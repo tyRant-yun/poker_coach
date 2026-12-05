@@ -144,11 +144,11 @@ test("full hand → historical decision → saved question → actual river tree
   );
   if (
     await page
-      .getByRole("button", { name: "展开研究输入", exact: true })
+      .getByRole("button", { name: "调整局面与范围", exact: true })
       .isVisible()
   )
     await page
-      .getByRole("button", { name: "展开研究输入", exact: true })
+      .getByRole("button", { name: "调整局面与范围", exact: true })
       .click();
   await expect(
     page.getByLabel("OOP 输入范围", { exact: true }),

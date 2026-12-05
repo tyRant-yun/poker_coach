@@ -1,0 +1,605 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "requestId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "sessionId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "handId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 300
+        },
+        "generation": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "contract": {
+          "type": "string",
+          "const": "riverline-bot/3"
+        },
+        "type": {
+          "type": "string",
+          "const": "result"
+        },
+        "provider": {
+          "type": "string",
+          "enum": ["hu-equilibrium/1", "sixmax-equilibrium/1"]
+        },
+        "status": {
+          "type": "string",
+          "const": "action"
+        },
+        "action": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "fold"
+                }
+              },
+              "required": ["kind"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "check"
+                }
+              },
+              "required": ["kind"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "call"
+                },
+                "amount": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 1000000
+                }
+              },
+              "required": ["kind", "amount"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "raise"
+                },
+                "raiseTo": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 1000000
+                }
+              },
+              "required": ["kind", "raiseTo"],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "distribution": {
+          "minItems": 1,
+          "maxItems": 128,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "fold"
+                      }
+                    },
+                    "required": ["kind"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "check"
+                      }
+                    },
+                    "required": ["kind"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "call"
+                      },
+                      "amount": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 1000000
+                      }
+                    },
+                    "required": ["kind", "amount"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "raise"
+                      },
+                      "raiseTo": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 1000000
+                      }
+                    },
+                    "required": ["kind", "raiseTo"],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "probability": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            },
+            "required": ["action", "probability"],
+            "additionalProperties": false
+          }
+        },
+        "evidence": {
+          "type": "object",
+          "properties": {
+            "publicStateSha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "decisionInputSha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "identity": {
+              "type": "object",
+              "properties": {
+                "sourceSha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "engineSha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "policyReleaseSha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "treeSha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "rangeStateSha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "boundarySha256": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "valueModelSha256": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "utility": {
+                  "type": "string",
+                  "const": "current-hand-chip-ev/1"
+                },
+                "coverageManifestSha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "registrationSha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              },
+              "required": [
+                "sourceSha256",
+                "engineSha256",
+                "policyReleaseSha256",
+                "treeSha256",
+                "rangeStateSha256",
+                "boundarySha256",
+                "valueModelSha256",
+                "utility",
+                "coverageManifestSha256",
+                "registrationSha256"
+              ],
+              "additionalProperties": false
+            },
+            "origin": {
+              "type": "string",
+              "enum": ["pack", "cache", "resolve", "only-legal"]
+            },
+            "quality": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "hu-certified-bound"
+                    },
+                    "domainSha256": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    },
+                    "exploitabilityUpperBoundBb": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 0.01
+                    },
+                    "errorBudgetUpperBoundBb": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 0.005
+                    },
+                    "compositionCertified": {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    "certificateSha256": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "domainSha256",
+                    "exploitabilityUpperBoundBb",
+                    "errorBudgetUpperBoundBb",
+                    "compositionCertified",
+                    "certificateSha256"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "sixmax-empirical"
+                    },
+                    "domainSha256": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    },
+                    "deviationUpperConfidenceBb": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 0.02
+                    },
+                    "certificateSha256": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    },
+                    "releaseGateSha256": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "domainSha256",
+                    "deviationUpperConfidenceBb",
+                    "certificateSha256",
+                    "releaseGateSha256"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "rule-determined"
+                    }
+                  },
+                  "required": ["kind"],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "usage": {
+              "type": "object",
+              "properties": {
+                "elapsedMs": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "queueMs": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "serializationMs": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "searchMs": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "validationMs": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "processTreePeakRssBytes": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "iterations": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "cache": {
+                  "type": "string",
+                  "enum": ["miss", "cold-hit", "warm-hit", "not-applicable"]
+                }
+              },
+              "required": [
+                "elapsedMs",
+                "queueMs",
+                "serializationMs",
+                "searchMs",
+                "validationMs",
+                "processTreePeakRssBytes",
+                "iterations",
+                "cache"
+              ],
+              "additionalProperties": false
+            },
+            "random": {
+              "type": "object",
+              "properties": {
+                "algorithm": {
+                  "type": "string",
+                  "const": "sha256-counter/1"
+                },
+                "counter": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": ["algorithm", "counter"],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "publicStateSha256",
+            "decisionInputSha256",
+            "identity",
+            "origin",
+            "quality",
+            "usage",
+            "random"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "requestId",
+        "sessionId",
+        "handId",
+        "revision",
+        "sequence",
+        "generation",
+        "contract",
+        "type",
+        "provider",
+        "status",
+        "action",
+        "distribution",
+        "evidence"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "requestId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "sessionId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "handId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 300
+        },
+        "generation": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "contract": {
+          "type": "string",
+          "const": "riverline-bot/3"
+        },
+        "type": {
+          "type": "string",
+          "const": "result"
+        },
+        "provider": {
+          "type": "string",
+          "enum": ["hu-equilibrium/1", "sixmax-equilibrium/1"]
+        },
+        "status": {
+          "type": "string",
+          "const": "paused"
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "coverage-missing",
+            "off-tree",
+            "quality-insufficient",
+            "budget-exhausted",
+            "memory-limit",
+            "artifact-invalid",
+            "not-ready",
+            "cancelled",
+            "internal-error"
+          ]
+        },
+        "detail": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "publicStateSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "decisionInputSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "usage": {
+          "type": "object",
+          "properties": {
+            "elapsedMs": {
+              "type": "number",
+              "minimum": 0
+            },
+            "queueMs": {
+              "type": "number",
+              "minimum": 0
+            },
+            "serializationMs": {
+              "type": "number",
+              "minimum": 0
+            },
+            "searchMs": {
+              "type": "number",
+              "minimum": 0
+            },
+            "validationMs": {
+              "type": "number",
+              "minimum": 0
+            },
+            "processTreePeakRssBytes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "iterations": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "cache": {
+              "type": "string",
+              "enum": ["miss", "cold-hit", "warm-hit", "not-applicable"]
+            }
+          },
+          "required": [
+            "elapsedMs",
+            "queueMs",
+            "serializationMs",
+            "searchMs",
+            "validationMs",
+            "processTreePeakRssBytes",
+            "iterations",
+            "cache"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "requestId",
+        "sessionId",
+        "handId",
+        "revision",
+        "sequence",
+        "generation",
+        "contract",
+        "type",
+        "provider",
+        "status",
+        "reason",
+        "detail",
+        "publicStateSha256",
+        "decisionInputSha256",
+        "usage"
+      ],
+      "additionalProperties": false
+    }
+  ],
+  "$comment": "Structural schema only. Apply bot-v3 semantic gates and request binding before accepting an action; see README.md."
+}

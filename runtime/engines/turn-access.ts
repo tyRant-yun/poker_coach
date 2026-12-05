@@ -18,7 +18,7 @@ import type { NativeContext } from "./native-access.ts";
 
 export type TurnContext = NativeContext & {
   board: string[];
-  version?: 4 | 5 | 6 | 7;
+  version?: 4 | 5 | 6 | 7 | 8 | 9;
 };
 const binary = fileURLToPath(
   new URL(

@@ -110,7 +110,7 @@ test("AR1: four streets → actual automatic EV → same-solution graphical rese
     handId,
   });
   await panel
-    .getByRole("button", { name: "图形深入研究", exact: true })
+    .getByRole("button", { name: "进入研究", exact: true })
     .click();
   await expect(page.getByLabel("真实结果矩阵", { exact: true })).toBeVisible({
     timeout: 15000,
@@ -292,7 +292,7 @@ test("NJ04/05/06: graphical board/ranges → one operation → actual solver →
   await expect(page.getByLabel("矩阵色标", { exact: true })).toContainText(
     "红色负值",
   );
-  await page.getByRole("button", { name: /^Hero观察组合 第1张/ }).click();
+  await page.getByRole("button", { name: /^关注手牌 第1张/ }).click();
   await page.getByRole("button", { name: "取消", exact: true }).click();
   await page
     .getByRole("button", { name: "下注至 5 bb · 50%底池", exact: true })
@@ -321,7 +321,7 @@ test("NJ04/05/06: graphical board/ranges → one operation → actual solver →
       ),
     ).toBe(true);
   }
-  await page.getByRole("button", { name: "展开研究输入", exact: true }).click();
+  await page.getByRole("button", { name: "调整局面与范围", exact: true }).click();
   await page.getByRole("button", { name: /^公共牌 第1张/ }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.screenshot({
@@ -400,7 +400,7 @@ test("NJ09: genuine turn solve → conditional river choice → strategy branch 
   await expect(
     page.getByRole("heading", { name: "转牌研究", exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "展开研究输入", exact: true }).click();
+  await page.getByRole("button", { name: "调整局面与范围", exact: true }).click();
   await page.getByLabel("研究起点", { exact: true }).selectOption("river");
   await expect(page.getByRole("button", { name: /^公共牌 第/ })).toHaveCount(5);
   await expect(
