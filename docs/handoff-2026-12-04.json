@@ -11,18 +11,18 @@
   "repositories": {
     "product": {
       "url": "git@github.com:tyRant-yun/poker_coach.git",
-      "branch": "codex/bot-vnext-n01",
+      "branch": "main",
       "designBaseline": "7091175",
       "productComponentLock": "components.lock.json"
     },
     "bot": {
       "url": "git@github.com:tyRant-yun/riverline-bot.git",
-      "branch": "codex/unified-policy-core",
+      "branch": "main",
       "handoffCommit": "4391643b49216757a63906521dc48a74ebefe4bc"
     },
     "solver": {
       "url": "git@github.com:tyRant-yun/riverline-solver.git",
-      "branch": "codex/general-postflop-v8",
+      "branch": "main",
       "handoffCommit": "c445d67e9d8a3dcce14625a89f0fe2eeb7e5fd34"
     }
   },
@@ -40,5 +40,5 @@
     "raw CFR source files and large generated trees",
     "historical source packages absent on this machine"
   ],
-  "publicationVerification": "Compare each local HEAD with the named remote development branch after pushing; default main branches are preserved for review. This manifest does not claim Git contains the excluded assets."
+  "publicationVerification": "Under the user's explicit 2026-12-05 instruction, fast-forward all three main branches to the verified baselines and retain development branches. Verify remote main, development branch and local main SHAs match. This manifest does not claim Git contains the excluded assets."
 }
